@@ -20,6 +20,12 @@ window.PROBLEM = {
   examples: [
     { input: "height = [1,8,6,2,5,4,8,3,7]", output: "49" }
   ],
+  edgeCases: [
+    { case: "Fewer than two bars", handling: "<code>right</code> starts at 0 for a single bar (or -1 for an empty array), so <code>left &lt; right</code> is false on entry and the initial <code>max</code> of 0 is returned without the array ever being indexed. The constraint guarantees at least two bars anyway." },
+    { case: "Bars of height zero", handling: "<code>Math.min</code> makes any pair involving a zero-height wall hold nothing, and since <code>max</code> starts at 0 an all-zero input returns 0 rather than something negative." },
+    { case: "Computing the width as <code>right - left + 1</code>", handling: "The real trap: the water sits in the gap <em>between</em> the two walls, so the width is <code>right - left</code>. The <code>+ 1</code> instinct — correct when counting how many elements an inclusive range spans — inflates every single area and quietly returns a too-large answer." },
+    { case: "Advancing the pointer at the taller wall", handling: "The other real trap: <code>if (height[left] &lt; height[right])</code> always moves the <em>shorter</em> wall, because the shorter wall caps the area and keeping it while narrowing the width can never help. Move the taller one and you can discard the true best pair. On a tie the <code>else</code> moves <code>right</code>, which is safe: with two equal walls the widest version of that pair has already been measured." }
+  ],
   keyInsight: "The area between two walls is bottlenecked by whichever wall is shorter — the taller wall's extra height is wasted and contributes nothing. That means if you're holding the shorter of the two current walls, sliding it inward is the only move that could possibly find something better: keeping it in place while narrowing the width can only shrink or match the current area, never beat it. That lets two pointers safely discard an entire pointer position per step instead of checking every pair.",
   bruteForce: {
     approach: "Check every pair of lines (i, j) and compute min(height[i], height[j]) &times; (j - i), keeping the largest area seen. Correct, but it re-examines pairs whose outcome is already implied by ones already checked — it never uses the 'shorter wall caps the area' fact to skip anything.",

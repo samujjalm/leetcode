@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>49. Balanced Binary Tree — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "49. Balanced Binary Tree",
+  category: "Trees",
+  difficulty: "Easy",
+  statement: "Given a binary tree, decide whether it is <em>height-balanced</em>: for every node in the tree, the heights of its left and right subtrees differ by at most 1. In other words, it is not enough for the tree to look even at the top — the &plusmn;1 condition has to hold at <strong>every single node</strong>, so one deeply lopsided node anywhere makes the whole answer false.",
+  constraints: [
+    "The number of nodes is in the range [0, 5000]",
+    "-10<sup>4</sup> &le; Node.val &le; 10<sup>4</sup>",
+    "Node values are irrelevant — only the shape matters"
+  ],
+  examples: [
+    { input: "root = [3,9,20,null,null,15,7]", output: "true", note: "the root sees heights 1 and 2 (differ by 1), and every other node sees 0 and 0 — the condition holds everywhere" },
+    { input: "root = [1,2,5,3,null,null,null,4]", output: "false", note: "the root's own children have heights 3 and 1, but the real culprit is node 2: its left subtree has height 2 and its right is empty (height 0), a gap of 2" },
+    { input: "root = []", output: "true", note: "an empty tree is vacuously balanced — height(null) returns 0, which is not the sentinel, so isBalanced reports true" }
+  ],
+  edgeCases: [
+    { case: "Empty tree (root is null)", handling: "<code>height(null)</code> returns 0, and <code>0 != -1</code>, so <code>isBalanced</code> returns true without any special-casing at the top." },
+    { case: "Balanced at the root but broken deeper down", handling: "A tree can have perfectly even top-level heights and still fail two levels below. Because <code>height</code> runs the &plusmn;1 test at <em>every</em> node on the way back up — not just at the root — a violation anywhere converts into a -1 that no ancestor can undo." },
+    { case: "Difference of exactly 1", handling: "The test is <code>Math.abs(left - right) &gt; 1</code>, strictly greater. A gap of exactly 1 is legal and returns a normal height, so writing <code>&gt;= 1</code> would reject almost every real tree." },
+    { case: "Treating -1 as a real height", handling: "The real trap. -1 is only safe as a sentinel because a genuine height is always &ge; 0, and only if you test for it <em>before</em> using the value. If you compute <code>1 + Math.max(left, right)</code> first and check afterwards, a -1 from the left silently becomes <code>1 + max(-1, right)</code> — a perfectly plausible-looking positive number — and the failure disappears on its way up the tree. That is why each of <code>left</code> and <code>right</code> is tested the instant it comes back." },
+    { case: "Recomputing heights instead of reusing them", handling: "Calling a standalone <code>height()</code> at every node is correct but O(n<sup>2</sup>). The sentinel exists so that one traversal can return a height <em>and</em> report failure through the same channel, collapsing two passes into one." }
+  ],
+  keyInsight: "Two different pieces of information have to travel up the recursion: the subtree's height (which the parent needs for its own &plusmn;1 test) and a yes/no verdict (which is the actual answer). The trick is that they can share one <code>int</code> return value, because a real height is never negative — so -1 is free to mean \"a violation was already found somewhere below me\". Once a -1 exists it only has to be forwarded, never re-derived, which turns what looks like a two-pass problem into a single post-order walk. And because a -1 is checked the moment it arrives, the recursion also stops early: entire subtrees to the right of a known violation are never visited at all.",
+  bruteForce: {
+    approach: "Write a plain <code>height()</code> helper, then recursively check each node by calling <code>height(node.left)</code> and <code>height(node.right)</code>, comparing them, and recursing into both children to check them too.",
+    complexity: "O(n<sup>2</sup>) time in the worst case — every node triggers a fresh full walk of its subtree, so a skewed tree re-measures nearly everything at every level. Correct, but the heights it needs were already computed one level down and immediately discarded."
+  },
+  approach: "Use a single <code>height</code> helper whose return value is overloaded: a non-negative number is the subtree's real height, and -1 is a sentinel meaning \"this subtree is already unbalanced\". Null returns 0. For a real node, recurse left and check for -1 <em>immediately</em>; if it fires, return -1 without touching the right subtree at all. Otherwise recurse right, check for -1 the same way, and only then apply the local test <code>Math.abs(left - right) &gt; 1</code>, returning -1 if it fails and <code>1 + Math.max(left, right)</code> if it passes. The invariant is that a call returns a true height exactly when its entire subtree is balanced, so the top-level <code>height(root) != -1</code> is a complete answer. The early -1 checks are what make it both linear and short-circuiting: once a violation is found, no further node is ever measured.",
+  complexity: {
+    time: "O(n)",
+    space: "O(h)",
+    explanation: "Each node is visited at most once and does constant work, so the walk is linear in n — and it is often much less, because a -1 aborts the remaining traversal. Extra memory is just the recursion stack, one frame per level: O(log n) for a balanced tree, O(n) for a skewed one."
+  },
+  panels: [
+    { id: "tree", type: "tree", label: "tree (yellow = node being tested, green = real height returned)" },
+    { id: "state", type: "map", label: "values returned by height() as the recursion unwinds" }
+  ],
+  steps: [
+    { description: "The tree is 1 with children 2 and 5; node 2 has a left child 3, which itself has a left child 4 — and no right children anywhere down that spine. isBalanced does nothing but call height(root) and compare the result to -1.",
+      panels: {
+        tree: { levelOrder:[1,2,5,3,null,null,null,4], highlight:[0], pointers:[{index:0,label:"root"}] },
+        state: { entries: [] }
+      } },
+    { description: "The root evaluates its left child first, so the recursion dives 1 → 2 → 3 → 4 before anything is decided. Node 4 is a leaf, so both of its children return the base-case 0.",
+      panels: {
+        tree: { levelOrder:[1,2,5,3,null,null,null,4], highlight:[7], pointers:[{index:7,label:"leaf"}] },
+        state: { entries: [{key:"height(null)", value:"0"}] }
+      } },
+    { description: "Leaf 4: |0 - 0| = 0 is not greater than 1, so it returns a genuine height of 1 + max(0, 0) = 1.",
+      panels: {
+        tree: { levelOrder:[1,2,5,3,null,null,null,4], matched:[7] },
+        state: { entries: [{key:"height(null)", value:"0"}, {key:"height(4)", value:"1", matched:true}] }
+      } },
+    { description: "Node 3: left = 1 (from node 4), right = 0 (no right child). |1 - 0| = 1 — exactly at the limit, and the test is strictly greater than 1, so this is still legal. It returns 1 + max(1, 0) = 2.",
+      panels: {
+        tree: { levelOrder:[1,2,5,3,null,null,null,4], matched:[7], highlight:[3], pointers:[{index:3,label:"gap 1: ok"}] },
+        state: { entries: [{key:"height(4)", value:"1"}, {key:"height(3)", value:"2", matched:true}] }
+      } },
+    { description: "Node 2: left = 2 (from node 3), right = 0 (no right child at all). |2 - 0| = 2 > 1 — unbalanced. Instead of a height, it returns the sentinel -1.",
+      panels: {
+        tree: { levelOrder:[1,2,5,3,null,null,null,4], matched:[3,7], highlight:[1], pointers:[{index:1,label:"gap 2: violation"}] },
+        state: { entries: [{key:"height(3)", value:"2"}, {key:"height(2)", value:"-1  (unbalanced)", matched:true}] }
+      } },
+    { description: "Back at the root: left = height(node.left) came back as -1, so the very next line returns -1 straight away. Node 5 is never visited and the root's own difference test never runs — that is the short-circuit the sentinel buys you.",
+      panels: {
+        tree: { levelOrder:[1,2,5,3,null,null,null,4], matched:[3,7], highlight:[0,1], pointers:[{index:2,label:"never visited"}] },
+        state: { entries: [{key:"height(2)", value:"-1"}, {key:"height(1)", value:"-1  (propagated)", matched:true}] }
+      } },
+    { description: "isBalanced evaluates height(root) != -1, which is -1 != -1, which is false. Answer: false. Note where the violation actually was: node 2, not the root — checking only the root's two subtree heights would have reported balanced and been wrong.",
+      panels: {
+        tree: { levelOrder:[1,2,5,3,null,null,null,4], highlight:[1], pointers:[{index:1,label:"the culprit"}] },
+        state: { entries: [{key:"height(2)", value:"-1"}, {key:"height(1)", value:"-1"}, {key:"isBalanced", value:"false", matched:true}] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

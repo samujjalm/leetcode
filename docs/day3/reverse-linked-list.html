@@ -20,6 +20,12 @@ window.PROBLEM = {
   examples: [
     { input: "head = [1,2,3,4,5]", output: "[5,4,3,2,1]" }
   ],
+  edgeCases: [
+    { case: "Empty list (head is null)", handling: "<code>current</code> starts at null so the while loop body never runs, and <code>prev</code> is returned still holding its initial null — the correct answer with no special-casing." },
+    { case: "Single node", handling: "Exactly one iteration runs: next is null, the node's next is set to prev (null, so effectively unchanged), and prev becomes that node. The same node is returned as the new head." },
+    { case: "Overwriting <code>current.next</code> before saving it", handling: "This is the real trap. If you write <code>current.next = prev</code> first, the pointer to the rest of the list is gone and there is nothing left to advance to. That's why <code>ListNode next = current.next;</code> has to be the first statement in the loop body." },
+    { case: "Returning <code>head</code> instead of <code>prev</code>", handling: "A close second trap: by the time the loop ends, <code>head</code> is the new <em>tail</em> and its next is null, so returning it yields a one-element list. <code>current</code> is null at that point too. <code>prev</code> — the last node whose pointer was flipped — is the new head." }
+  ],
   keyInsight: "A linked list only has forward (next) pointers, so 'reversing' really just means flipping every single next pointer to point backward instead — there's no shortcut that avoids visiting each node. The one thing you must not do is flip a node's pointer before you've saved where it used to point, or you'd lose the rest of the list forever. So the whole algorithm reduces to: remember 'next' before you overwrite it, then overwrite it.",
   bruteForce: {
     approach: "Traverse the list once to collect every node's value into an array, then build a brand new linked list from that array in reverse order.",

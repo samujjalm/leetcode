@@ -74,21 +74,21 @@ Status values: `todo`, `java-done`, `html-done`, `done`.
 
 | # | Problem | Java | HTML | Status |
 |---|---|---|---|---|
-| 46 | Invert Binary Tree | `InvertBinaryTree.java` | `invert-binary-tree.html` | todo |
-| 47 | Maximum Depth of Binary Tree | `MaxDepthBinaryTree.java` | `maximum-depth-of-binary-tree.html` | todo |
-| 48 | Diameter of Binary Tree | `DiameterOfBinaryTree.java` | `diameter-of-binary-tree.html` | todo |
-| 49 | Balanced Binary Tree | `BalancedBinaryTree.java` | `balanced-binary-tree.html` | todo |
-| 50 | Same Tree | `SameTree.java` | `same-tree.html` | todo |
-| 51 | Subtree of Another Tree | `SubtreeOfAnotherTree.java` | `subtree-of-another-tree.html` | todo |
-| 52 | Lowest Common Ancestor of a BST | `LowestCommonAncestorBST.java` | `lowest-common-ancestor-of-a-bst.html` | todo |
-| 53 | Binary Tree Level Order Traversal | `BinaryTreeLevelOrder.java` | `binary-tree-level-order-traversal.html` | todo |
-| 54 | Binary Tree Right Side View | `BinaryTreeRightSideView.java` | `binary-tree-right-side-view.html` | todo |
-| 55 | Count Good Nodes in Binary Tree | `CountGoodNodes.java` | `count-good-nodes-in-binary-tree.html` | todo |
-| 56 | Validate Binary Search Tree | `ValidateBST.java` | `validate-binary-search-tree.html` | todo |
-| 57 | Kth Smallest Element in a BST | `KthSmallestInBST.java` | `kth-smallest-element-in-a-bst.html` | todo |
-| 58 | Construct Binary Tree from Preorder and Inorder Traversal | `ConstructBinaryTree.java` | `construct-binary-tree-from-preorder-and-inorder-traversal.html` | todo |
-| 59 | Binary Tree Maximum Path Sum | `BinaryTreeMaxPathSum.java` | `binary-tree-maximum-path-sum.html` | todo |
-| 60 | Serialize and Deserialize Binary Tree | `SerializeDeserializeBT.java` | `serialize-and-deserialize-binary-tree.html` | todo |
+| 46 | Invert Binary Tree | `InvertBinaryTree.java` | `invert-binary-tree.html` | done |
+| 47 | Maximum Depth of Binary Tree | `MaxDepthBinaryTree.java` | `maximum-depth-of-binary-tree.html` | done |
+| 48 | Diameter of Binary Tree | `DiameterOfBinaryTree.java` | `diameter-of-binary-tree.html` | done |
+| 49 | Balanced Binary Tree | `BalancedBinaryTree.java` | `balanced-binary-tree.html` | done |
+| 50 | Same Tree | `SameTree.java` | `same-tree.html` | done |
+| 51 | Subtree of Another Tree | `SubtreeOfAnotherTree.java` | `subtree-of-another-tree.html` | done |
+| 52 | Lowest Common Ancestor of a BST | `LowestCommonAncestorBST.java` | `lowest-common-ancestor-of-a-bst.html` | done |
+| 53 | Binary Tree Level Order Traversal | `BinaryTreeLevelOrder.java` | `binary-tree-level-order-traversal.html` | done |
+| 54 | Binary Tree Right Side View | `BinaryTreeRightSideView.java` | `binary-tree-right-side-view.html` | done |
+| 55 | Count Good Nodes in Binary Tree | `CountGoodNodes.java` | `count-good-nodes-in-binary-tree.html` | done |
+| 56 | Validate Binary Search Tree | `ValidateBST.java` | `validate-binary-search-tree.html` | done |
+| 57 | Kth Smallest Element in a BST | `KthSmallestInBST.java` | `kth-smallest-element-in-a-bst.html` | done |
+| 58 | Construct Binary Tree from Preorder and Inorder Traversal | `ConstructBinaryTree.java` | `construct-binary-tree-from-preorder-and-inorder-traversal.html` | done |
+| 59 | Binary Tree Maximum Path Sum | `BinaryTreeMaxPathSum.java` | `binary-tree-maximum-path-sum.html` | done |
+| 60 | Serialize and Deserialize Binary Tree | `SerializeDeserializeBT.java` | `serialize-and-deserialize-binary-tree.html` | done |
 
 ## Day 5 (src/day5/, docs/day5/)
 

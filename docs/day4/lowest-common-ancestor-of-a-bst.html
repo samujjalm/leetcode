@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>52. Lowest Common Ancestor of a BST — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "52. Lowest Common Ancestor of a BST",
+  category: "Trees",
+  difficulty: "Medium",
+  statement: "Given a binary <em>search</em> tree and two nodes <code>p</code> and <code>q</code> in it, return their lowest common ancestor &mdash; the deepest node that has both of them somewhere beneath it. In other words, walk down from the root and find the last node from which <code>p</code> and <code>q</code> are still reachable together; a node counts as a descendant of itself, so if <code>p</code> sits above <code>q</code> then <code>p</code> itself is the answer.",
+  constraints: [
+    "The number of nodes is in the range [2, 10<sup>5</sup>]",
+    "-10<sup>9</sup> &le; Node.val &le; 10<sup>9</sup>",
+    "All <code>Node.val</code> are unique",
+    "<code>p</code> &ne; <code>q</code>, and both exist in the BST"
+  ],
+  examples: [
+    { input: "root = [6,2,8,0,4,7,9], p = 2, q = 8", output: "6", note: "2 is smaller than the root and 8 is bigger, so they sit on opposite sides &mdash; the root is already the deepest node containing both" },
+    { input: "root = [6,2,8,0,4,7,9], p = 2, q = 4", output: "2", note: "4 lives inside 2's own subtree, so 2 is its own descendant's ancestor &mdash; the answer is 2, not 6" },
+    { input: "root = [6,2,8,0,4,7,9], p = 0, q = 4", output: "2", note: "both are below 6 so 6 is too high; at 2 they split (0 to the left, 4 to the right), which makes 2 the deepest shared ancestor" }
+  ],
+  edgeCases: [
+    { case: "One target is an ancestor of the other", handling: "When <code>current</code> equals <code>p</code>, neither <code>p.val &lt; current.val</code> nor <code>p.val &gt; current.val</code> holds, so both branches fail and the <code>else</code> returns <code>current</code>. The \"a node is a descendant of itself\" rule falls out of the code for free &mdash; no special case needed." },
+    { case: "Comparing node identity instead of values", handling: "This is the real trap. Writing <code>if (current == p || current == q) return current;</code> looks natural, but the test passes <code>new TreeNode(2)</code> &mdash; a detached node that is <em>not</em> the one inside the tree. Reference equality never fires, the walk falls off the bottom, and you return <code>null</code>. Compare <code>.val</code>, not pointers." },
+    { case: "Using &le; or &ge; in the descent tests", handling: "If the first test were <code>p.val &lt;= current.val</code>, then at <code>current = 2</code> with <code>p = 2</code> you would walk <em>past</em> the answer into the left subtree and eventually return a node that isn't an ancestor of <code>q</code> (or <code>null</code>). Both comparisons must be strict so that \"one target IS this node\" lands in the <code>else</code>." },
+    { case: "A target that isn't actually in the tree", handling: "The loop keeps descending in the direction the missing value implies until <code>current</code> becomes <code>null</code>, at which point the <code>while</code> condition fails and the trailing <code>return null;</code> fires. The problem guarantees both nodes exist, so that line is really just a safety net rather than a real answer path." },
+    { case: "Two-node tree (the minimum allowed input)", handling: "With root and one child, the targets are the two nodes themselves, so one of them is the root; the very first comparison lands in the <code>else</code> and returns the root after a single iteration." }
+  ],
+  keyInsight: "In a BST, a value's position is fully determined by comparisons &mdash; you never have to search to learn which side of a node a target is on. That gives a decisive test: if <code>p</code> and <code>q</code> are both smaller than the current node, or both bigger, then the current node has a child that still contains both, so it is too high to be the <em>lowest</em> common ancestor. The first node where they land on opposite sides (or where one of them <em>is</em> the node) is therefore the answer, because going any deeper would drop one of them. So you can walk straight down from the root, never backtrack, and never remember where you came from.",
+  bruteForce: {
+    approach: "Ignore the BST ordering and treat it as a plain binary tree: recursively search both subtrees of every node for <code>p</code> and <code>q</code>, and return the node where the two searches first meet. Or collect the full root-to-<code>p</code> and root-to-<code>q</code> paths into two lists, then compare them element by element and take the last shared node.",
+    complexity: "The generic recursion is O(n) time because it may visit every node even when the targets are near the root. The two-path version is O(h) time but needs O(h) extra space for the lists and two separate descents &mdash; both throw away the ordering information that makes the single-pass walk possible."
+  },
+  approach: "Keep a single pointer <code>current</code>, starting at the root, and loop. If both target values are less than <code>current.val</code>, both targets are inside the left subtree, so <code>current</code> cannot be the lowest ancestor and we step to <code>current.left</code>; symmetrically for the right. Otherwise the targets straddle <code>current</code> &mdash; or one of them equals it &mdash; and by the argument above <code>current</code> is exactly the lowest common ancestor, so we return it. The invariant that makes this safe is that <code>current</code> is always an ancestor of <em>both</em> targets: we only ever move into a subtree we have just proven contains both. Because each iteration goes down one level, the walk visits at most h nodes and needs no stack, no recursion, and no memory of the path taken.",
+  complexity: {
+    time: "O(h)",
+    space: "O(1)",
+    explanation: "Each iteration moves one level deeper, so the walk performs at most h steps &mdash; O(log n) for a balanced BST and O(n) for a fully skewed one. Only the single <code>current</code> pointer is stored, so the extra space is constant: there is no recursion stack and no path list."
+  },
+  panels: [
+    { id: "tree", type: "tree", label: "BST (yellow = node being tested, green = the LCA)" },
+    { id: "state", type: "map", label: "walk state" }
+  ],
+  steps: [
+    { description: "Find the LCA of p = 0 and q = 4 in this BST. current starts at the root (6). Notice that the algorithm only ever reads values — it never inspects the tree's shape or size.",
+      panels: {
+        tree: { levelOrder:[6,2,8,0,4,7,9], pointers:[{index:0,label:"current"},{index:3,label:"p"},{index:4,label:"q"}] },
+        state: { entries:[{key:"current",value:"6"},{key:"p",value:"0"},{key:"q",value:"4"},{key:"decision",value:"not yet tested"}] }
+      } },
+    { description: "At 6: both 0 < 6 and 4 < 6, so both targets live in 6's left subtree. That means 6 has a child that already contains both of them, so 6 is too high to be the lowest ancestor. Move current to 6.left = 2.",
+      panels: {
+        tree: { levelOrder:[6,2,8,0,4,7,9], highlight:[0], pointers:[{index:0,label:"current"},{index:3,label:"p"},{index:4,label:"q"}] },
+        state: { entries:[{key:"current",value:"6"},{key:"p",value:"0"},{key:"q",value:"4"},{key:"decision",value:"both smaller → go LEFT"}] }
+      } },
+    { description: "current = 2. First test: are both targets smaller than 2? 0 < 2 is true, but 4 < 2 is false — so no, they are not both on the left.",
+      panels: {
+        tree: { levelOrder:[6,2,8,0,4,7,9], highlight:[1], pointers:[{index:1,label:"current"},{index:3,label:"p"},{index:4,label:"q"}] },
+        state: { entries:[{key:"current",value:"2"},{key:"p",value:"0"},{key:"q",value:"4"},{key:"test 1",value:"0<2 ✓ but 4<2 ✗ → not both left"}] }
+      } },
+    { description: "Second test: are both bigger than 2? 4 > 2 is true, but 0 > 2 is false. So the targets split right here — one is in 2's left subtree, the other in its right. The else branch fires and returns 2.",
+      panels: {
+        tree: { levelOrder:[6,2,8,0,4,7,9], matched:[1], pointers:[{index:1,label:"LCA"},{index:3,label:"p"},{index:4,label:"q"}] },
+        state: { entries:[{key:"current",value:"2"},{key:"p",value:"0"},{key:"q",value:"4"},{key:"test 2",value:"4>2 ✓ but 0>2 ✗ → not both right"},{key:"result",value:"targets split → LCA = 2",matched:true}] }
+      } },
+    { description: "Why is it safe to stop and never look back up? Every node we walked past — just 6 here — had both targets on the same side, which is exactly the proof that it was too high. And nothing below 2 can hold both, since they diverge at 2. So the first split point is necessarily the deepest common ancestor.",
+      panels: {
+        tree: { levelOrder:[6,2,8,0,4,7,9], matched:[1], pointers:[{index:0,label:"too high"},{index:1,label:"LCA"}] },
+        state: { entries:[{key:"nodes visited",value:"6, 2"},{key:"steps",value:"2 (tree height is 3)"},{key:"extra memory",value:"one pointer"}] }
+      } },
+    { description: "Second scenario on the same tree: p = 2, q = 8. At the root, 2 < 6 but 8 > 6, so neither same-side test fires — they split immediately and the loop returns 6 on its very first iteration.",
+      panels: {
+        tree: { levelOrder:[6,2,8,0,4,7,9], matched:[0], pointers:[{index:1,label:"p"},{index:2,label:"q"}] },
+        state: { entries:[{key:"current",value:"6"},{key:"p",value:"2"},{key:"q",value:"8"},{key:"result",value:"split at root → LCA = 6",matched:true}] }
+      } },
+    { description: "Third scenario: p = 2, q = 4, where one target is an ancestor of the other. At 6 both are smaller, so go left to 2. At 2 neither test fires — 2 is not less than 2, and 2 is not greater than 2 — so the else branch returns 2. A node being its own descendant's LCA needs no special-casing at all.",
+      panels: {
+        tree: { levelOrder:[6,2,8,0,4,7,9], matched:[1], pointers:[{index:1,label:"p = LCA"},{index:4,label:"q"}] },
+        state: { entries:[{key:"current",value:"2"},{key:"p",value:"2"},{key:"q",value:"4"},{key:"test 1",value:"2<2 ✗"},{key:"test 2",value:"2>2 ✗"},{key:"result",value:"current IS p → LCA = 2",matched:true}] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

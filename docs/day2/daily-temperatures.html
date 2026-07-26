@@ -20,6 +20,12 @@ window.PROBLEM = {
   examples: [
     { input: "temperatures = [73,74,75,71,69,72,76,73]", output: "[1,1,4,2,1,1,0,0]" }
   ],
+  edgeCases: [
+    { case: "Days that never see a warmer day", handling: "They are still sitting on the stack when the loop ends, and are simply left there. <code>new int[temperatures.length]</code> already filled their slots with 0, which is exactly the answer required — no draining pass is needed. A strictly decreasing input produces all zeros this way." },
+    { case: "Equal temperatures", handling: "The comparison is strict: <code>temperatures[stack.peek()] &lt; temperatures[i]</code>. An identical temperature therefore does <em>not</em> resolve a waiting day, which is right because the problem asks for a strictly warmer day. Relaxing it to <code>&lt;=</code> reports a tie as warmer, and it is an easy slip to make." },
+    { case: "Pushing indices rather than temperatures", handling: "The answer is a distance, <code>i - prevDay</code>, so the stack has to remember <em>where</em> each waiting day was. A stack of temperature values could tell you that a day had been resolved but not how many days later." },
+    { case: "Single-element input", handling: "The <code>while</code> body never runs because the stack is empty on the only iteration; the index is pushed, never popped, and the result stays <code>[0]</code>." }
+  ],
   keyInsight: "Instead of asking, for each day, 'scan forward until I find something warmer,' flip the question around: whenever a new day arrives, ask 'which still-unanswered earlier days does today answer for?'. A day only ever needs to keep waiting while every day after it so far has been colder or equal — the moment a warmer day shows up, it resolves every one of those still-waiting colder days at once, from most-recent to oldest. Keeping the waiting days on a stack (so the most recently added, and therefore coldest relative to what's already resolved, comes off first) lets each day get resolved in the single pass that discovers its answer, instead of being re-checked on every later day.",
   bruteForce: {
     approach: "For each day i, scan forward through every later day j > i until one with a strictly higher temperature is found, and record j - i (or 0 if none exists). Correct, but for a day with no warmer day ahead, this rescans the entire remainder of the array just to conclude the answer is 0.",

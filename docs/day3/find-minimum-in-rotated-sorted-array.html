@@ -23,6 +23,12 @@ window.PROBLEM = {
     { input: "nums = [4,5,6,7,0,1,2]", output: "0" },
     { input: "nums = [11,13,15,17]", output: "11", note: "a rotation by 0 positions is still a valid rotation — the array can be its own unrotated self" }
   ],
+  edgeCases: [
+    { case: "No rotation at all ([11,13,15,17])", handling: "<code>nums[mid]</code> is never greater than <code>nums[right]</code> in a fully sorted array, so every iteration takes the <code>right = mid</code> branch and the window collapses onto index 0 — returning nums[0], which really is the minimum. No separate 'was it rotated?' check is needed." },
+    { case: "Single-element array", handling: "left and right both start at 0, so <code>while (left &lt; right)</code> never executes even once and <code>nums[left]</code> is returned straight away." },
+    { case: "Writing <code>right = mid - 1</code> instead of <code>right = mid</code>", handling: "This is the real trap. When <code>nums[mid] &le; nums[right]</code>, mid itself is still a candidate for the minimum, so excluding it can throw away the answer. On [3,4,5,1,2] the search reaches left=3, right=4 with mid=3 (value 1 — the answer); <code>right = mid - 1</code> would set right=2 and the correct index is gone forever." },
+    { case: "Using <code>left &le; right</code> as the loop condition", handling: "A related trap: paired with <code>right = mid</code>, once left equals right mid also equals left, and the else branch re-assigns <code>right = mid</code> without shrinking anything — an infinite loop. <code>left &lt; right</code> is what terminates it, and it's safe because a one-element window is by definition already the answer." }
+  ],
   keyInsight: "A rotated sorted array is really just <em>two</em> sorted runs glued together (e.g. [3,4,5] then [1,2]), and every element in the first run is bigger than every element in the second run. That means at any index you pick, you can tell which run you're in just by comparing it to <code>nums[right]</code> — the minimum is always the first element of the second run (or the only run, if there was no rotation at all). Binary search doesn't need the whole array sorted; it only needs a comparison that reliably tells it which half to discard, and that comparison still exists here.",
   bruteForce: {
     approach: "Scan every element and track the smallest one seen so far. Correct, but ignores the fact that the array is almost entirely sorted — it never takes advantage of that structure to skip anything.",

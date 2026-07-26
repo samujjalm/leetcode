@@ -21,6 +21,12 @@ window.PROBLEM = {
     { input: 's = "()[]{}"', output: "true" },
     { input: 's = "(]"', output: "false" }
   ],
+  edgeCases: [
+    { case: "A closing bracket arriving on an empty stack", handling: "Operand order matters inside <code>if (stack.isEmpty() || !matches(stack.pop(), c))</code>: the short-circuiting <code>||</code> means <code>pop()</code> is never reached when the stack is empty. Swap the two halves and an input like <code>&quot;)&quot;</code> or <code>&quot;()]&quot;</code> turns from a clean <code>false</code> into a <code>NoSuchElementException</code>." },
+    { case: "Unclosed brackets left over at the end", handling: "For <code>&quot;(((&quot;</code> every character is pushed and nothing ever fails, so the loop finishes normally. It is the final <code>return stack.isEmpty()</code> that catches it — ending the method with <code>return true</code> is the other classic bug in this problem." },
+    { case: "Right counts but wrong nesting, e.g. <code>&quot;([)]&quot;</code>", handling: "<code>matches</code> compares the closing character against the specific bracket that was just popped, so <code>')'</code> meeting a <code>'['</code> fails immediately. A solution that merely tallies each bracket type would happily accept this string." },
+    { case: "Single-character or odd-length input", handling: "Nothing extra is needed. <code>&quot;(&quot;</code> is caught by the <code>isEmpty()</code> check at the end, <code>&quot;)&quot;</code> by the <code>isEmpty()</code> check inside the loop, and any odd-length string must trip one of those two." }
+  ],
   keyInsight: "Validity is a question about the <em>most recently opened, still-unclosed</em> bracket — whatever closing character comes next must match that one specific bracket, not just any bracket seen so far. That 'most recent first' relationship is exactly Last-In-First-Out order, which is what a stack gives you for free. Once you see it that way, the whole problem collapses into: push on open, and on close check (and remove) the top of the stack.",
   bruteForce: {
     approach: "Repeatedly scan the string for an adjacent matching pair like \"()\", \"[]\", or \"{}\" and delete it, shrinking the string each time, until either nothing matches (invalid) or the string is empty (valid). Correct, but re-scanning the whole string after every deletion redoes work a single pass could avoid entirely.",

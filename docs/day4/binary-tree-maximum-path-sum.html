@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>59. Binary Tree Maximum Path Sum — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "59. Binary Tree Maximum Path Sum",
+  category: "Trees",
+  difficulty: "Hard",
+  statement: "A <em>path</em> is any sequence of nodes where each consecutive pair is connected by an edge, and no node appears twice; it does not have to pass through the root. Given the root of a binary tree, return the maximum sum of the values along any such path. In other words, find the single best chain anywhere in the tree — it may bend upward through one node and back down, but it can never fork in two directions at once.",
+  constraints: [
+    "The number of nodes is in the range [1, 3 &times; 10<sup>4</sup>]",
+    "-1000 &le; Node.val &le; 1000",
+    "The path must contain <strong>at least one node</strong>, so 0 is not a valid answer for an all-negative tree"
+  ],
+  examples: [
+    { input: "root = [1,2,3]", output: "6", note: "the path 2 → 1 → 3 bends at the root and uses both children: 2 + 1 + 3 = 6" },
+    { input: "root = [-10,9,20,null,null,15,7]", output: "42", note: "15 → 20 → 7 = 42; the path peaks at 20 and never touches the root, because adding -10 (and then 9) would only cost you" },
+    { input: "root = [-3]", output: "-3", note: "every path must be non-empty, so the single node is the answer even though it's negative" }
+  ],
+  edgeCases: [
+    { case: "All values negative", handling: "<code>best</code> starts at <code>Integer.MIN_VALUE</code>, and every node still records <code>node.val + 0 + 0</code> as a candidate, so the least-bad single node wins. Initializing <code>best = 0</code> instead is a classic wrong answer: it would return 0 for <code>[-3]</code>, which corresponds to the empty path the problem forbids." },
+    { case: "A branch that sums to a negative", handling: "<code>Math.max(gain(child), 0)</code> clamps it. Reading 0 as \"attach nothing from that side\" is what makes negatives skippable — for <code>[-10,9,20,null,null,15,7]</code> the root's own subtree gains are both positive, but at the root itself the total 34 loses to 42 and is simply never chosen." },
+    { case: "Returning the peak value instead of the downward value", handling: "The real trap. <code>gain</code> must return <code>node.val + max(left, right)</code> — one side only. If you return <code>node.val + left + right</code>, the parent could extend a path that already forks at this node, producing a Y shape that isn't a path at all and inflating the answer." },
+    { case: "Returning <code>gain(root)</code> instead of <code>best</code>", handling: "In the traced example <code>gain(root)</code> is 25 while the answer is 42, because the winning path peaks at 20, far below the root. The best-through-a-node value is deliberately <em>not</em> the return value, so it has to be accumulated in a separate variable that survives the whole traversal." },
+    { case: "Empty tree / reused static <code>best</code>", handling: "<code>gain(null)</code> returns 0, so a null root leaves <code>best</code> at <code>Integer.MIN_VALUE</code> — the constraints guarantee at least one node, so it never surfaces. And because <code>best</code> is <code>static</code>, <code>maxPathSum</code> resets it on entry; without that reset a second call would inherit the first tree's answer." }
+  ],
+  keyInsight: "Two different quantities live at every node, and conflating them is what makes this problem Hard. The first is the best path that <em>starts here and goes strictly downward</em> — that's the only thing a parent can extend, so it may use at most one child. The second is the best path that <em>peaks here</em>, bending through the node using both children — that's a legitimate answer candidate, but a parent could never extend it without forking. So the recursion returns the first and quietly records the second in a global maximum. Add one more realization — a negatively-summing branch should be replaced by \"take nothing\", i.e. clamped to 0 — and the algorithm falls out.",
+  bruteForce: {
+    approach: "For every node, treat it as the peak: run a separate downward search into its left subtree for the best descending sum, another into its right, and combine. Repeat for all n nodes and take the maximum.",
+    complexity: "O(n<sup>2</sup>) time — each node re-walks its whole subtree, so ancestors redo work their descendants already did — and O(n<sup>2</sup>) on a skewed tree in particular. The fix is to compute each node's downward best exactly once, bottom-up, and reuse it."
+  },
+  approach: "Post-order DFS: a node can't be evaluated until both children have reported their downward bests, so recurse first and combine after. Clamp each child's report with <code>Math.max(..., 0)</code>, which encodes \"attaching this branch is optional\" — a negative branch is worse than an empty one. Then do the two distinct things: update the global <code>best</code> with <code>node.val + left + right</code>, the path that peaks here and can't rise any further; and return <code>node.val + Math.max(left, right)</code>, the single-sided path a parent is allowed to extend. The invariant is that when <code>gain(node)</code> returns, <code>best</code> already accounts for every path whose highest point lies inside that subtree — so once the root's call returns, every path in the tree has been considered exactly once, at its own unique peak node. That's why the final answer is <code>best</code> and not the value the root returned.",
+  complexity: {
+    time: "O(n)",
+    space: "O(h)",
+    explanation: "Each node is visited once and does O(1) work — two comparisons and two additions. The only extra memory is the recursion stack, O(h) deep: O(log n) for a balanced tree, O(n) for a skewed one."
+  },
+  panels: [
+    { id: "tree", type: "tree", label: "tree (yellow = node being finished, green = the winning path)" },
+    { id: "gains", type: "map", label: "gain(node) → best DOWNWARD path starting there (what the parent may extend)" },
+    { id: "best", type: "array", label: "global best — the best path that peaks at some node seen so far" }
+  ],
+  steps: [
+    { description: "Setup: best = -∞, deliberately not 0, because the path must be non-empty and every value here could be negative. Call gain(-10) at the root; being post-order, it immediately dives to the bottom-left before computing anything.",
+      panels: {
+        tree: { levelOrder:[-10,9,20,null,null,15,7], highlight:[0], pointers:[{index:0,label:"gain()"}] },
+        gains: { entries:[] },
+        best: { values:["-∞"] }
+      } },
+    { description: "gain(9): both children are null and return 0, so left = right = 0. The path peaking at 9 is just 9 itself: best = max(-∞, 9 + 0 + 0) = 9. It returns 9 + max(0,0) = 9 upward as the best downward path starting at 9.",
+      panels: {
+        tree: { levelOrder:[-10,9,20,null,null,15,7], highlight:[1], pointers:[{index:1,label:"returns 9"}] },
+        gains: { entries:[{key:"gain(9)",value:9}] },
+        best: { values:[9] }
+      } },
+    { description: "The root's left side is done, but the root can't finish yet — it needs the right side too. gain(20) recurses into 15 first. gain(15): two null children, peak candidate 15 + 0 + 0 = 15 beats 9, so best = 15; it returns 15.",
+      panels: {
+        tree: { levelOrder:[-10,9,20,null,null,15,7], highlight:[5], pointers:[{index:5,label:"returns 15"}] },
+        gains: { entries:[{key:"gain(9)",value:9},{key:"gain(15)",value:15}] },
+        best: { values:[15] }
+      } },
+    { description: "gain(7): peak candidate is 7, which does not beat 15, so best stays 15. It returns 7. Both of 20's children have now reported: 15 from the left, 7 from the right.",
+      panels: {
+        tree: { levelOrder:[-10,9,20,null,null,15,7], highlight:[6], pointers:[{index:6,label:"returns 7"}] },
+        gains: { entries:[{key:"gain(9)",value:9},{key:"gain(15)",value:15},{key:"gain(7)",value:7}] },
+        best: { values:[15] }
+      } },
+    { description: "gain(20) finishes, and this is the step that matters. Both children are positive so nothing is clamped. The path PEAKING at 20 uses both: 15 + 20 + 7 = 42 → best = 42. But the value it RETURNS to its parent must stay single-sided: 20 + max(15,7) = 35. Same node, two different numbers.",
+      panels: {
+        tree: { levelOrder:[-10,9,20,null,null,15,7], highlight:[2,5,6], pointers:[{index:2,label:"peak 42 / returns 35"}] },
+        gains: { entries:[{key:"gain(9)",value:9},{key:"gain(15)",value:15},{key:"gain(7)",value:7},{key:"gain(20)",value:35}] },
+        best: { values:[42] }
+      } },
+    { description: "Back at the root: left = 9, right = 35, both positive so both are kept. The path peaking at -10 would be -10 + 9 + 35 = 34 — a real path (9 → -10 → 20 → 15) but worse than 42, so best is unchanged. gain(-10) returns -10 + max(9,35) = 25.",
+      panels: {
+        tree: { levelOrder:[-10,9,20,null,null,15,7], highlight:[0], pointers:[{index:0,label:"peak 34 / returns 25"}] },
+        gains: { entries:[{key:"gain(9)",value:9},{key:"gain(15)",value:15},{key:"gain(7)",value:7},{key:"gain(20)",value:35},{key:"gain(-10)",value:25}] },
+        best: { values:[42] }
+      } },
+    { description: "The traversal is over and maxPathSum returns best = 42 — not gain(root), which was 25, and not the root's peak, which was 34. The winning path 15 → 20 → 7 peaks at 20 and never touches the root at all: exactly why the peak-here candidate has to be recorded in a separate global instead of being returned.",
+      panels: {
+        tree: { levelOrder:[-10,9,20,null,null,15,7], matched:[2,5,6], pointers:[{index:2,label:"peaks here"}] },
+        gains: { entries:[{key:"gain(9)",value:9},{key:"gain(15)",value:15},{key:"gain(7)",value:7},{key:"gain(20)",value:35},{key:"gain(-10)",value:25}] },
+        best: { values:[42], matched:[0] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

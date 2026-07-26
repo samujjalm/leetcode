@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>48. Diameter of Binary Tree — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "48. Diameter of Binary Tree",
+  category: "Trees",
+  difficulty: "Easy",
+  statement: "The diameter of a binary tree is the length of the longest path between <em>any</em> two nodes, measured in edges. Return that length for the given tree. In other words, find the two nodes that are farthest apart in the tree and count the edges between them — and crucially, that path is <strong>not</strong> required to pass through the root.",
+  constraints: [
+    "The number of nodes is in the range [1, 10<sup>4</sup>]",
+    "-100 &le; Node.val &le; 100",
+    "Length is counted in <em>edges</em>, so a single node has diameter 0"
+  ],
+  examples: [
+    { input: "root = [1,2,3,4,5]", output: "3", note: "the longest path is 4 &rarr; 2 &rarr; 1 &rarr; 3 (3 edges); here it does happen to run through the root" },
+    { input: "root = [1,null,2,3,4,5,6]", output: "3", note: "the winner is 5 &rarr; 3 &rarr; 2 &rarr; 4, which lives entirely inside the right subtree and never touches the root — the path through the root is only 3 edges too, but it is not the one that discovers the answer" },
+    { input: "root = [1]", output: "0", note: "one node, no edges — this is why the answer is 0 and not 1" }
+  ],
+  edgeCases: [
+    { case: "Single node", handling: "<code>height</code> gets left = 0 and right = 0, so <code>left + right = 0</code> leaves <code>diameter</code> at its initial 0, and it returns height 1. The reported diameter is 0 edges — correct." },
+    { case: "The longest path bypasses the root entirely", handling: "Handled automatically, and it is the whole point of the design: <em>every</em> node updates the same shared <code>diameter</code> field with its own <code>left + right</code>, so whichever node happens to be the path's turning point gets its chance. Nothing about the algorithm privileges the root." },
+    { case: "Confusing the returned height with the diameter", handling: "The classic trap. <code>height</code> returns <code>1 + max(left, right)</code> — a <em>vertical</em> measurement used by the parent — while it separately writes <code>left + right</code> into the <code>diameter</code> field, a <em>horizontal</em> measurement that is the actual answer. If you try to return the diameter instead, the parent can no longer compute anything, because <code>left + right</code> of a child says nothing about how far down that child reaches. Two different quantities, two different channels: one returned, one accumulated." },
+    { case: "Stale state across calls", handling: "<code>diameter</code> is a <code>static</code> field, so a second call would otherwise inherit the first call's answer and could only ever grow. <code>diameterOfBinaryTree</code> sets <code>diameter = 0</code> before recursing precisely to reset it — forget that line and the tests pass individually but fail when run in sequence." },
+    { case: "Null child on a lopsided node", handling: "<code>height(null)</code> returns 0, so a node with only a right child computes <code>0 + right</code> — the path \"through\" it is just the one branch, which is exactly right since there is no second branch to turn into." }
+  ],
+  keyInsight: "Any path in a tree has a single highest node — a turning point where it goes down the left side and down the right side. So if you consider each node as <em>the</em> turning point, the longest path through it is simply <code>leftHeight + rightHeight</code> edges, and the diameter is the maximum of that quantity over all n nodes. That reduces the problem to computing every node's height, which one post-order pass already does. The realization that makes the code short is that the recursion can carry two things at once: it <em>returns</em> the height its parent needs, while <em>side-effecting</em> a running maximum for the answer — so nothing has to be recomputed.",
+  bruteForce: {
+    approach: "For every node, call a separate <code>height()</code> helper on its left subtree and on its right subtree, add them, and keep the largest sum seen across all nodes.",
+    complexity: "O(n<sup>2</sup>) time — <code>height()</code> is itself an O(n) walk, and you invoke it once per node, so a skewed tree re-walks nearly the whole thing at every level. The information is already available on the way back up from a single traversal; calling height separately just throws it away and recomputes it."
+  },
+  approach: "Run one post-order traversal via a <code>height</code> helper. For each node, first recursively obtain <code>left</code> and <code>right</code> heights, then do two distinct things with them. First, update the answer: <code>diameter = max(diameter, left + right)</code>, treating this node as the turning point of a candidate path. Second, return upward what the parent actually needs: <code>1 + max(left, right)</code>, this node's own height. The invariant is that by the time a node returns, <code>diameter</code> already accounts for every path whose turning point lies inside that node's subtree — so once the root returns, <code>diameter</code> accounts for every path in the tree and the root's returned height can be discarded. Because the answer is accumulated in a field rather than threaded through return values, the recursion stays a plain single-value function while still solving a global maximization.",
+  complexity: {
+    time: "O(n)",
+    space: "O(h)",
+    explanation: "Each node is visited once and performs two constant-time arithmetic steps, so the traversal is linear. The extra memory is the recursion stack, one frame per level — O(log n) balanced, O(n) for a fully skewed tree — plus a single int field for the running maximum."
+  },
+  panels: [
+    { id: "tree", type: "tree", label: "tree (yellow = node currently combining its children, green = height already returned)" },
+    { id: "state", type: "map", label: "heights returned + the running diameter field" }
+  ],
+  steps: [
+    { description: "This tree leans right: the root's left child is missing, its right child is 2, whose children are 3 and 4, and 3 in turn has children 5 and 6. diameterOfBinaryTree resets diameter to 0 and calls height(root).",
+      panels: {
+        tree: { levelOrder:[1,null,2,null,null,3,4,null,null,null,null,5,6], highlight:[0], pointers:[{index:0,label:"root"}] },
+        state: { entries: [{key:"diameter", value:"0"}] }
+      } },
+    { description: "The root's missing left child gives height(null) = 0. Recursion then dives down the right side all the way to leaf 5.",
+      panels: {
+        tree: { levelOrder:[1,null,2,null,null,3,4,null,null,null,null,5,6], highlight:[11], pointers:[{index:11,label:"leaf"}] },
+        state: { entries: [{key:"height(null)", value:"0"}, {key:"diameter", value:"0"}] }
+      } },
+    { description: "Leaf 5: left = 0, right = 0, so the candidate path through it is 0 + 0 = 0 edges and diameter stays 0. It returns height 1. Leaf 6 does exactly the same.",
+      panels: {
+        tree: { levelOrder:[1,null,2,null,null,3,4,null,null,null,null,5,6], matched:[11,12], highlight:[] },
+        state: { entries: [{key:"height(5)", value:"1"}, {key:"height(6)", value:"1"}, {key:"diameter", value:"0"}] }
+      } },
+    { description: "Node 3 now has left = 1 and right = 1. The path turning at 3 is left + right = 2 edges — that's 5 → 3 → 6 — so diameter jumps to 2. Separately, 3 returns height 1 + max(1, 1) = 2 to its parent.",
+      panels: {
+        tree: { levelOrder:[1,null,2,null,null,3,4,null,null,null,null,5,6], matched:[11,12], highlight:[5], pointers:[{index:5,label:"turning point"}] },
+        state: { entries: [{key:"height(5)", value:"1"}, {key:"height(6)", value:"1"}, {key:"height(3)", value:"2"}, {key:"diameter", value:"2", matched:true}] }
+      } },
+    { description: "Node 4 is a leaf: 0 + 0 = 0 does not beat 2, so diameter is unchanged, and it returns height 1.",
+      panels: {
+        tree: { levelOrder:[1,null,2,null,null,3,4,null,null,null,null,5,6], matched:[5,11,12], highlight:[6], pointers:[{index:6,label:"leaf"}] },
+        state: { entries: [{key:"height(3)", value:"2"}, {key:"height(4)", value:"1"}, {key:"diameter", value:"2", matched:true}] }
+      } },
+    { description: "Node 2 has left = 2 (from node 3) and right = 1 (from node 4). Turning at 2 gives 2 + 1 = 3 edges — the path 5 → 3 → 2 → 4 — so diameter becomes 3. Node 2 returns height 1 + max(2, 1) = 3.",
+      panels: {
+        tree: { levelOrder:[1,null,2,null,null,3,4,null,null,null,null,5,6], matched:[5,6,11,12], highlight:[2], pointers:[{index:2,label:"turning point"}] },
+        state: { entries: [{key:"height(3)", value:"2"}, {key:"height(4)", value:"1"}, {key:"height(2)", value:"3"}, {key:"diameter", value:"3", matched:true}] }
+      } },
+    { description: "Finally the root: left = 0 (no left child), right = 3. The path turning at the root is only 0 + 3 = 3 edges, so it ties and diameter stays 3. The root returns height 4 — which diameterOfBinaryTree throws away, because the height was never the answer.",
+      panels: {
+        tree: { levelOrder:[1,null,2,null,null,3,4,null,null,null,null,5,6], matched:[2,5,6,11,12], highlight:[0], pointers:[{index:0,label:"height 4, unused"}] },
+        state: { entries: [{key:"height(2)", value:"3"}, {key:"height(1)", value:"4 (discarded)"}, {key:"diameter", value:"3", matched:true}] }
+      } },
+    { description: "Answer: 3. The winning path 5 → 3 → 2 → 4 (green) sits entirely inside the right subtree and never touches the root — which is exactly why every node has to be offered its turn as the path's turning point instead of only measuring left height + right height at the root.",
+      panels: {
+        tree: { levelOrder:[1,null,2,null,null,3,4,null,null,null,null,5,6], matched:[11,5,2,6], pointers:[{index:0,label:"not on the path"}] },
+        state: { entries: [{key:"diameter (answer)", value:"3", matched:true}] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

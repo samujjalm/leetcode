@@ -21,6 +21,12 @@ window.PROBLEM = {
   examples: [
     { input: "list1 = [1,2,4], list2 = [1,3,4]", output: "[1,1,2,3,4,4]" }
   ],
+  edgeCases: [
+    { case: "One list is empty", handling: "The <code>while (list1 != null &amp;&amp; list2 != null)</code> loop never runs, and the line after it — <code>tail.next = (list1 != null) ? list1 : list2;</code> — hangs the non-empty list straight off the dummy. <code>dummy.next</code> then returns that list untouched." },
+    { case: "Both lists are empty", handling: "The loop is skipped and both sides of the ternary are null, so <code>tail.next</code> is set to null and <code>dummy.next</code> is null — the function returns null with no explicit check for it." },
+    { case: "Forgetting to attach the leftover tail after the loop", handling: "This is the real trap. The loop exits the moment <em>one</em> list runs out, so the other list's remaining nodes are still dangling and unattached. Dropping <code>tail.next = (list1 != null) ? list1 : list2;</code> silently truncates the answer: [1,2,4] and [1,3,4] would come back as [1,1,2,3,4], with list2's final 4 lost." },
+    { case: "Equal values at both heads (ties)", handling: "The comparison is <code>list1.val &le; list2.val</code>, so on a tie list1's node is taken first. Either choice yields a correctly sorted list, but the <code>&le;</code> keeps the merge stable — equal values preserve their original relative order, list1's before list2's." }
+  ],
   keyInsight: "Because both input lists are already individually sorted, the smallest remaining value overall is always at the very front of one of the two lists — never buried deeper inside either one. That means merging never needs to look ahead or backtrack: comparing just the two current heads and taking the smaller one is always the objectively correct next step, repeated until one list runs out.",
   bruteForce: {
     approach: "Collect every value from both lists into one array, sort the combined array, then rebuild a linked list from the sorted values.",

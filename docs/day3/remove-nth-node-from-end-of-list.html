@@ -21,6 +21,12 @@ window.PROBLEM = {
   examples: [
     { input: "head = [1,2,3,4,5], n = 2", output: "[1,2,3,5]", note: "the 2nd-from-end node (value 4) is removed" }
   ],
+  edgeCases: [
+    { case: "Removing the head (n equals the list length)", handling: "This is exactly why the dummy exists. <code>fast</code> advances n+1 = sz+1 steps from the dummy, which lands precisely on null, so the while loop never runs and <code>slow</code> is still the dummy itself. <code>slow.next = slow.next.next</code> then unlinks the real head, and <code>return dummy.next</code> hands back the new one — no separate 'am I removing the head?' branch anywhere." },
+    { case: "Single-node list with n = 1", handling: "The same shape: fast takes 2 steps and falls off the end, slow stays at the dummy, <code>dummy.next</code> becomes null, and null is correctly returned as an empty list." },
+    { case: "Advancing <code>fast</code> only n steps instead of n+1", handling: "This is the real trap. With a gap of n, when fast reaches null <code>slow</code> lands <em>on</em> the node to delete rather than the one before it — and a singly linked list gives you no way back to its predecessor, so it can't be unlinked. The extra +1 step is what buys the 'one node before the target' position that <code>slow.next = slow.next.next</code> depends on." },
+    { case: "The n+1 advance has no null check", handling: "The <code>for</code> loop calls <code>fast = fast.next</code> n+1 times with nothing guarding it. That's safe only because the constraint <code>n &le; sz</code> caps it at sz+1 steps from the dummy, whose worst case is landing exactly on null. If n could exceed the list length, this line would throw a NullPointerException before the two-pointer walk even starts." }
+  ],
   keyInsight: "Without knowing the list's length up front, 'the n-th node from the end' seems to require two passes: one to count the length, one to walk to the right spot. But if two pointers start n+1 nodes apart and then move forward together at the same speed, that fixed n+1 gap is preserved all the way to the end — so the moment the front pointer falls off the list, the back pointer must be sitting exactly one node before the one to remove, without either pointer ever needing to know the list's total length.",
   bruteForce: {
     approach: "Make one pass to count the total number of nodes, sz. Compute the target node's position from the front (sz - n), then make a second pass to walk to the node just before that position and unlink the next one.",

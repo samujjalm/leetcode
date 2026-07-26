@@ -23,6 +23,12 @@ window.PROBLEM = {
     { input: 'get("foo",3)', output: '"bar"', note: "no exact match at 3, so the latest entry at or before it is returned" },
     { input: 'set("foo","bar2",4); get("foo",4)', output: '"bar2"' }
   ],
+  edgeCases: [
+    { case: "get() on a key that was never set()", handling: "<code>store.get(key)</code> returns null, and the explicit <code>if (entries == null) return \"\"</code> guard short-circuits before any binary search touches the list — which also avoids a NullPointerException on <code>entries.size()</code>." },
+    { case: "Query timestamp earlier than every set() for that key", handling: "<code>result</code> starts as the empty string, and no mid ever satisfies <code>timestamp &le; query</code>, so nothing overwrites it — the loop drives right down past left and \"\" is returned." },
+    { case: "Treating this as an exact-match binary search", handling: "This is the real trap. Returning a value only when <code>entries.get(mid).timestamp == timestamp</code> breaks <code>get(\"foo\", 3)</code>, which must return the value stored at timestamp 1. The fix is the record-and-keep-going pattern: when mid qualifies, save <code>result</code> and set <code>left = mid + 1</code> to look for an even later qualifying entry, rather than returning immediately." },
+    { case: "Query timestamp far beyond the newest set()", handling: "Every entry qualifies, so left keeps marching right and <code>result</code> is overwritten each time — the value recorded last is the newest entry's, which is exactly the answer." }
+  ],
   keyInsight: "Because timestamps for a key are guaranteed strictly increasing as they're set(), the list of (timestamp, value) pairs for any key is ALREADY sorted by construction — no explicit sort step is ever needed. That turns 'find the entry with the largest timestamp &le; the query' into a textbook binary search for the rightmost value satisfying a condition, over a list that's sorted for free by the order operations arrive in.",
   bruteForce: {
     approach: "Store all (timestamp, value) pairs for a key in a list, and on get(), scan the whole list linearly looking for the largest timestamp that doesn't exceed the query timestamp.",

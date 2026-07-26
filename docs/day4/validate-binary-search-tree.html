@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>56. Validate Binary Search Tree — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "56. Validate Binary Search Tree",
+  category: "Trees",
+  difficulty: "Medium",
+  statement: "Given the root of a binary tree, decide whether it is a valid binary search tree: every value in a node's <em>entire</em> left subtree must be smaller than the node, and every value in its <em>entire</em> right subtree must be larger. In other words, the rule is not about a parent and its two children &mdash; it constrains every descendant against every ancestor, all the way down.",
+  constraints: [
+    "The number of nodes is in the range [1, 10<sup>4</sup>]",
+    "-2<sup>31</sup> &le; Node.val &le; 2<sup>31</sup> - 1",
+    "Values are compared strictly &mdash; duplicates make the tree invalid"
+  ],
+  examples: [
+    { input: "root = [2,1,3]", output: "true", note: "1 lands in (&minus;&infin;, 2) and 3 lands in (2, +&infin;), so both fit their inherited windows" },
+    { input: "root = [5,1,4,null,null,3,6]", output: "false", note: "4 sits in 5's right subtree but 4 &lt; 5, so it violates the lower bound it inherited from the root" },
+    { input: "root = [5,4,6,null,null,3,7]", output: "false", note: "the classic trap: 3 is a perfectly legal left child of 6 (3 &lt; 6), but it lives inside 5's <em>right</em> subtree and 3 &lt; 5 &mdash; a parent-only check would wrongly accept it" }
+  ],
+  edgeCases: [
+    { case: "Checking only against the immediate parent", handling: "This is <em>the</em> trap, and the test tree <code>[5,4,6,null,null,3,7]</code> exists to prove it. Node 3 is the left child of 6, and 3 &lt; 6, so a parent-only comparison passes happily. But 3 sits in the root's right subtree, where every value must exceed 5. The window check catches it because the lower bound 5 is inherited all the way down: <code>validate(3, 5, 6)</code> fails on <code>3 &lt;= 5</code>." },
+    { case: "Forgetting to carry the untouched bound forward", handling: "Exactly one bound changes per step: going left keeps <code>min</code> and sets <code>max = node.val</code>; going right keeps <code>max</code> and sets <code>min = node.val</code>. If you reset the other side to null instead of passing it through, you have quietly rebuilt the parent-only bug &mdash; the deep ancestor constraint disappears." },
+    { case: "Duplicate values", handling: "The comparisons are <code>node.val &lt;= min</code> and <code>node.val &gt;= max</code>, so a value equal to a bound is rejected. A tree like <code>[2,2]</code> is therefore invalid: this definition requires strictly increasing keys, with no repeats anywhere." },
+    { case: "Node values at the int extremes", handling: "A common shortcut is to seed the recursion with <code>Integer.MIN_VALUE</code>/<code>MAX_VALUE</code> as sentinels &mdash; but the constraints allow those exact values, so a root of <code>Integer.MIN_VALUE</code> would be rejected by its own <code>val &lt;= min</code> test. Using boxed <code>Integer</code> with <code>null</code> meaning \"unbounded\" sidesteps the sentinel collision entirely, with no overflow tricks needed." },
+    { case: "Short-circuiting on the first violation", handling: "The recursive step is joined by <code>&amp;&amp;</code>, so as soon as a subtree reports false the remaining calls are skipped. In the test tree, node 3 fails and its sibling 7 is never even examined &mdash; correct, and it means an early violation costs far less than a full traversal." }
+  ],
+  keyInsight: "Being a BST is not a local property relating a parent to its two children &mdash; it is a <em>range</em> property. Every node inherits an open interval <code>(min, max)</code> accumulated from all of its ancestors: each time the path turns left the upper bound tightens to the parent's value, each time it turns right the lower bound tightens, and any bound already established is carried forward untouched. A node is legal precisely when its value lies strictly inside that inherited interval. Once you see the constraint as a window narrowing on the way down, a single DFS that threads <code>(min, max)</code> downward validates the whole tree in one pass.",
+  bruteForce: {
+    approach: "For each node, scan its entire left subtree confirming every value is smaller, then scan its entire right subtree confirming every value is larger, and require that to hold at every node. (Alternatively, compute each subtree's min and max and check them at every parent.)",
+    complexity: "O(n &middot; h) time &mdash; degrading to O(n<sup>2</sup>) on a skewed tree &mdash; because every node re-scans its whole subtree, and nodes near the root rescan almost everything. The insight it misses is that the bounds a node must satisfy are already known on the way <em>down</em>, so no upward scanning is required."
+  },
+  approach: "Call <code>validate(node, min, max)</code> where <code>min</code> and <code>max</code> are the exclusive bounds inherited from the ancestors, both <code>null</code> at the root because the root's value is unconstrained. Reject immediately if <code>node.val &lt;= min</code> or <code>node.val &gt;= max</code>; otherwise recurse left with <code>(min, node.val)</code> and right with <code>(node.val, max)</code>. Notice how each recursion tightens exactly one side and passes the other side through unchanged &mdash; that pass-through is what carries a distant ancestor's constraint into a deep descendant, and it is precisely what the parent-only check throws away. The invariant is that whenever <code>validate</code> is entered, <code>(min, max)</code> is the intersection of every constraint imposed by every ancestor on the path, so a purely local comparison at this node is sufficient. Null subtrees return true, and the two recursive calls are combined with <code>&amp;&amp;</code>, so any single violation short-circuits the whole answer to false.",
+  complexity: {
+    time: "O(n)",
+    space: "O(h)",
+    explanation: "Each node is visited at most once and performs two constant-time bound comparisons, so a valid tree costs exactly n visits and an invalid one costs fewer thanks to short-circuiting. The only extra memory is the recursion stack holding the current path's bounds, so O(h) &mdash; O(log n) balanced, O(n) for a skewed tree."
+  },
+  panels: [
+    { id: "tree", type: "tree", label: "tree (yellow = node being checked, green = passed its window)" },
+    { id: "state", type: "map", label: "inherited window for the current call" }
+  ],
+  steps: [
+    { description: "isValidBST calls validate(root, null, null). Both bounds are null, meaning unbounded: the root itself may hold any value at all, so there is nothing to check against yet.",
+      panels: {
+        tree: { levelOrder:[5,4,6,null,null,3,7], pointers:[{index:0,label:"root"}] },
+        state: { entries:[{key:"node",value:"5"},{key:"min",value:"-∞ (null)"},{key:"max",value:"+∞ (null)"},{key:"verdict",value:"inside the window"}] }
+      } },
+    { description: "Node 5 passes trivially. Recurse left with the window (-∞, 5) and right with (5, +∞). Read those as permanent promises: everything anywhere in the left subtree must stay below 5, and everything anywhere in the right subtree must stay above 5.",
+      panels: {
+        tree: { levelOrder:[5,4,6,null,null,3,7], matched:[0], highlight:[1,2], pointers:[{index:1,label:"(-∞, 5)"},{index:2,label:"(5, +∞)"}] },
+        state: { entries:[{key:"node",value:"5"},{key:"left child gets",value:"(-∞, 5)"},{key:"right child gets",value:"(5, +∞)"},{key:"rule",value:"left tightens max, right tightens min"}] }
+      } },
+    { description: "At node 4 with window (-∞, 5): min is null so the lower test is skipped, and 4 >= 5 is false, so it fits. Both of its children are null and immediately return true, so the entire left subtree is validated.",
+      panels: {
+        tree: { levelOrder:[5,4,6,null,null,3,7], matched:[0,1], pointers:[{index:1,label:"current"}] },
+        state: { entries:[{key:"node",value:"4"},{key:"min",value:"-∞ (null)"},{key:"max",value:"5"},{key:"verdict",value:"-∞ < 4 < 5 → ok",matched:true},{key:"children",value:"both null → true"}] }
+      } },
+    { description: "At node 6 with window (5, +∞): 6 <= 5 is false, so it fits. Recurse into its left child with the window (5, 6) — note that only the upper bound changed to 6. The lower bound 5, inherited from the root two levels up, rides along untouched.",
+      panels: {
+        tree: { levelOrder:[5,4,6,null,null,3,7], matched:[0,1,2], highlight:[5], pointers:[{index:2,label:"current"},{index:5,label:"(5, 6)"}] },
+        state: { entries:[{key:"node",value:"6"},{key:"min",value:"5"},{key:"max",value:"+∞ (null)"},{key:"verdict",value:"6 > 5 → ok",matched:true},{key:"left child gets",value:"(5, 6) — min 5 carried down"}] }
+      } },
+    { description: "At node 3 with window (5, 6). A parent-only check would happily accept it: 3 < 6, a perfectly legal left child. But the inherited lower bound catches it — 3 <= 5, so the test node.val <= min fires and validate returns false.",
+      panels: {
+        tree: { levelOrder:[5,4,6,null,null,3,7], matched:[0,1,2], highlight:[5], pointers:[{index:5,label:"VIOLATION"}] },
+        state: { entries:[{key:"node",value:"3"},{key:"min",value:"5"},{key:"max",value:"6"},{key:"local check",value:"3 < 6 → would pass a parent-only test"},{key:"window check",value:"3 ≤ min 5 → FALSE"}] }
+      } },
+    { description: "Because the two recursive calls are joined by &&, that false short-circuits everything: node 7 is never visited, node 6 returns false, the root returns false, and the answer is false. Exactly one comparison exposed a violation three levels apart.",
+      panels: {
+        tree: { levelOrder:[5,4,6,null,null,3,7], highlight:[5], pointers:[{index:6,label:"never visited"},{index:0,label:"returns false"}] },
+        state: { entries:[{key:"validate(3, 5, 6)",value:"false"},{key:"validate(7, ...)",value:"never called"},{key:"validate(6, 5, null)",value:"false"},{key:"answer",value:"false"}] }
+      } },
+    { description: "Contrast with a genuinely valid BST, [2,1,3]: node 2 fits (-∞, +∞), node 1 fits (-∞, 2), node 3 fits (2, +∞), and all four null leaves return true. Nothing ever leaves its inherited window, so the answer is true.",
+      panels: {
+        tree: { levelOrder:[2,1,3], matched:[0,1,2] },
+        state: { entries:[{key:"validate(2, null, null)",value:"ok",matched:true},{key:"validate(1, null, 2)",value:"ok",matched:true},{key:"validate(3, 2, null)",value:"ok",matched:true},{key:"answer",value:"true",matched:true}] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

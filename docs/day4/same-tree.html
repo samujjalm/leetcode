@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>50. Same Tree — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "50. Same Tree",
+  category: "Trees",
+  difficulty: "Easy",
+  statement: "Given the roots of two binary trees <code>p</code> and <code>q</code>, return true if they are the same tree. Two trees are the same when they are structurally identical <em>and</em> every pair of corresponding nodes holds the same value. In other words, holding the same collection of values is not enough — each value has to sit in the same position, so a tree and its mirror image are different trees even though their value multisets are identical.",
+  constraints: [
+    "The number of nodes in each tree is in the range [0, 100]",
+    "-10<sup>4</sup> &le; Node.val &le; 10<sup>4</sup>",
+    "Either root may be null"
+  ],
+  examples: [
+    { input: "p = [1,2,3], q = [1,2,3]", output: "true", note: "every position lines up and every value agrees, so all recursive branches bottom out at null-vs-null" },
+    { input: "p = [1,2,3,4], q = [1,2,3,null,4]", output: "false", note: "both trees hold exactly {1,2,3,4}, but node 4 is the LEFT child of 2 in p and the RIGHT child of 2 in q — same values, different shape" },
+    { input: "p = [], q = []", output: "true", note: "two empty trees are the same tree; the first guard <code>p == null &amp;&amp; q == null</code> catches this before anything is dereferenced" }
+  ],
+  edgeCases: [
+    { case: "Both trees empty", handling: "The first guard <code>p == null &amp;&amp; q == null</code> returns true. Its position matters: it has to come <em>before</em> the \"exactly one is null\" check, or two empty trees would be reported as different." },
+    { case: "One tree empty, the other not", handling: "The second guard's <code>p == null || q == null</code> catches it and returns false. This is also the case that fires at the bottom of every failing comparison — when the two trees run out of nodes at different times." },
+    { case: "Same values, mirrored shape", handling: "Reported false, correctly. The recursion always pairs <code>p.left</code> with <code>q.left</code> and <code>p.right</code> with <code>q.right</code>, never allowing a left child to be compared against a right one. Shape is part of a tree's identity, not just its contents." },
+    { case: "Reading a value before checking for null", handling: "The real trap. Writing <code>if (p.val != q.val) return false;</code> first throws a NullPointerException the instant one side runs out of nodes — and on trees of different shape, one side <em>always</em> runs out first, so this bug shows up on almost every false case. The combined guard <code>p == null || q == null || p.val != q.val</code> is safe only because Java's <code>||</code> short-circuits: by the time it reaches <code>p.val</code>, both references are known to be non-null." },
+    { case: "Duplicate or repeated values", handling: "Harmless. Comparison is positional and pairwise, so a tree full of identical values is checked node-for-node just like any other; there is never any ambiguity about which node matches which." }
+  ],
+  keyInsight: "\"Same tree\" decomposes exactly like the trees themselves: two trees are the same iff their roots match <em>and</em> their left subtrees are the same <em>and</em> their right subtrees are the same. That makes the answer a conjunction over a simultaneous walk of both trees, taking one step in each in lockstep. The subtle part is that structure is checked implicitly rather than explicitly: you never measure or compare shapes, you just insist that the two walks hit null at the same moments — <code>p == null &amp;&amp; q == null</code> succeeds, one-sided null fails. And because the whole thing is an <code>&amp;&amp;</code>, the first disagreement anywhere aborts the rest of the comparison immediately.",
+  bruteForce: {
+    approach: "Serialize both trees — say, level-order with explicit nulls, or a pre-order string — and compare the two resulting sequences for equality. Or, worse: collect all values from each tree into a sorted list and compare those.",
+    complexity: "Serialization is O(n) time but wastes O(n) memory building strings or lists that are thrown away immediately, and it can't stop early at the first mismatch. The sorted-list variant is outright <em>wrong</em>: it reports true for a tree and its mirror image, because sorting deliberately discards the positional information that defines the answer."
+  },
+  approach: "Recurse on both trees at once, always passing the corresponding child of each. Three guards in order: if both nodes are null the subtrees agree, so return true; if exactly one is null, or the values differ, the trees diverge right here, so return false; otherwise return <code>isSameTree(p.left, q.left) &amp;&amp; isSameTree(p.right, q.right)</code>. The invariant is that a call returns true exactly when the two subtrees handed to it are identical, which holds at the null base case and is preserved by the conjunction. Structure is never compared directly — it falls out of requiring both walks to reach null simultaneously, which is why the middle guard doubles as both the null-mismatch test and the value test. The <code>&amp;&amp;</code> also gives free early exit: once the left halves disagree, the right halves are never examined at all.",
+  complexity: {
+    time: "O(min(n, m))",
+    space: "O(min(h<sub>p</sub>, h<sub>q</sub>))",
+    explanation: "The two walks advance in lockstep and stop at the first divergence, so no more nodes are examined than the smaller tree contains — O(n) when the trees are in fact identical. Extra memory is just the shared recursion stack, whose depth is bounded by the shallower of the two trees' heights."
+  },
+  panels: [
+    { id: "p", type: "tree", label: "tree p (yellow = node under comparison, green = confirmed identical)" },
+    { id: "q", type: "tree", label: "tree q (yellow = node under comparison, green = confirmed identical)" }
+  ],
+  steps: [
+    { description: "Two trees that hold exactly the same four values, one each: {1, 2, 3, 4}. Look carefully at where 4 sits — it is the LEFT child of 2 in p, but the RIGHT child of 2 in q. Everything else is identical.",
+      panels: {
+        p: { levelOrder:[1,2,3,4] },
+        q: { levelOrder:[1,2,3,null,4] }
+      } },
+    { description: "Compare the roots. Both are non-null, so no guard fires, and 1 == 1 — a match so far. The call now recurses into the LEFT child of each tree.",
+      panels: {
+        p: { levelOrder:[1,2,3,4], highlight:[0], pointers:[{index:0,label:"p"}] },
+        q: { levelOrder:[1,2,3,null,4], highlight:[0], pointers:[{index:0,label:"q"}] }
+      } },
+    { description: "Left children: p's 2 against q's 2. Both non-null, 2 == 2 — still matching. Recurse again into THEIR left children.",
+      panels: {
+        p: { levelOrder:[1,2,3,4], matched:[0], highlight:[1] },
+        q: { levelOrder:[1,2,3,null,4], matched:[0], highlight:[1] }
+      } },
+    { description: "Here it breaks. p's node 2 has a left child (4), but q's node 2 does not — so p is non-null while q is null. The guard \"p == null || q == null\" fires and this call returns false. Note that it never reads a value, so there is no NullPointerException.",
+      panels: {
+        p: { levelOrder:[1,2,3,4], matched:[0], highlight:[3], pointers:[{index:3,label:"node 4"}] },
+        q: { levelOrder:[1,2,3,null,4], matched:[0], highlight:[1], pointers:[{index:1,label:"left child is null"}] }
+      } },
+    { description: "false returns to node 2, whose body is isSameTree(p.left, q.left) && isSameTree(p.right, q.right). Java's && short-circuits on the false left operand, so the right children — p's null against q's 4 — are never even compared. Node 2 returns false.",
+      panels: {
+        p: { levelOrder:[1,2,3,4], highlight:[1] },
+        q: { levelOrder:[1,2,3,null,4], highlight:[1], pointers:[{index:4,label:"never compared"}] }
+      } },
+    { description: "false returns to the root, where the same &amp;&amp; short-circuits again. The right subtrees — 3 against 3, an exact match — are never looked at either. The root returns false.",
+      panels: {
+        p: { levelOrder:[1,2,3,4], highlight:[0], pointers:[{index:2,label:"never compared"}] },
+        q: { levelOrder:[1,2,3,null,4], highlight:[0], pointers:[{index:2,label:"never compared"}] }
+      } },
+    { description: "Answer: false. Only three of the eight possible comparisons ever ran, and the trees were rejected on structure alone — a null on one side facing a real node on the other. Identical multisets of values are not enough; sameness is positional.",
+      panels: {
+        p: { levelOrder:[1,2,3,4], highlight:[3], pointers:[{index:3,label:"4 is here"}] },
+        q: { levelOrder:[1,2,3,null,4], highlight:[4], pointers:[{index:4,label:"4 is here"}] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

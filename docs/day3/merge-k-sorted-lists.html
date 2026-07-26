@@ -21,6 +21,12 @@ window.PROBLEM = {
   examples: [
     { input: "lists = [[1,4,5],[1,3,4],[2,6]]", output: "[1,1,2,3,4,4,5,6]" }
   ],
+  edgeCases: [
+    { case: "No non-empty lists at all (<code>lists</code> is empty, or every entry is null)", handling: "Nothing is ever offered, so the heap starts empty, the <code>while (!heap.isEmpty())</code> loop is skipped entirely, and <code>dummy.next</code> — still null — is returned. Both the k = 0 and all-lists-empty cases fall out of the same code path." },
+    { case: "Some entries in <code>lists</code> are null", handling: "The <code>if (list != null)</code> check when seeding skips them. That guard isn't cosmetic: <code>PriorityQueue.offer(null)</code> throws a NullPointerException outright in Java, so a single empty list among k would crash before the merge began." },
+    { case: "Forgetting to push <code>smallest.next</code> back onto the heap", handling: "This is the real trap. Without it the heap only ever holds the original k heads, so after k polls it empties and the merge stops early — and because the last spliced node's own <code>next</code> is still intact, the result silently trails off into that list's leftovers. On the example it returns [1,1,2,6] instead of [1,1,2,3,4,4,5,6]." },
+    { case: "Comparing with <code>a.val - b.val</code>", handling: "A subtler real trap: for values near the integer limits the subtraction overflows and the sign flips, so the heap orders those nodes backwards. It works here because the test values are small, but <code>Integer.compare(a.val, b.val)</code> is the form that's correct for every input." }
+  ],
   keyInsight: "Merge Two Sorted Lists always picks the smaller of exactly two current heads. With k lists, the same idea still works — the next output value is always the smallest among all k current heads — but checking all k heads one by one to find the minimum, every single time, is wasteful. A min-heap keyed by node value keeps 'which of these k values is smallest' available in O(log k) instead of O(k), by maintaining that answer incrementally rather than recomputing it from scratch on every output.",
   bruteForce: {
     approach: "Merge the lists two at a time using the ordinary Merge Two Sorted Lists routine: merge list 1 and 2, merge that result with list 3, then with list 4, and so on through all k lists.",

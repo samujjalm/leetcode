@@ -20,6 +20,12 @@ window.PROBLEM = {
   examples: [
     { input: "prices = [7,1,5,3,6,4]", output: "5", note: "buy on day 1 (price 1), sell on day 4 (price 6)" }
   ],
+  edgeCases: [
+    { case: "Monotonically decreasing prices, e.g. [7,6,4,3,1]", handling: "Every price is a new minimum, so the <code>else</code> branch never executes and <code>maxProfit</code> is returned as its initial 0 — exactly the required no-transaction answer. Seeding it with <code>Integer.MIN_VALUE</code> instead would report a negative profit on a falling market." },
+    { case: "A single price (or an empty array)", handling: "The for-each runs once or not at all, the <code>else</code> never fires, and 0 comes back. The <code>if</code>/<code>else</code> also means a day that sets a new low is never evaluated as a sell day — harmless, since selling on your own buy day earns 0 and <code>maxProfit</code> is already at least 0." },
+    { case: "Flat or repeated prices, e.g. [3,3,3]", handling: "The first price sets <code>minPrice</code>; each later equal price fails <code>price &lt; minPrice</code> and falls into the <code>else</code>, where <code>price - minPrice</code> is 0, so the running max is left unchanged." },
+    { case: "Taking the global maximum minus the global minimum", handling: "The real trap: on [7,1,5,3,6,4] that gives 7 - 1 = 6, but the 7 occurs <em>before</em> the 1, so the trade is impossible and the true answer is 5. The single left-to-right pass is what enforces buy-before-sell, because <code>minPrice</code> can only ever hold a price from an earlier day than the one being considered as the sell day." }
+  ],
   keyInsight: "You don't need to consider every (buy day, sell day) pair — you only need, for each day, the lowest price seen on any earlier day, because that's the only buy day that could possibly produce the best profit if you sold today. Tracking a running minimum while scanning left to right collapses the search from 'every pair of days' down to 'one running fact plus one comparison per day', while still implicitly considering every valid buy day for every sell day.",
   bruteForce: {
     approach: "Check every pair of days (buy, sell) with buy &lt; sell and compute prices[sell] - prices[buy], keeping the largest. This considers every valid transaction but repeatedly re-derives the same 'lowest price so far' information for each new sell day instead of remembering it.",

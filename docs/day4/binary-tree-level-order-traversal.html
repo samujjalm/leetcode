@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>53. Binary Tree Level Order Traversal — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "53. Binary Tree Level Order Traversal",
+  category: "Trees",
+  difficulty: "Medium",
+  statement: "Given the root of a binary tree, return its node values grouped by depth, from top to bottom and left to right within each depth. In other words, the output is a list of lists where entry <code>i</code> holds every value at depth <code>i</code> in left-to-right order &mdash; so the grouping, not just the visit order, is part of the answer.",
+  constraints: [
+    "The number of nodes is in the range [0, 2000]",
+    "-1000 &le; Node.val &le; 1000"
+  ],
+  examples: [
+    { input: "root = [3,9,20,null,null,15,7]", output: "[[3],[9,20],[15,7]]", note: "9 is a leaf, so level 2 is made up entirely of 20's children &mdash; the gap under 9 does not leave a hole" },
+    { input: "root = [1]", output: "[[1]]", note: "one node means one level containing one value &mdash; note the answer is a list <em>of lists</em>, not <code>[1]</code>" },
+    { input: "root = []", output: "[]", note: "no nodes means no levels at all, so the outer list is empty rather than containing an empty level" }
+  ],
+  edgeCases: [
+    { case: "Reading <code>queue.size()</code> inside the loop condition", handling: "This is the real trap. Writing <code>for (int i = 0; i &lt; queue.size(); i++)</code> re-evaluates the size after children have been enqueued, so it keeps growing and the inner loop swallows the next level too &mdash; every node ends up in one giant first level. The fix is the snapshot: <code>int levelSize = queue.size();</code> freezes the count <em>before</em> any child is added." },
+    { case: "Enqueuing null children", handling: "If you call <code>queue.offer(node.left)</code> unconditionally, nulls enter the queue, inflate <code>levelSize</code> with phantom slots, and then <code>node.val</code> throws a <code>NullPointerException</code>. The two <code>!= null</code> guards keep the queue holding only real nodes, which is exactly what makes <code>queue.size()</code> equal the true level width." },
+    { case: "Empty tree (root is null)", handling: "Guarded up front by <code>if (root == null) return result;</code>. Without it, <code>queue.offer(root)</code> would seed the queue with a null, the <code>while</code> would run once, and <code>node.val</code> would throw &mdash; and the expected answer is <code>[]</code>, not <code>[[]]</code>." },
+    { case: "A level with a missing child (lopsided tree)", handling: "Node 9 has no children, so it contributes nothing to the queue. The next level's size is simply however many nodes really got enqueued (2, both from node 20), so gaps never create empty slots, empty levels, or misaligned positions." },
+    { case: "Completely skewed tree (a chain)", handling: "Every level holds exactly one node, so <code>levelSize</code> is always 1 and the result is n single-element lists. The queue never holds more than one node, which is why the space bound is the widest level rather than n." }
+  ],
+  keyInsight: "A queue visits nodes in level order automatically, but the queue alone never tells you where one level stops and the next begins &mdash; parents and their children sit side by side in it. The realization that fixes this: at the exact moment the outer <code>while</code> starts an iteration, the queue holds <em>precisely</em> one complete level and nothing else. So <code>queue.size()</code> read right then is that level's width; snapshot it, dequeue exactly that many nodes, and every child pushed during the pass necessarily belongs to the next level. Draining exactly <code>levelSize</code> nodes re-establishes the same invariant for the following iteration, so one integer is all the bookkeeping you need.",
+  bruteForce: {
+    approach: "First compute the tree's height, then for each depth <code>d</code> from 0 upward run a fresh DFS from the root that collects only the nodes sitting at depth <code>d</code>, appending each pass's findings as one level.",
+    complexity: "O(n &middot; h) time because the entire tree is re-walked once per level &mdash; O(n<sup>2</sup>) for a skewed tree. It also needs a separate height pass first, all to compute something a single BFS pass already produces for free."
+  },
+  approach: "Seed a queue with the root (after the null guard) and loop while the queue is non-empty. Each outer iteration handles exactly one level: snapshot <code>levelSize = queue.size()</code>, create a fresh list, then dequeue exactly that many nodes, appending each value to the list and enqueuing its non-null children. Because the snapshot was taken before the inner loop, those newly enqueued children cannot be consumed by this pass &mdash; they are left sitting in the queue and become the entirety of the next iteration's level. That is the invariant: on entry to every outer iteration the queue contains one full level, left to right, and nothing else. Append the finished list to the result and repeat; when the queue drains, every node has been visited exactly once and every level is a separate list.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "Each node is enqueued once and dequeued once, so the time is linear. The queue holds at most one level at a time, which for a perfectly balanced tree is about n/2 nodes at the bottom &mdash; so the auxiliary space is O(w) where w is the maximum width, which is O(n) in the worst case. The output list itself also holds all n values."
+  },
+  panels: [
+    { id: "tree", type: "tree", label: "tree (yellow = level currently being drained, green = already emitted)" },
+    { id: "queue", type: "array", label: "queue (front on the left)" },
+    { id: "result", type: "map", label: "result (green = finished level)" }
+  ],
+  steps: [
+    { description: "Initialize: result is empty and the queue holds just the root. The invariant to watch: whenever the outer while loop begins an iteration, the queue contains exactly one complete level and nothing else.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], pointers:[{index:0,label:"root"}] },
+        queue: { values:[3], pointers:[{index:0,label:"front"}] },
+        result: { entries:[] }
+      } },
+    { description: "Outer iteration 1. Snapshot levelSize = queue.size() = 1. That number is frozen now, so anything enqueued during the inner loop cannot be mistaken for part of this level.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], highlight:[0] },
+        queue: { values:[3], highlight:[0], pointers:[{index:0,label:"levelSize = 1"}] },
+        result: { entries:[] }
+      } },
+    { description: "i = 0: poll 3, append it to level, then enqueue its children 9 and 20. The queue is now [9, 20] — but the inner loop only runs levelSize = 1 time, so it stops here and those two are left for the next pass.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[0], highlight:[1,2] },
+        queue: { values:[9,20], pointers:[{index:0,label:"front"}] },
+        result: { entries:[{key:"level (building)",value:"[3]"}] }
+      } },
+    { description: "The inner loop ended, so level [3] is appended to result. Outer iteration 2 begins: the queue is [9, 20] — exactly level 1 — so the snapshot is levelSize = 2.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[0], highlight:[1,2] },
+        queue: { values:[9,20], highlight:[0,1], pointers:[{index:0,label:"levelSize = 2"}] },
+        result: { entries:[{key:"level 0",value:"[3]",matched:true}] }
+      } },
+    { description: "i = 0: poll 9. It is a leaf, so nothing is enqueued and its missing children create no empty slots. i = 1: poll 20 and enqueue its children 15 and 7. The queue is now [15, 7] and level is [9, 20].",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[0,1,2], highlight:[5,6] },
+        queue: { values:[15,7], pointers:[{index:0,label:"front"}] },
+        result: { entries:[{key:"level 0",value:"[3]",matched:true},{key:"level (building)",value:"[9, 20]"}] }
+      } },
+    { description: "Level [9, 20] is appended. Outer iteration 3: the queue is [15, 7], levelSize = 2. Both of these came from node 20 alone, which is fine — the queue's size is the real width of the level, not 2 raised to the depth.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[0,1,2], highlight:[5,6] },
+        queue: { values:[15,7], highlight:[0,1], pointers:[{index:0,label:"levelSize = 2"}] },
+        result: { entries:[{key:"level 0",value:"[3]",matched:true},{key:"level 1",value:"[9, 20]",matched:true}] }
+      } },
+    { description: "i = 0: poll 15 (a leaf, nothing enqueued). i = 1: poll 7 (also a leaf). The queue is now completely empty and level is [15, 7].",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[0,1,2,5,6] },
+        queue: { values:[] },
+        result: { entries:[{key:"level 0",value:"[3]",matched:true},{key:"level 1",value:"[9, 20]",matched:true},{key:"level (building)",value:"[15, 7]"}] }
+      } },
+    { description: "Level [15, 7] is appended, and the while condition !queue.isEmpty() is now false, so the loop exits. Every node was enqueued and dequeued exactly once. Final answer: [[3], [9, 20], [15, 7]].",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[0,1,2,5,6] },
+        queue: { values:[] },
+        result: { entries:[{key:"level 0",value:"[3]",matched:true},{key:"level 1",value:"[9, 20]",matched:true},{key:"level 2",value:"[15, 7]",matched:true}] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

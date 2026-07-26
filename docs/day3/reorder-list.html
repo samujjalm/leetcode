@@ -21,6 +21,12 @@ window.PROBLEM = {
     { input: "head = [1,2,3,4]", output: "[1,4,2,3]" },
     { input: "head = [1,2,3,4,5]", output: "[1,5,2,4,3]" }
   ],
+  edgeCases: [
+    { case: "Empty or single-node list", handling: "The guard <code>if (head == null || head.next == null) return;</code> exits before anything else. It's not merely a convenience for the one-node case (which is already in the target order) — on a null head the very next statement would dereference <code>fast.next</code> and throw a NullPointerException." },
+    { case: "Odd vs even length", handling: "The condition <code>fast.next != null &amp;&amp; fast.next.next != null</code> leaves <code>slow</code> on the LAST node of the first half, so an odd-length list gives the first half the extra node. The weave loop is driven by <code>while (second != null)</code>, so it stops when the reversed half runs out and that extra node stays put as the tail — which is why [1,2,3,4,5] ends as [1,5,2,4,3] and [1,2,3,4] as [1,4,2,3]." },
+    { case: "Forgetting <code>slow.next = null</code> at the split", handling: "This is the real trap, and it produces a <em>cycle</em> rather than a wrong value. Without cutting the link, node 3 in [1,2,3,4,5] still points at node 4, so after the weave the list runs 1→5→2→4→3→4→3→… forever. Any attempt to print or traverse the result hangs. Null-terminating the first half is what makes the two halves genuinely separate lists." },
+    { case: "Clobbering a next pointer during the weave", handling: "Each weave iteration is about to overwrite both <code>first.next</code> and <code>second.next</code>, so it stashes <code>firstNext</code> and <code>secondNext</code> <em>before</em> either assignment. Assigning <code>first.next = second</code> first would lose the rest of the first half — the same save-before-overwrite discipline as Reverse Linked List, just applied to two lists at once." }
+  ],
   keyInsight: "The target pattern is really just 'zip together the first half with the reversed second half' — but a singly linked list can only be walked forward, so 'the reversed second half' isn't directly available. The fix is to build it: find the midpoint, physically reverse the second half in place (the same technique as Reverse Linked List), and then the problem reduces to interleaving two ordinary forward lists node by node.",
   bruteForce: {
     approach: "Walk the list once to copy every node's value into an array (or a list of node references), then rebuild the list's next pointers by reading from the front and back of that array alternately.",

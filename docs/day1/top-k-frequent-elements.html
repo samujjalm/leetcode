@@ -21,6 +21,12 @@ window.PROBLEM = {
   examples: [
     { input: "nums = [1,1,1,2,2,3], k = 2", output: "[1,2]" }
   ],
+  edgeCases: [
+    { case: "Order of the returned array", handling: "The final loop drains a <em>min</em>-heap, so <code>heap.poll()</code> hands back the least frequent of the k survivors first — <code>res</code> comes out in ascending-frequency order, and ties between equally-frequent values fall out of <code>HashMap</code> key-iteration order. The problem allows any order, so don't assert an exact array." },
+    { case: "k equals the number of distinct values", handling: "The <code>heap.size() &gt; k</code> check never trips, nothing is ever evicted, and every distinct value is returned." },
+    { case: "All elements identical, e.g. [7,7,7]", handling: "One map entry, one heap element. Correct when k is 1, which the uniqueness guarantee implies here; were k larger than the number of distinct values, the later <code>heap.poll()</code> calls would return <code>null</code> and throw a <code>NullPointerException</code> when unboxed into <code>int</code>." },
+    { case: "Mutating the frequency map after the heap is built", handling: "The real trap: <code>Comparator.comparingInt(map::get)</code> reads a count lazily, at comparison time, not at insertion time. Change a count while elements already sit in the heap and the ordering invariant is silently violated — elements come out in the wrong order with no error at all. Counting must be completely finished before the first <code>offer</code>, as it is here." }
+  ],
   keyInsight: "You don't need to fully sort every distinct number by frequency to find the top k — you only need a structure that always knows which of its current occupants is the weakest, so that one can be evicted the instant a size limit is exceeded. A min-heap capped at size k gives you exactly that: it never does more work than comparing against the single worst candidate it's currently holding, which is why this beats sorting all distinct numbers by frequency.",
   bruteForce: {
     approach: "Tally frequencies, then sort all distinct numbers by frequency in descending order and take the first k.",

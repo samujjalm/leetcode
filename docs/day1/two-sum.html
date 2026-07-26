@@ -21,6 +21,12 @@ window.PROBLEM = {
   examples: [
     { input: "nums = [2,7,11,15], target = 9", output: "[1,0]", note: "nums[1] + nums[0] = 7 + 2 = 9" }
   ],
+  edgeCases: [
+    { case: "No pair sums to the target", handling: "The method returns <code>null</code>, not an empty array — a caller that reads <code>result.length</code> without a null check gets a <code>NullPointerException</code>. The problem guarantees one answer exists, so this branch is purely defensive." },
+    { case: "Index order in the result", handling: "It returns <code>{i, map.get(target - nums[i])}</code>: the <em>current</em> index first, the <em>earlier</em> index second. That is why the example output is [1,0] and not [0,1]. Either order is accepted by the problem, but a test asserting exact array equality has to match this one." },
+    { case: "Reusing the same element twice", handling: "The real trap: the complement lookup happens <em>before</em> <code>nums[i]</code> is inserted, so the current element can never be its own partner. Move the <code>put</code> above the <code>containsKey</code> check and <code>nums = [3, 5]</code> with <code>target = 6</code> would wrongly pair index 0 with itself." },
+    { case: "Duplicate values in the array", handling: "The map is keyed by value, so a repeated value overwrites the earlier index — but only on a miss, since the <code>put</code> sits in the <code>else</code> branch. For <code>[3,3]</code> with target 6, index 1 finds 3 already mapped to index 0 and returns before any overwrite could matter." }
+  ],
   keyInsight: "Instead of asking, for each number, 'what later number could complete it' — which forces scanning ahead every time — flip the question around to 'has this number's partner already appeared earlier?' Because addition is commutative, checking against everything already seen is just as valid as checking against everything still to come. The payoff is that a hash map turns 'has it already appeared' into an O(1) lookup instead of an O(n) scan, which is what collapses the total work from O(n²) down to O(n).",
   bruteForce: {
     approach: "Use two nested loops: for each index i, scan every other index j to check whether <code>nums[i] + nums[j]</code> equals <code>target</code>.",

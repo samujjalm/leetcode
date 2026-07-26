@@ -21,6 +21,12 @@ window.PROBLEM = {
     { input: 's = "abcabcbb"', output: "3", note: '"abc" is the longest run' },
     { input: 's = "bbbbb"', output: "1" }
   ],
+  edgeCases: [
+    { case: "Empty string", handling: "The <code>for</code> loop body never executes, <code>longest</code> keeps its initial value, and 0 is returned — no explicit length check is needed at the top." },
+    { case: "A stale duplicate that already fell out of the window", handling: "The classic trap. For <code>&quot;abba&quot;</code>, when the final <code>'a'</code> is read at index 3, <code>lastSeen</code> still remembers <code>'a'</code> at index 0 — but <code>left</code> has already advanced to 2. Without the <code>lastSeen.get(c) &gt;= left</code> guard, <code>left</code> would be dragged <em>backwards</em> to 1, re-admitting the duplicate <code>'b'</code> and reporting 3 instead of the correct 2. That guard is what keeps <code>left</code> monotonically non-decreasing." },
+    { case: "Every character identical", handling: "Each repeat genuinely sits inside the window, so <code>left</code> jumps to <code>right</code> on every step and the window is permanently length 1 — the answer for <code>&quot;bbbbb&quot;</code> is 1." },
+    { case: "No repeats at all", handling: "The <code>if</code> never fires, <code>left</code> stays at 0 for the whole scan, and <code>longest</code> ends up equal to <code>s.length()</code> — the entire string is the answer." }
+  ],
   keyInsight: "Instead of asking &ldquo;have I seen this character before anywhere in the string&rdquo;, ask the narrower question: &ldquo;have I seen this character before <em>within my current window</em>&rdquo;. That distinction is what turns a quadratic rescan into a single linear pass — a hash map that remembers the last index of every character lets you jump <code>left</code> directly to just past the previous occurrence in one step, rather than shrinking the window one character at a time until the duplicate falls out.",
   bruteForce: {
     approach: "For every possible starting index, extend a substring character by character (or check every substring with a fresh set) until a duplicate appears, tracking the longest repeat-free run found. This re-does the work from scratch at every start index, even though most of the window from the previous start is often still duplicate-free.",

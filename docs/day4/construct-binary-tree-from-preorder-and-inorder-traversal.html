@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>58. Construct Binary Tree from Preorder and Inorder Traversal — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "58. Construct Binary Tree from Preorder and Inorder Traversal",
+  category: "Trees",
+  difficulty: "Medium",
+  statement: "Given two integer arrays <code>preorder</code> and <code>inorder</code>, where each is a traversal of the same binary tree of distinct values, rebuild the tree and return its root. In other words, you're handed two different flattened readings of one tree and asked to recover the shape that produced both — neither array alone is enough, but together they pin the tree down uniquely.",
+  constraints: [
+    "1 &le; preorder.length &le; 3000",
+    "inorder.length == preorder.length",
+    "-3000 &le; preorder[i], inorder[i] &le; 3000",
+    "All values are <strong>distinct</strong> — this is what makes the value &rarr; index map usable",
+    "<code>inorder</code> is guaranteed to be a permutation of <code>preorder</code>"
+  ],
+  examples: [
+    { input: "preorder = [3,9,20,15,7], inorder = [9,3,15,20,7]", output: "[3,9,20,null,null,15,7]", note: "preorder says 3 is the root; inorder puts 3 at index 1, so exactly one node (9) is on its left and three (15,20,7) on its right" },
+    { input: "preorder = [-1], inorder = [-1]", output: "[-1]", note: "one value, so the root is the whole tree and both child ranges are empty" },
+    { input: "preorder = [1,2,3], inorder = [3,2,1]", output: "[1,2,null,3]", note: "inorder puts the root 1 last, so everything is on its left — a fully left-skewed chain, not a balanced tree" }
+  ],
+  edgeCases: [
+    { case: "Empty ranges must not consume a preorder value", handling: "When <code>left &gt; right</code> the function returns null <em>before</em> touching <code>preorderPos</code>. That's the load-bearing detail: the global cursor advances once per real node and never for a null child, which is exactly why one shared counter stays in sync with the recursion." },
+    { case: "Recursing right before left", handling: "The real trap. <code>root.right = build(...)</code> placed above <code>root.left = build(...)</code> still compiles and still terminates, but the global <code>preorderPos</code> now hands out values in the wrong order and you silently build a different tree. The single shared cursor only works if you consume it in strict preorder: node, then entire left subtree, then right." },
+    { case: "Duplicate values", handling: "<code>inorderIndex</code> is a <code>HashMap&lt;value, index&gt;</code>, so a repeated value would overwrite its own entry and <code>mid</code> would point at the wrong position, splitting the range incorrectly. The problem's distinct-values guarantee is what licenses this map." },
+    { case: "Static <code>preorderPos</code> across calls", handling: "It's <code>static</code>, i.e. shared mutable state. <code>buildTree</code> resets it to 0 on entry, so back-to-back calls are fine — but calling the private <code>build</code> directly, or running two <code>buildTree</code> calls concurrently, corrupts it. An instance field or a mutable index holder avoids the hazard." },
+    { case: "Skewed input (a chain)", handling: "Every recursion level peels off one node and one side is always empty, so the depth reaches n. Correct, but O(n) stack — 3000 frames at the constraint limit, which Java handles fine." }
+  ],
+  keyInsight: "Preorder hands you the root for free — it's always the first unconsumed value. Inorder tells you the one thing preorder can't: <em>how many</em> nodes belong on each side, because everything before the root's position in inorder is its left subtree and everything after is its right. So you don't need to compare values or reason about shapes; you just need the root's index in inorder to split the remaining range in two, then repeat. And because preorder emits a whole subtree contiguously before moving on, one global cursor walking preorder left-to-right lines up perfectly with a recursion that always finishes the left subtree first.",
+  bruteForce: {
+    approach: "For each candidate root, linearly scan the inorder array to find its position, then physically copy the left and right halves of both arrays into fresh sub-arrays and recurse on those copies.",
+    complexity: "O(n<sup>2</sup>) time — a linear scan at every one of the n nodes, degrading to O(n<sup>2</sup>) on a skewed tree — plus O(n<sup>2</sup>) space churn from copying sub-arrays at each level instead of passing index bounds."
+  },
+  approach: "First, pre-scan inorder into a HashMap from value to index so the split point is an O(1) lookup instead of a scan. Then recurse over a window <code>[left, right]</code> of <em>inorder</em> positions, while a single global cursor <code>preorderPos</code> walks preorder forward. At each call, the next preorder value is by definition this window's root, so take it and advance the cursor. Look up that value's inorder index <code>mid</code>: the window <code>[left, mid-1]</code> is the left subtree and <code>[mid+1, right]</code> is the right subtree, and their sizes are implied by the bounds — no counting needed. Build left first, then right, because preorder lays out the entire left subtree before the right one, and the shared cursor is only correct if it's consumed in that order. The base case <code>left &gt; right</code> returns null without consuming anything, so empty subtrees cost nothing and the cursor stays aligned.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "The map is built in one O(n) pass, and each node is created exactly once with an O(1) map lookup and O(1) bounds arithmetic. Space is O(n) for the map plus O(h) recursion stack, which is O(n) in the skewed worst case."
+  },
+  panels: [
+    { id: "pre", type: "array", label: "preorder (yellow = value just consumed as a root, green = already consumed)" },
+    { id: "in", type: "array", label: "inorder (yellow = the window being split, green = that window's root / split point)" },
+    { id: "map", type: "map", label: "inorderIndex: value → position in inorder (built once, O(1) lookups)" },
+    { id: "tree", type: "tree", label: "tree built so far" }
+  ],
+  steps: [
+    { description: "Setup: one pass over inorder fills the map value → index. preorderPos = 0. Then call build(left = 0, right = 4) — the window covering the whole inorder array.",
+      panels: {
+        pre: { values:[3,9,20,15,7], pointers:[{index:0,label:"preorderPos"}] },
+        in: { values:[9,3,15,20,7], highlight:[0,1,2,3,4] },
+        map: { entries:[{key:9,value:0},{key:3,value:1},{key:15,value:2},{key:20,value:3},{key:7,value:4}] },
+        tree: { levelOrder:[] }
+      } },
+    { description: "build(0,4): the root of this window is preorder[0] = 3; preorderPos advances to 1. The map says 3 sits at inorder index 1, so mid = 1 — one node ([0,0]) on the left, three nodes ([2,4]) on the right. That split is the entire trick.",
+      panels: {
+        pre: { values:[3,9,20,15,7], highlight:[0], pointers:[{index:1,label:"preorderPos"}] },
+        in: { values:[9,3,15,20,7], highlight:[0,1,2,3,4], matched:[1], pointers:[{index:1,label:"mid → root 3"}] },
+        map: { entries:[{key:9,value:0},{key:3,value:1,matched:true},{key:15,value:2},{key:20,value:3},{key:7,value:4}] },
+        tree: { levelOrder:[3], highlight:[0] }
+      } },
+    { description: "Recurse left into build(0,0). preorderPos is 1, so this window's root is preorder[1] = 9; the cursor advances to 2. 9 is at inorder index 0, so its left window is [0,-1] and its right window is [1,0] — both invalid, so 9 is a leaf.",
+      panels: {
+        pre: { values:[3,9,20,15,7], highlight:[1], matched:[0], pointers:[{index:2,label:"preorderPos"}] },
+        in: { values:[9,3,15,20,7], highlight:[0], matched:[0], pointers:[{index:0,label:"mid → root 9"}] },
+        map: { entries:[{key:9,value:0,matched:true},{key:3,value:1},{key:15,value:2},{key:20,value:3},{key:7,value:4}] },
+        tree: { levelOrder:[3,9], highlight:[1] }
+      } },
+    { description: "Both of 9's children hit left &gt; right and return null <em>without</em> moving preorderPos — it stays at 2. So 9 becomes 3's left child, and we recurse right: build(2,4) takes preorder[2] = 20 (cursor → 3). 20 is at inorder index 3, giving left window [2,2] and right window [4,4].",
+      panels: {
+        pre: { values:[3,9,20,15,7], highlight:[2], matched:[0,1], pointers:[{index:3,label:"preorderPos"}] },
+        in: { values:[9,3,15,20,7], highlight:[2,3,4], matched:[3], pointers:[{index:3,label:"mid → root 20"}] },
+        map: { entries:[{key:9,value:0},{key:3,value:1},{key:15,value:2},{key:20,value:3,matched:true},{key:7,value:4}] },
+        tree: { levelOrder:[3,9,20], highlight:[2] }
+      } },
+    { description: "build(2,2): root = preorder[3] = 15, cursor → 4. 15 is at inorder index 2, so both of its windows are empty — another leaf, attached as 20's left child.",
+      panels: {
+        pre: { values:[3,9,20,15,7], highlight:[3], matched:[0,1,2], pointers:[{index:4,label:"preorderPos"}] },
+        in: { values:[9,3,15,20,7], highlight:[2], matched:[2], pointers:[{index:2,label:"mid → root 15"}] },
+        map: { entries:[{key:9,value:0},{key:3,value:1},{key:15,value:2,matched:true},{key:20,value:3},{key:7,value:4}] },
+        tree: { levelOrder:[3,9,20,null,null,15], highlight:[5] }
+      } },
+    { description: "build(4,4): root = preorder[4] = 7, and the cursor advances to 5 — one past the end, which is why no pointer is shown. 7 is at inorder index 4, both windows empty, so it's a leaf and becomes 20's right child.",
+      panels: {
+        pre: { values:[3,9,20,15,7], highlight:[4], matched:[0,1,2,3] },
+        in: { values:[9,3,15,20,7], highlight:[4], matched:[4], pointers:[{index:4,label:"mid → root 7"}] },
+        map: { entries:[{key:9,value:0},{key:3,value:1},{key:15,value:2},{key:20,value:3},{key:7,value:4,matched:true}] },
+        tree: { levelOrder:[3,9,20,null,null,15,7], highlight:[6] }
+      } },
+    { description: "Done. preorderPos ended at 5 = n, meaning every preorder value was consumed exactly once, and every inorder position was claimed by exactly one node. Final tree: [3,9,20,null,null,15,7] — which re-reads as preorder 3,9,20,15,7 and inorder 9,3,15,20,7, both inputs.",
+      panels: {
+        pre: { values:[3,9,20,15,7], matched:[0,1,2,3,4] },
+        in: { values:[9,3,15,20,7], matched:[0,1,2,3,4] },
+        map: { entries:[{key:9,value:0},{key:3,value:1},{key:15,value:2},{key:20,value:3},{key:7,value:4}] },
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[0,1,2,5,6] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

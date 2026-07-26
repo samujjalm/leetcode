@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>47. Maximum Depth of Binary Tree — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "47. Maximum Depth of Binary Tree",
+  category: "Trees",
+  difficulty: "Easy",
+  statement: "Given the root of a binary tree, return its maximum depth — the number of nodes along the longest path from the root down to the farthest leaf. In other words, count how many levels the tree has, where an empty tree has 0 levels and a lone root has 1.",
+  constraints: [
+    "The number of nodes is in the range [0, 10<sup>4</sup>]",
+    "-100 &le; Node.val &le; 100",
+    "Depth is measured in <em>nodes</em>, not edges"
+  ],
+  examples: [
+    { input: "root = [3,9,20,null,null,15,7]", output: "3", note: "the longest root-to-leaf path is 3 &rarr; 20 &rarr; 15 (or 3 &rarr; 20 &rarr; 7), which touches 3 nodes" },
+    { input: "root = [1,null,2]", output: "2", note: "the only path is 1 &rarr; 2; the missing left child contributes nothing" },
+    { input: "root = []", output: "0", note: "an empty tree has no levels at all, so the base case returns 0 directly" }
+  ],
+  edgeCases: [
+    { case: "Empty tree (root is null)", handling: "The very first line returns 0, so <code>maxDepth(null)</code> is a valid call — no need for the caller to guard against null." },
+    { case: "Single node with no children", handling: "Both recursive calls hit the null base case and return 0, so the node returns <code>1 + max(0, 0) = 1</code>. Exactly right: one node means one level." },
+    { case: "Fully skewed tree (every node has one child)", handling: "The answer equals the node count, and the recursion nests n levels deep. With n up to 10<sup>4</sup> that stack depth is fine in Java, but it's the case that makes the O(h) space bound bite." },
+    { case: "Counting edges instead of nodes", handling: "This is the real trap. If you write <code>return max(maxDepth(left), maxDepth(right))</code> and forget the <code>1 +</code>, every call collapses to 0. A subtler variant is basing the recursion on a leaf test — <code>if (root.left == null &amp;&amp; root.right == null) return 1;</code> — which looks equivalent but throws a NullPointerException the moment <code>maxDepth(null)</code> is called at the top level. Recursing on null, not on leaves, is what keeps the code both correct and total." }
+  ],
+  keyInsight: "The depth of a tree is defined entirely in terms of the depth of its two subtrees: it's one more than whichever subtree is deeper. That makes the problem its own subproblem, so a single recursive rule covers a tree of any shape without ever inspecting the shape. The whole trick is choosing null — not \"leaf\" — as the base case: an empty tree has depth 0, and every real tree is then just <code>1 + max(left, right)</code> on top of that. Because the recursion bottoms out at null, empty trees, lopsided trees, and single nodes all fall out of the same three lines with no special-casing.",
+  bruteForce: {
+    approach: "Walk every root-to-leaf path explicitly: carry a growing list of nodes down the tree, and whenever a leaf is reached, compare that path's length against the best seen so far and remember the maximum.",
+    complexity: "Still O(n) time to visit the nodes, but you now materialize and copy path lists — up to O(h) work and memory per leaf, so O(n &middot; h) extra work in the worst case — to learn a single number. The paths themselves are never used, so building them is pure waste."
+  },
+  approach: "Recurse on the node, with null as the base case returning 0. For a non-null node, ask the left subtree for its depth and the right subtree for its depth, then return <code>1 + Math.max(left, right)</code> — the <code>1</code> accounts for the current node, and the <code>max</code> picks the deeper branch since depth is about the <em>longest</em> path, not the sum of both. The invariant is that every call returns the correct depth of the subtree rooted at its argument, which holds trivially at null and is preserved by the combine step. Note the ordering: a node cannot answer until both children have answered, which makes this a post-order traversal — work happens on the way back <em>up</em>, not on the way down. Each node is therefore visited exactly once and contributes one comparison, giving a single-pass O(n) solution with nothing but the call stack for memory.",
+  complexity: {
+    time: "O(n)",
+    space: "O(h)",
+    explanation: "Every node is visited exactly once and does constant work, so time is linear in the node count n. The only extra memory is the recursion stack, which holds one frame per level of the current path — O(log n) for a balanced tree, O(n) for a fully skewed one."
+  },
+  panels: [
+    { id: "tree", type: "tree", label: "tree (yellow = call in progress, green = depth already settled)" },
+    { id: "returns", type: "map", label: "values returned as the recursion unwinds" }
+  ],
+  steps: [
+    { description: "Start at the root (3). It isn't null, so its answer is 1 + the deeper of its two subtrees — but neither subtree's depth is known yet, so the recursion has to go down before it can come back up.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], highlight:[0], pointers:[{index:0,label:"root"}] },
+        returns: { entries: [] }
+      } },
+    { description: "Descend into the left child (9). Both of its children are null, and each null call returns 0 immediately — that is the base case doing its job.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], highlight:[1], pointers:[{index:1,label:"node 9"}] },
+        returns: { entries: [{key:"maxDepth(null)", value:"0"}] }
+      } },
+    { description: "Node 9 combines them: 1 + max(0, 0) = 1, and returns 1. The root's left subtree is one level deep.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[1] },
+        returns: { entries: [{key:"maxDepth(null)", value:"0"}, {key:"maxDepth(9)", value:"1", matched:true}] }
+      } },
+    { description: "Back at the root, now the right child (20). Same rule — it must hear from its children first. Leaf 15 sees two nulls and returns 1 + max(0, 0) = 1.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[1], highlight:[2,5], pointers:[{index:5,label:"leaf"}] },
+        returns: { entries: [{key:"maxDepth(null)", value:"0"}, {key:"maxDepth(9)", value:"1"}, {key:"maxDepth(15)", value:"1"}] }
+      } },
+    { description: "Leaf 7 is the mirror image and likewise returns 1.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[1], highlight:[2,6], pointers:[{index:6,label:"leaf"}] },
+        returns: { entries: [{key:"maxDepth(null)", value:"0"}, {key:"maxDepth(9)", value:"1"}, {key:"maxDepth(15)", value:"1"}, {key:"maxDepth(7)", value:"1"}] }
+      } },
+    { description: "Node 20 now has both numbers: 1 + max(1, 1) = 2. Its subtree is two levels deep.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[1,2,5,6] },
+        returns: { entries: [{key:"maxDepth(9)", value:"1"}, {key:"maxDepth(15)", value:"1"}, {key:"maxDepth(7)", value:"1"}, {key:"maxDepth(20)", value:"2", matched:true}] }
+      } },
+    { description: "The root finally has 1 from the left and 2 from the right, so it returns 1 + max(1, 2) = 3. Answer: 3 — and notice the shorter left branch was simply discarded by max, never subtracted or averaged.",
+      panels: {
+        tree: { levelOrder:[3,9,20,null,null,15,7], matched:[0,1,2,5,6] },
+        returns: { entries: [{key:"maxDepth(9)", value:"1"}, {key:"maxDepth(20)", value:"2"}, {key:"maxDepth(3)", value:"3", matched:true}] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

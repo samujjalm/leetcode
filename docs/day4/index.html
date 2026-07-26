@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Day 4 — Trees | NeetCode 150</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card-bg: #ffffff;
+    --fg: #1a1a1a;
+    --muted: #6b7280;
+    --border: #e2e5ea;
+    --shadow: rgba(15, 23, 42, 0.08);
+    --shadow-hover: rgba(99, 102, 241, 0.22);
+    --num: #8b5cf6;
+    --easy-bg: #d1fae5;
+    --easy-fg: #065f46;
+    --med-bg: #fef3c7;
+    --med-fg: #92400e;
+    --hard-bg: #fee2e2;
+    --hard-fg: #991b1b;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161b;
+      --card-bg: #1c1f26;
+      --fg: #e8e8e8;
+      --muted: #9aa0a6;
+      --border: #2e333d;
+      --shadow: rgba(0, 0, 0, 0.4);
+      --shadow-hover: rgba(167, 139, 250, 0.28);
+      --num: #a78bfa;
+      --easy-bg: #14532d;
+      --easy-fg: #86efac;
+      --med-bg: #422006;
+      --med-fg: #fcd34d;
+      --hard-bg: #4c1111;
+      --hard-fg: #fca5a5;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    margin: 0;
+    padding: 2rem 1rem 4rem;
+    line-height: 1.6;
+  }
+
+  .wrap { max-width: 960px; margin: 0 auto; }
+
+  header.hero {
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 1.6rem 1.75rem;
+    margin-bottom: 1.6rem;
+    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.25);
+  }
+
+  header.hero h1 { margin: 0 0 0.35rem; font-size: 1.85rem; line-height: 1.2; }
+  header.hero p { margin: 0; font-size: 0.95rem; opacity: 0.92; }
+
+  .counts { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.9rem; }
+  .counts span {
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 0.85rem;
+  }
+
+  a.card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 0.9rem 1rem;
+    text-decoration: none;
+    color: inherit;
+    box-shadow: 0 1px 3px var(--shadow);
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+  }
+
+  a.card:hover,
+  a.card:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--num);
+    box-shadow: 0 8px 20px var(--shadow-hover);
+    outline: none;
+  }
+
+  .num {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--num);
+    min-width: 1.8rem;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .body { min-width: 0; }
+  .name { font-weight: 650; font-size: 0.97rem; line-height: 1.35; }
+
+  .diff {
+    display: inline-block;
+    margin-top: 0.4rem;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .diff.easy { background: var(--easy-bg); color: var(--easy-fg); }
+  .diff.medium { background: var(--med-bg); color: var(--med-fg); }
+  .diff.hard { background: var(--hard-bg); color: var(--hard-fg); }
+
+  footer {
+    margin-top: 2rem;
+    color: var(--muted);
+    font-size: 0.83rem;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>Day 4 &mdash; Trees</h1>
+    <p>NeetCode 150, problems 46&ndash;60: traversals, recursion on structure, BST ordering, and the two Hard ones that hinge on what a recursive call returns versus what it records.</p>
+    <div class="counts">
+      <span>15 problems</span>
+      <span>6 Easy</span>
+      <span>7 Medium</span>
+      <span>2 Hard</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <a class="card" href="invert-binary-tree.html">
+      <div class="num">46</div>
+      <div class="body">
+        <div class="name">Invert Binary Tree</div>
+        <span class="diff easy">Easy</span>
+      </div>
+    </a>
+    <a class="card" href="maximum-depth-of-binary-tree.html">
+      <div class="num">47</div>
+      <div class="body">
+        <div class="name">Maximum Depth of Binary Tree</div>
+        <span class="diff easy">Easy</span>
+      </div>
+    </a>
+    <a class="card" href="diameter-of-binary-tree.html">
+      <div class="num">48</div>
+      <div class="body">
+        <div class="name">Diameter of Binary Tree</div>
+        <span class="diff easy">Easy</span>
+      </div>
+    </a>
+    <a class="card" href="balanced-binary-tree.html">
+      <div class="num">49</div>
+      <div class="body">
+        <div class="name">Balanced Binary Tree</div>
+        <span class="diff easy">Easy</span>
+      </div>
+    </a>
+    <a class="card" href="same-tree.html">
+      <div class="num">50</div>
+      <div class="body">
+        <div class="name">Same Tree</div>
+        <span class="diff easy">Easy</span>
+      </div>
+    </a>
+    <a class="card" href="subtree-of-another-tree.html">
+      <div class="num">51</div>
+      <div class="body">
+        <div class="name">Subtree of Another Tree</div>
+        <span class="diff easy">Easy</span>
+      </div>
+    </a>
+    <a class="card" href="lowest-common-ancestor-of-a-bst.html">
+      <div class="num">52</div>
+      <div class="body">
+        <div class="name">Lowest Common Ancestor of a BST</div>
+        <span class="diff medium">Medium</span>
+      </div>
+    </a>
+    <a class="card" href="binary-tree-level-order-traversal.html">
+      <div class="num">53</div>
+      <div class="body">
+        <div class="name">Binary Tree Level Order Traversal</div>
+        <span class="diff medium">Medium</span>
+      </div>
+    </a>
+    <a class="card" href="binary-tree-right-side-view.html">
+      <div class="num">54</div>
+      <div class="body">
+        <div class="name">Binary Tree Right Side View</div>
+        <span class="diff medium">Medium</span>
+      </div>
+    </a>
+    <a class="card" href="count-good-nodes-in-binary-tree.html">
+      <div class="num">55</div>
+      <div class="body">
+        <div class="name">Count Good Nodes in Binary Tree</div>
+        <span class="diff medium">Medium</span>
+      </div>
+    </a>
+    <a class="card" href="validate-binary-search-tree.html">
+      <div class="num">56</div>
+      <div class="body">
+        <div class="name">Validate Binary Search Tree</div>
+        <span class="diff medium">Medium</span>
+      </div>
+    </a>
+    <a class="card" href="kth-smallest-element-in-a-bst.html">
+      <div class="num">57</div>
+      <div class="body">
+        <div class="name">Kth Smallest Element in a BST</div>
+        <span class="diff medium">Medium</span>
+      </div>
+    </a>
+    <a class="card" href="construct-binary-tree-from-preorder-and-inorder-traversal.html">
+      <div class="num">58</div>
+      <div class="body">
+        <div class="name">Construct Binary Tree from Preorder and Inorder Traversal</div>
+        <span class="diff medium">Medium</span>
+      </div>
+    </a>
+    <a class="card" href="binary-tree-maximum-path-sum.html">
+      <div class="num">59</div>
+      <div class="body">
+        <div class="name">Binary Tree Maximum Path Sum</div>
+        <span class="diff hard">Hard</span>
+      </div>
+    </a>
+    <a class="card" href="serialize-and-deserialize-binary-tree.html">
+      <div class="num">60</div>
+      <div class="body">
+        <div class="name">Serialize and Deserialize Binary Tree</div>
+        <span class="diff hard">Hard</span>
+      </div>
+    </a>
+  </div>
+
+  <footer>Each page has a step-by-step visual walkthrough &mdash; use the &larr;/&rarr; arrow keys once you're on one.</footer>
+</div>
+</body>
+</html>

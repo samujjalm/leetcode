@@ -21,6 +21,12 @@ window.PROBLEM = {
   examples: [
     { input: 'strs = ["eat","tea","tan","ate","nat","bat"]', output: '[["bat"],["nat","tan"],["ate","eat","tea"]]', note: "order of groups and order within a group don't matter" }
   ],
+  edgeCases: [
+    { case: "Group order in the output is not deterministic", handling: "The result is <code>new ArrayList&lt;&gt;(map.values())</code>, so groups come out in <code>HashMap</code> bucket order, not input order. Order <em>within</em> a group is stable (insertion order, since <code>computeIfAbsent</code> appends), but a test has to compare groups as a set or sort them first." },
+    { case: "Empty strings in the input", handling: "An empty string sorts to the empty key, so every empty string collects into one group together — no special case needed anywhere." },
+    { case: "All strings distinct (no anagrams at all)", handling: "Every string produces its own key, so the map ends up with one single-element list per string and the result is a list of singletons rather than an empty list." },
+    { case: "Using the char array itself as the map key", handling: "The real trap: <code>char[]</code> inherits identity hashing, so two arrays holding the same letters are never equal as keys and every string lands in its own group. Wrapping with <code>new String(arr)</code> is what makes the key compare by content. Related slip: <code>Arrays.sort(str.toCharArray())</code> written inline sorts a throwaway copy — the array must be stashed in a variable first, as it is here." }
+  ],
   keyInsight: "Anagrams are exactly the strings that reduce to the same thing once you normalize away their letter order — and sorting a string's characters is a cheap, deterministic way to compute that normalized form. Once every string has been mapped to this canonical key, grouping stops being a matching problem (comparing every string against every other one already grouped) and becomes a simple hash-map insert, because two strings belong together if and only if they produce the same key.",
   bruteForce: {
     approach: "For each string, compare it against every other not-yet-grouped string by checking whether the two are anagrams of each other (e.g. via a frequency-count comparison), merging matches into the same group as they're found.",

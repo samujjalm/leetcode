@@ -21,6 +21,12 @@ window.PROBLEM = {
   examples: [
     { input: "l1 = [2,4,3], l2 = [5,6,4]", output: "[7,0,8]", note: "342 + 465 = 807" }
   ],
+  edgeCases: [
+    { case: "Lists of unequal length", handling: "The <code>if (l1 != null)</code> and <code>if (l2 != null)</code> guards inside the loop mean an exhausted list simply contributes nothing (effectively a 0 digit) while the longer one keeps feeding digits. No padding of the shorter list is needed." },
+    { case: "A carry out of the most significant column", handling: "<code>|| carry != 0</code> in the loop condition grants one extra iteration <em>after</em> both lists are exhausted, appending the leading digit. Without it, [5] + [5] returns [0] instead of [0,1] — the answer is silently off by an entire digit. (<code>carry</code> is always 0 or 1, since the largest possible sum is 9+9+1 = 19.)" },
+    { case: "Using <code>&amp;&amp;</code> instead of <code>||</code> between the two list checks", handling: "This is the real trap. <code>while (l1 != null &amp;&amp; l2 != null)</code> stops the moment the shorter list runs out, truncating every remaining digit of the longer number. The condition has to be an OR — keep going while <em>either</em> list has digits left, or a carry is still pending." },
+    { case: "Both inputs are the single digit 0", handling: "One iteration runs because both lists are non-null: sum is 0, carry stays 0, and a single node holding 0 is appended. The loop then exits and <code>dummy.next</code> returns [0] — not an empty list." }
+  ],
   keyInsight: "Storing digits in reverse order isn't an arbitrary inconvenience — it's exactly the order needed for addition. Elementary-school column addition processes digits from the 1's place upward, carrying into the next column when a sum overflows a single digit — and since the 1's digit is the head of each list here, walking both lists forward performs that exact same right-to-left addition, carry and all, without needing to reverse anything first.",
   bruteForce: {
     approach: "Convert each linked list into an actual integer (or a string of digits) by walking it and accumulating place values, add the two numbers using ordinary arithmetic, then convert the result back into a reversed-digit linked list.",

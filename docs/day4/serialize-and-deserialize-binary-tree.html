@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>60. Serialize and Deserialize Binary Tree — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "60. Serialize and Deserialize Binary Tree",
+  category: "Trees",
+  difficulty: "Hard",
+  statement: "Design an algorithm that turns a binary tree into a single string and another that turns that string back into the identical tree. In other words, you get to invent the file format — the only requirement is that <code>deserialize(serialize(root))</code> reproduces the original tree exactly, values <em>and</em> shape.",
+  constraints: [
+    "The number of nodes is in the range [0, 10<sup>4</sup>] — the empty tree must round-trip too",
+    "-1000 &le; Node.val &le; 1000, so values can be negative and multi-digit",
+    "The tree is a general binary tree, <strong>not</strong> a BST — you cannot recover the shape from the values alone",
+    "The encoding format is entirely up to you"
+  ],
+  examples: [
+    { input: "root = [1,2,3,null,null,4,5]", output: "\"1,2,#,#,3,4,#,#,5,#,#,\" → the same tree", note: "preorder is 1,2,3,4,5 and each missing child contributes a # so the decoder knows where subtrees end" },
+    { input: "root = []", output: "\"#,\" → null", note: "the empty tree is just a single null marker; decoding polls #, returns null, and the round-trip holds" },
+    { input: "root = [1,2] vs root = [1,null,2]", output: "\"1,2,#,#,#,\" vs \"1,#,2,#,#,\"", note: "same two values, mirrored shapes — the markers are the only reason these two strings differ" }
+  ],
+  edgeCases: [
+    { case: "Empty tree", handling: "<code>serialize(null)</code> hits the null branch immediately and produces <code>\"#,\"</code>. On the way back, <code>split(\",\")</code> yields one token <code>#</code>, <code>buildTree</code> polls it and returns null — no special-casing at either end." },
+    { case: "Mirrored shapes with identical values", handling: "<code>[1,2]</code> serializes as <code>1,2,#,#,#</code> and <code>[1,null,2]</code> as <code>1,#,2,#,#</code>. Without null markers both would be just <code>1,2</code> and the two trees would be indistinguishable — this single case is the entire justification for the <code>#</code> tokens." },
+    { case: "Swapping the two recursive calls in <code>buildTree</code>", handling: "The real trap. Both <code>buildString</code> and <code>buildTree</code> consume the sequence in strict left-then-right preorder, and the queue is shared mutable state: reading right before left compiles fine but pulls the wrong tokens and silently builds a different tree. A related Java-specific trap is trying to track position with an <code>int index</code> parameter — ints are passed by value, so the caller's index never advances and the recursion loses its place. A queue (or a single shared cursor object) is what keeps everyone honest." },
+    { case: "The trailing delimiter", handling: "Every token is appended with a comma after it, so the string always ends in <code>,</code> — for the example, <code>\"1,2,#,#,3,4,#,#,5,#,#,\"</code>. Java's <code>String.split</code> discards trailing empty fields, so this yields exactly 11 tokens and no phantom empty one. A parser that didn't drop it would try <code>Integer.parseInt(\"\")</code> and throw." },
+    { case: "Negative and multi-digit values", handling: "Because tokens are comma-delimited rather than one character each, <code>-1000</code> survives <code>Integer.parseInt</code> untouched. This is also why <code>#</code> beats a numeric sentinel like <code>-1</code>: no real value can ever collide with it." }
+  ],
+  keyInsight: "A plain preorder traversal is ambiguous — <code>1,2</code> could mean 2 is a left child or a right child — so the naive fix is to send a second traversal, the way problem 58 needs both preorder and inorder. But there's a cheaper fix: write down where the <em>nulls</em> are. Once every absent child costs an explicit marker, a single preorder stream becomes self-delimiting: the decoder always knows whether the next token opens a new node or closes off a branch, so one pass in the same order that wrote it rebuilds the tree exactly. Serialization and deserialization then become the same traversal, one writing and one reading.",
+  bruteForce: {
+    approach: "Serialize two traversals — preorder plus inorder — and rebuild the tree by intersecting them, as in \"Construct Binary Tree from Preorder and Inorder Traversal\".",
+    complexity: "O(n) time but roughly double the payload, plus a HashMap and index bookkeeping on decode — and it's outright <em>incorrect</em> for trees with duplicate values, since the inorder split point becomes ambiguous. Null markers cost about the same bytes and work for any tree."
+  },
+  approach: "Serialization is a preorder DFS that appends <code>node.val + \",\"</code> for a real node and <code>\"#,\"</code> for a null, then recurses left and right. Because nulls are recorded, the resulting token stream carries the full shape, not just the values. Deserialization loads those tokens into a FIFO queue and runs the mirror-image recursion: poll one token; if it's <code>#</code> return null, otherwise create the node and — in the same order the writer used — build its left subtree from the following tokens, then its right. The queue is the shared cursor, and it works precisely because preorder emits a node's entire left subtree contiguously before its right, so whatever the left call consumes is exactly what belongs to the left. Every node contributes one token and every null contributes one marker, so the reader consumes exactly what the writer produced and both sides finish together.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "Both directions touch each node once and each null marker once — a tree of n nodes has n+1 null links, so the string holds 2n+1 tokens, still O(n). Space is O(n) for the string and token queue plus O(h) recursion stack."
+  },
+  panels: [
+    { id: "tree", type: "tree", label: "tree (yellow = node being written / just created, green = finished subtree)" },
+    { id: "tokens", type: "array", label: "token stream — # marks a missing child" }
+  ],
+  steps: [
+    { description: "Serializing is a preorder walk: write the node, then its entire left subtree, then its right — and write # for every missing child. Start at the root: append 1.",
+      panels: {
+        tree: { levelOrder:[1,2,3,null,null,4,5], highlight:[0], pointers:[{index:0,label:"writing"}] },
+        tokens: { values:[1], highlight:[0] }
+      } },
+    { description: "Recurse into the left child: append 2. Both of 2's children are null, so each appends a #. Those two markers are the only thing that tells the decoder 2 is a leaf and the left subtree is over.",
+      panels: {
+        tree: { levelOrder:[1,2,3,null,null,4,5], highlight:[1], pointers:[{index:1,label:"leaf"}] },
+        tokens: { values:[1,2,"#","#"], highlight:[1,2,3] }
+      } },
+    { description: "The left subtree is complete, so unwind back to the root and take its right child: append 3. Nothing about the string says \"unwind\" — the two #s already accounted for it.",
+      panels: {
+        tree: { levelOrder:[1,2,3,null,null,4,5], highlight:[2], matched:[1], pointers:[{index:2,label:"writing"}] },
+        tokens: { values:[1,2,"#","#",3], highlight:[4] }
+      } },
+    { description: "Descend into 3's left child: append 4, then # and # for its two null children.",
+      panels: {
+        tree: { levelOrder:[1,2,3,null,null,4,5], highlight:[5], matched:[1], pointers:[{index:5,label:"leaf"}] },
+        tokens: { values:[1,2,"#","#",3,4,"#","#"], highlight:[5,6,7] }
+      } },
+    { description: "Finally 3's right child: append 5, #, #. Serialization is done — 11 tokens for 5 nodes and 6 null links. The actual string is \"1,2,#,#,3,4,#,#,5,#,#,\" with a trailing comma, which split() harmlessly discards.",
+      panels: {
+        tree: { levelOrder:[1,2,3,null,null,4,5], matched:[0,1,2,5,6] },
+        tokens: { values:[1,2,"#","#",3,4,"#","#",5,"#","#"], matched:[0,1,2,3,4,5,6,7,8,9,10] }
+      } },
+    { description: "Now decode. The tokens go into a FIFO queue and the same preorder recursion replays, reading instead of writing. Poll 1 → create node 1. Poll 2 → create node 2, then poll # and # → both children null, so 2 is finished and becomes 1's left child. Four tokens consumed; the queue head is now at 3.",
+      panels: {
+        tree: { levelOrder:[1,2], matched:[1], highlight:[0] },
+        tokens: { values:[1,2,"#","#",3,4,"#","#",5,"#","#"], matched:[0,1,2,3], pointers:[{index:4,label:"queue head"}] }
+      } },
+    { description: "Continue: poll 3 → node 3 becomes 1's right child. Poll 4, #, # → leaf 4 attaches as 3's left. Poll 5, #, # → leaf 5 attaches as 3's right. The queue is now empty and the reader stopped in exactly the same place the writer did.",
+      panels: {
+        tree: { levelOrder:[1,2,3,null,null,4,5], matched:[0,1,2,5,6] },
+        tokens: { values:[1,2,"#","#",3,4,"#","#",5,"#","#"], matched:[0,1,2,3,4,5,6,7,8,9,10], pointers:[] }
+      } },
+    { description: "Why the markers earn their keep: the tree [1,2] shown here serializes as 1,2,#,#,# — node 2 on the left, then 2's two nulls, then the root's missing right child. Its mirror [1,null,2] serializes as 1,#,2,#,# instead. Identical values, different strings. Drop the #s and both collapse to \"1,2\", the shape is unrecoverable, and no decoder could ever tell them apart.",
+      panels: {
+        tree: { levelOrder:[1,2], matched:[0,1] },
+        tokens: { values:[1,2,"#","#","#"], matched:[0,1], highlight:[2,3,4] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

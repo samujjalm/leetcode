@@ -22,6 +22,12 @@ window.PROBLEM = {
   examples: [
     { input: "numbers = [2,7,11,15], target = 9", output: "[1,2]" }
   ],
+  edgeCases: [
+    { case: "No pair sums to the target", handling: "The pointers meet, the loop exits, and the method returns <code>null</code> rather than an empty array — so callers must null-check. The problem guarantees exactly one solution, making this a purely defensive fallthrough." },
+    { case: "The result is 1-indexed", handling: "It returns <code>{left + 1, right + 1}</code>, which is why <code>[2,7,11,15]</code> with target 9 gives [1,2] and not [0,1]. Forgetting the <code>+ 1</code> is the single most common bug on this problem, and it produces an answer that looks entirely plausible." },
+    { case: "Pairing an element with itself", handling: "The real trap: with <code>left &lt;= right</code> instead of <code>left &lt; right</code>, a single element could be its own partner whenever <code>2 * numbers[left] == target</code> — returning something like [3,3]. The strict inequality forbids that and also guarantees the loop terminates." },
+    { case: "Negatives, duplicates, and very large values", handling: "Nothing but the sorted order matters, so <code>[-3,-1,0,4]</code> and <code>[1,1]</code> both work with no special handling. The one genuine limit is that <code>numbers[left] + numbers[right]</code> is computed in <code>int</code>, so values near <code>Integer.MAX_VALUE</code> would overflow and send the pointers the wrong direction." }
+  ],
   keyInsight: "Because the array is already sorted, you don't need to remember every value you've seen (as in the hash-map version of Two Sum) — you only need to know whether the current sum is too big or too small, and sortedness tells you exactly which pointer to move to fix that. Moving the left pointer up only increases the sum, and moving the right pointer down only decreases it, so each move is a deliberate, monotone step toward the target instead of a guess, and no valid pair can ever be skipped over.",
   bruteForce: {
     approach: "Try every pair of indices i &lt; j and check whether numbers[i] + numbers[j] == target. This works on any array, sorted or not, but never uses the fact that the array is sorted to rule anything out.",

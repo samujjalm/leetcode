@@ -90,39 +90,87 @@
     container.appendChild(row);
   }
 
-  // Static binary tree topology, rendered as SVG; per-step state only overlays highlight/matched.
-  // state.tree = { nodes: [{id, val, x, y}], edges: [{from, to}] } (topology, usually repeated per step
-  // for simplicity); state.highlight / state.matched are arrays of node ids.
   var SVG_NS = "http://www.w3.org/2000/svg";
+
+  // Binary tree, rendered as SVG. Two authoring modes:
+  //   1. state.levelOrder — a LeetCode-style array, e.g. [3,9,20,null,null,15,7], using heap
+  //      indexing (children of i are 2i+1 and 2i+2). Positions are computed automatically, so
+  //      pages never hand-author x/y. highlight/matched/pointers reference levelOrder indices.
+  //   2. state.tree = { nodes: [{id, val, x, y}], edges: [{from, to}] } — explicit topology,
+  //      for shapes that aren't a clean binary tree.
+  function layoutFromLevelOrder(levelOrder) {
+    var nodes = [];
+    var edges = [];
+    var depthOf = function (i) { return Math.floor(Math.log(i + 1) / Math.LN2); };
+    var maxDepth = 0;
+    levelOrder.forEach(function (v, i) {
+      if (v === null || v === undefined) return;
+      maxDepth = Math.max(maxDepth, depthOf(i));
+    });
+
+    var hGap = 46;
+    var leafSlots = Math.pow(2, maxDepth);
+    levelOrder.forEach(function (v, i) {
+      if (v === null || v === undefined) return;
+      var d = depthOf(i);
+      var indexInLevel = i - (Math.pow(2, d) - 1);
+      // Spread each level evenly across the same total width so parents sit above their children.
+      var slotsAtDepth = Math.pow(2, d);
+      var slotWidth = (leafSlots * hGap) / slotsAtDepth;
+      var x = indexInLevel * slotWidth + slotWidth / 2 - 20;
+      var y = d * 66;
+      nodes.push({ id: i, val: v, x: x, y: y });
+      var parent = Math.floor((i - 1) / 2);
+      if (i > 0 && levelOrder[parent] !== null && levelOrder[parent] !== undefined) {
+        edges.push({ from: parent, to: i });
+      }
+    });
+    return { nodes: nodes, edges: edges };
+  }
 
   function renderTree(container, state) {
     container.innerHTML = "";
-    var tree = state.tree || { nodes: [], edges: [] };
-    var maxX = 0, maxY = 0;
-    tree.nodes.forEach(function (n) { maxX = Math.max(maxX, n.x); maxY = Math.max(maxY, n.y); });
-    var width = maxX + 60, height = maxY + 60;
+    var tree = state.levelOrder ? layoutFromLevelOrder(state.levelOrder)
+                                : (state.tree || { nodes: [], edges: [] });
+    if (!tree.nodes.length) {
+      container.appendChild(el("div", { className: "map-empty", text: "(empty tree — null)" }));
+      return;
+    }
+
+    var minX = Infinity, maxX = 0, maxY = 0;
+    tree.nodes.forEach(function (n) {
+      minX = Math.min(minX, n.x);
+      maxX = Math.max(maxX, n.x);
+      maxY = Math.max(maxY, n.y);
+    });
+    var shift = minX - 10;
+    var width = (maxX - shift) + 60, height = maxY + 62;
+
     var wrap = el("div", { className: "tree-svg-wrap" });
     var svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("width", width);
     svg.setAttribute("height", height);
 
+    var byId = {};
+    tree.nodes.forEach(function (n) { byId[n.id] = n; });
+
     tree.edges.forEach(function (e) {
-      var from = tree.nodes.filter(function (n) { return n.id === e.from; })[0];
-      var to = tree.nodes.filter(function (n) { return n.id === e.to; })[0];
+      var from = byId[e.from], to = byId[e.to];
       if (!from || !to) return;
       var line = document.createElementNS(SVG_NS, "line");
-      line.setAttribute("x1", from.x + 20);
-      line.setAttribute("y1", from.y + 20);
-      line.setAttribute("x2", to.x + 20);
-      line.setAttribute("y2", to.y + 20);
+      line.setAttribute("x1", from.x - shift + 20);
+      line.setAttribute("y1", from.y + 22);
+      line.setAttribute("x2", to.x - shift + 20);
+      line.setAttribute("y2", to.y + 22);
       line.setAttribute("class", "tree-edge");
       svg.appendChild(line);
     });
 
     tree.nodes.forEach(function (n) {
+      var cx = n.x - shift + 20, cy = n.y + 22;
       var circle = document.createElementNS(SVG_NS, "circle");
-      circle.setAttribute("cx", n.x + 20);
-      circle.setAttribute("cy", n.y + 20);
+      circle.setAttribute("cx", cx);
+      circle.setAttribute("cy", cy);
       circle.setAttribute("r", 18);
       var cls = "tree-node-circle";
       if (state.highlight && state.highlight.indexOf(n.id) !== -1) cls += " highlight";
@@ -131,11 +179,20 @@
       svg.appendChild(circle);
 
       var text = document.createElementNS(SVG_NS, "text");
-      text.setAttribute("x", n.x + 20);
-      text.setAttribute("y", n.y + 20);
+      text.setAttribute("x", cx);
+      text.setAttribute("y", cy);
       text.setAttribute("class", "tree-node-text");
       text.textContent = String(n.val);
       svg.appendChild(text);
+
+      (state.pointers || []).filter(function (p) { return p.index === n.id; }).forEach(function (p) {
+        var label = document.createElementNS(SVG_NS, "text");
+        label.setAttribute("x", cx);
+        label.setAttribute("y", cy - 25);
+        label.setAttribute("class", "tree-pointer-label");
+        label.textContent = p.label;
+        svg.appendChild(label);
+      });
     });
 
     wrap.appendChild(svg);
@@ -211,69 +268,97 @@
     root.appendChild(header);
   }
 
+  // Creates a colored section card and returns it, so callers append their body into it.
+  function section(root, variant, icon, title) {
+    var box = el("div", { className: "section section-" + variant });
+    box.appendChild(el("h2", { html: "<span>" + icon + "</span><span>" + title + "</span>" }));
+    root.appendChild(box);
+    return box;
+  }
+
   function buildStatement(root, problem) {
-    root.appendChild(el("h2", { text: "Problem" }));
-    root.appendChild(el("p", { className: "statement", html: problem.statement }));
+    var box = section(root, "problem", "📋", "Problem");
+    box.appendChild(el("p", { className: "statement", html: problem.statement }));
     if (problem.constraints && problem.constraints.length) {
       var ul = el("ul", { className: "constraints" });
       problem.constraints.forEach(function (c) { ul.appendChild(el("li", { html: c })); });
-      root.appendChild(ul);
+      box.appendChild(ul);
     }
   }
 
   function buildExamples(root, problem) {
     if (!problem.examples || !problem.examples.length) return;
-    root.appendChild(el("h2", { text: "Examples" }));
+    var box = section(root, "examples", "🎯", "Examples");
     problem.examples.forEach(function (ex) {
       var card = el("div", { className: "example-card" });
-      card.appendChild(el("div", { html: "<strong>Input:</strong> <code>" + ex.input + "</code>" }));
-      card.appendChild(el("div", { html: "<strong>Output:</strong> <code>" + ex.output + "</code>" }));
-      if (ex.note) card.appendChild(el("div", { html: "<strong>Note:</strong> " + ex.note }));
-      root.appendChild(card);
+      card.appendChild(el("div", {
+        className: "example-row",
+        html: "<span class='example-tag in'>Input</span><code>" + ex.input + "</code>"
+      }));
+      card.appendChild(el("div", {
+        className: "example-row",
+        html: "<span class='example-tag out'>Output</span><code>" + ex.output + "</code>"
+      }));
+      if (ex.note) {
+        card.appendChild(el("div", {
+          className: "example-row",
+          html: "<span class='example-tag why'>Why</span><span>" + ex.note + "</span>"
+        }));
+      }
+      box.appendChild(card);
+    });
+  }
+
+  function buildEdgeCases(root, problem) {
+    if (!problem.edgeCases || !problem.edgeCases.length) return;
+    var box = section(root, "edge", "⚠️", "Edge Cases to Watch");
+    problem.edgeCases.forEach(function (ec) {
+      var card = el("div", { className: "edge-case" });
+      card.appendChild(el("div", { className: "edge-case-title", html: ec.case }));
+      card.appendChild(el("div", { className: "edge-case-handling", html: ec.handling }));
+      box.appendChild(card);
     });
   }
 
   function buildKeyInsight(root, problem) {
     if (!problem.keyInsight) return;
-    root.appendChild(el("h2", { text: "Key Insight" }));
-    root.appendChild(el("div", { className: "key-insight", html: problem.keyInsight }));
+    var box = section(root, "insight", "💡", "Key Insight");
+    box.appendChild(el("div", { className: "key-insight", html: problem.keyInsight }));
   }
 
   function buildBruteForce(root, problem) {
     if (!problem.bruteForce) return;
-    root.appendChild(el("h2", { text: "Brute Force (and why it's not enough)" }));
-    var box = el("div", { className: "brute-force" });
-    box.appendChild(el("div", { html: problem.bruteForce.approach }));
+    var box = section(root, "brute", "🐌", "Brute Force (and why it's not enough)");
+    var body = el("div", { className: "brute-force" });
+    body.appendChild(el("div", { html: problem.bruteForce.approach }));
     if (problem.bruteForce.complexity) {
-      box.appendChild(el("div", { className: "brute-force-complexity", html: "<strong>Complexity:</strong> " + problem.bruteForce.complexity }));
+      body.appendChild(el("div", { className: "brute-force-complexity", html: "<strong>Complexity:</strong> " + problem.bruteForce.complexity }));
     }
-    root.appendChild(box);
+    box.appendChild(body);
   }
 
   function buildApproach(root, problem) {
     if (!problem.approach) return;
-    root.appendChild(el("h2", { text: "Optimized Approach" }));
-    root.appendChild(el("div", { className: "approach", html: problem.approach }));
+    var box = section(root, "approach", "⚡", "Optimized Approach");
+    box.appendChild(el("div", { className: "approach", html: problem.approach }));
   }
 
   function buildComplexity(root, problem) {
     if (!problem.complexity) return;
-    root.appendChild(el("h2", { text: "Complexity" }));
-    var wrap = el("div", { className: "complexity" });
+    var box = section(root, "complexity", "📊", "Complexity");
     var badges = el("div", { className: "complexity-badges" });
-    badges.appendChild(el("span", { className: "complexity-badge", html: "<strong>Time:</strong> " + problem.complexity.time }));
-    badges.appendChild(el("span", { className: "complexity-badge", html: "<strong>Space:</strong> " + problem.complexity.space }));
-    wrap.appendChild(badges);
+    badges.appendChild(el("span", { className: "complexity-badge", html: "<strong>⏱ Time:</strong> " + problem.complexity.time }));
+    badges.appendChild(el("span", { className: "complexity-badge", html: "<strong>💾 Space:</strong> " + problem.complexity.space }));
+    box.appendChild(badges);
     if (problem.complexity.explanation) {
-      wrap.appendChild(el("div", { className: "complexity-explanation", html: problem.complexity.explanation }));
+      box.appendChild(el("div", { className: "complexity-explanation", html: problem.complexity.explanation }));
     }
-    root.appendChild(wrap);
   }
 
   function buildInteractive(root, problem) {
     var wrap = el("div", { className: "visual-section" });
-    wrap.appendChild(el("h2", { text: "👁 Visual Walkthrough" }));
-    wrap.appendChild(el("p", { className: "visual-intro", text: "The fastest way to understand this problem: step through the actual example below." }));
+    wrap.appendChild(el("h2", { html: "<span>👁</span><span>Visual Walkthrough</span>" }));
+    wrap.appendChild(el("p", { className: "visual-intro", text: "The fastest way to understand this problem: step through the actual example below, one move at a time." }));
     root.appendChild(wrap);
     root = wrap;
 
@@ -340,6 +425,7 @@
     buildHeader(root, problem);
     buildStatement(root, problem);
     buildExamples(root, problem);
+    buildEdgeCases(root, problem);
     buildKeyInsight(root, problem);
     buildInteractive(root, problem);
     buildBruteForce(root, problem);

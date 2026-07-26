@@ -23,6 +23,12 @@ window.PROBLEM = {
     { input: "nums = [4,5,6,7,0,1,2], target = 0", output: "4" },
     { input: "nums = [4,5,6,7,0,1,2], target = 3", output: "-1" }
   ],
+  edgeCases: [
+    { case: "Target isn't in the array at all", handling: "Each iteration moves one bound past the other's side of mid, so the window eventually becomes empty, <code>left &le; right</code> fails, and control falls through to <code>return -1</code>. No separate not-found bookkeeping is required." },
+    { case: "Single-element array", handling: "left == right == 0 so mid is 0, and the first thing the loop does is the direct <code>nums[mid] == target</code> check — either index 0 comes back, or one bound moves past the other and the next check returns -1." },
+    { case: "Writing <code>nums[left] &lt; nums[mid]</code> instead of <code>nums[left] &le; nums[mid]</code>", handling: "This is the real trap. Once the window shrinks to two elements, <code>mid == left</code>, so <code>nums[left]</code> and <code>nums[mid]</code> are the <em>same element</em> and only <code>&le;</code> is true. With a strict <code>&lt;</code> the code decides the right half is the sorted one and applies the wrong range test: searching [7,0] for 0, it evaluates <code>nums[mid]=7 &lt; 0</code>, sets <code>right = mid - 1</code>, and returns -1 instead of index 1." },
+    { case: "Array rotated by zero positions (still sorted)", handling: "<code>nums[left] &le; nums[mid]</code> holds at every step, so the left-half branch is always taken and the algorithm quietly degrades into an ordinary binary search — still correct, still O(log n)." }
+  ],
   keyInsight: "Even though the whole array isn't sorted, at least ONE of the two halves around any midpoint always is — because a single rotation can only introduce one 'break point'. So at every step, first figure out which half is the sorted one (by comparing nums[left] to nums[mid]), then check with an ordinary sorted-array range test whether the target could be hiding in that sorted half. If it could, recurse there; otherwise, the target (if it exists at all) must be in the other, still-unsorted-looking half.",
   bruteForce: {
     approach: "Scan every element until the target is found (or the array ends). Completely ignores the fact that the array is 'almost' sorted.",

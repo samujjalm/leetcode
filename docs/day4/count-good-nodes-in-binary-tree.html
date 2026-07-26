@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>55. Count Good Nodes in Binary Tree — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "55. Count Good Nodes in Binary Tree",
+  category: "Trees",
+  difficulty: "Medium",
+  statement: "A node is <em>good</em> if no node on the path from the root down to it has a strictly greater value. Given a binary tree, count how many good nodes it contains. In other words, a node is good exactly when it is at least as large as every ancestor above it &mdash; which makes the root always good, since it has no ancestors.",
+  constraints: [
+    "The number of nodes is in the range [1, 10<sup>5</sup>]",
+    "-10<sup>4</sup> &le; Node.val &le; 10<sup>4</sup>",
+    "The tree is guaranteed to have at least one node"
+  ],
+  examples: [
+    { input: "root = [3,1,4,3,null,1,5]", output: "4", note: "good nodes are the root 3, the deeper 3 (equal to the running max, which still counts), 4, and 5 &mdash; the two 1s each have a bigger ancestor above them" },
+    { input: "root = [1]", output: "1", note: "the root is always good because there is nothing above it to be greater" },
+    { input: "root = [3,3,null,4,2]", output: "3", note: "the root 3, its child 3 (equal, so good), and 4 count; the 2 is dominated by the 3s above it" }
+  ],
+  edgeCases: [
+    { case: "The root is always good", handling: "<code>goodNodes</code> seeds the recursion with <code>Integer.MIN_VALUE</code>, so <code>node.val &gt;= maxSoFar</code> is necessarily true at the root for any legal value. That matches the definition &mdash; a root has no ancestors, so nothing can be greater than it &mdash; and it means the answer is never 0." },
+    { case: "A value equal to the running maximum", handling: "The comparison is <code>&gt;=</code>, not <code>&gt;</code>, because \"good\" forbids only a <em>strictly</em> greater ancestor. In the test tree the 3 at depth 2 arrives with <code>maxSoFar = 3</code> and still counts. Writing <code>&gt;</code> would report 3 instead of 4." },
+    { case: "Returning the max up instead of passing it down", handling: "This is the real trap. Height and diameter problems train you to compute something in the subtree and bubble it upward, so the instinct is to return a max. But \"good\" depends only on <em>ancestors</em>, which are known on the way down and unknowable from below &mdash; a subtree's own maximum says nothing about whether its nodes are good. Here <code>maxSoFar</code> travels down as a parameter, while only the counts travel back up." },
+    { case: "Holding <code>maxSoFar</code> in a shared field and mutating it", handling: "A close cousin of the trap above: if the running max lives in a static/instance field that each visit updates, the left branch's largest value is still in place when the right branch starts, wrongly suppressing good nodes over there. Because <code>maxSoFar</code> is a method parameter, every call gets its own copy and sibling branches can never contaminate one another." },
+    { case: "Null children and one-sided nodes", handling: "<code>count(null, ...)</code> returns 0, so the <code>good + count(left) + count(right)</code> sum works unchanged for leaves and for nodes with only one child &mdash; no explicit leaf check is needed anywhere." }
+  ],
+  keyInsight: "Whether a node is good depends solely on the values on the path from the root down to it &mdash; never on anything inside its own subtree. That makes the information flow strictly one-directional: downward. So rather than computing a value and returning it up, you carry the running maximum of the current path along as a parameter, and each node reaches its verdict the instant it is entered, with a single comparison. Counts, unlike the maximum, genuinely do flow upward: a node returns its own 0 or 1 plus whatever its two subtrees report. Recognizing which quantity goes down and which comes up is the whole problem.",
+  bruteForce: {
+    approach: "For every node in the tree, walk back up to the root (using parent pointers, or by re-descending the recorded root-to-node path) and check whether any value along the way exceeds it; count the nodes that survive.",
+    complexity: "O(n &middot; h) time &mdash; up to O(n<sup>2</sup>) for a skewed tree &mdash; because each node re-examines its entire ancestor chain. It also needs parent links the input doesn't provide, or an explicit path stack maintained per node, when a single top-down pass already knows the ancestor maximum for free."
+  },
+  approach: "Call a helper <code>count(node, maxSoFar)</code> where <code>maxSoFar</code> is the largest value seen on the path from the root to (but including) this node's ancestors, starting from <code>Integer.MIN_VALUE</code> so the root is unconditionally good. At each node, decide immediately: it contributes 1 if <code>node.val &gt;= maxSoFar</code> and 0 otherwise. Then compute <code>newMax = max(maxSoFar, node.val)</code> and hand that same value down to both children, which is what maintains the invariant that every call receives the true path maximum for its own position. Finally return the node's own contribution plus both recursive results, so the counts aggregate upward while the maximum only ever travels downward. Because <code>maxSoFar</code> is a by-value parameter rather than shared state, the left subtree's values can never leak into the right subtree, and every node is visited exactly once.",
+  complexity: {
+    time: "O(n)",
+    space: "O(h)",
+    explanation: "Each node is visited once and does constant work &mdash; one comparison, one <code>Math.max</code>, one addition &mdash; so the traversal is linear. The only extra memory is the recursion stack, which is as deep as the tree's height h: O(log n) when balanced, O(n) for a fully skewed tree."
+  },
+  panels: [
+    { id: "tree", type: "tree", label: "tree (yellow = current node, judged NOT good; green = counted as good)" },
+    { id: "state", type: "map", label: "current call" }
+  ],
+  steps: [
+    { description: "goodNodes(root) calls count(root, Integer.MIN_VALUE). Seeding with the smallest possible int is a deliberate trick: it guarantees the root passes its own test without any special case.",
+      panels: {
+        tree: { levelOrder:[3,1,4,3,null,1,5], pointers:[{index:0,label:"start"}] },
+        state: { entries:[{key:"maxSoFar",value:"Integer.MIN_VALUE"},{key:"running count",value:"0"}] }
+      } },
+    { description: "Visit the root (3) with maxSoFar = MIN. 3 >= MIN is true, so the root is good and contributes 1. newMax = max(MIN, 3) = 3, and that value is what gets handed down to BOTH children.",
+      panels: {
+        tree: { levelOrder:[3,1,4,3,null,1,5], matched:[0], pointers:[{index:0,label:"current"}] },
+        state: { entries:[{key:"path",value:"3"},{key:"maxSoFar in",value:"MIN"},{key:"verdict",value:"3 ≥ MIN → good",matched:true},{key:"running count",value:"1"},{key:"passes down",value:"newMax = 3"}] }
+      } },
+    { description: "Descend left into node 1 with maxSoFar = 3. Now 1 >= 3 is false, so this node is not good and contributes 0. newMax = max(3, 1) = 3, unchanged, and is passed further down.",
+      panels: {
+        tree: { levelOrder:[3,1,4,3,null,1,5], matched:[0], highlight:[1], pointers:[{index:1,label:"current"}] },
+        state: { entries:[{key:"path",value:"3 → 1"},{key:"maxSoFar in",value:"3"},{key:"verdict",value:"1 ≥ 3 is false → not good"},{key:"running count",value:"1"},{key:"passes down",value:"newMax = max(3,1) = 3"}] }
+      } },
+    { description: "Node 1's left child is another 3, arriving with maxSoFar = 3. Because the test is >= and not >, an equal value still counts: nothing on the path 3 → 1 → 3 is strictly greater than 3, so this node is good. Its own children are null and return 0.",
+      panels: {
+        tree: { levelOrder:[3,1,4,3,null,1,5], matched:[0,3], pointers:[{index:3,label:"current"}] },
+        state: { entries:[{key:"path",value:"3 → 1 → 3"},{key:"maxSoFar in",value:"3"},{key:"verdict",value:"3 ≥ 3 → good (≥, not >)",matched:true},{key:"running count",value:"2"},{key:"left subtree total",value:"1"}] }
+      } },
+    { description: "Back at the root, descend right into node 4 with maxSoFar = 3 — the root's newMax. Crucially this is still 3, not anything discovered over in the left branch, because maxSoFar is a parameter copy per call. 4 >= 3, so 4 is good; newMax becomes 4.",
+      panels: {
+        tree: { levelOrder:[3,1,4,3,null,1,5], matched:[0,2,3], pointers:[{index:2,label:"current"}] },
+        state: { entries:[{key:"path",value:"3 → 4"},{key:"maxSoFar in",value:"3 (from the root, not the left branch)"},{key:"verdict",value:"4 ≥ 3 → good",matched:true},{key:"running count",value:"3"},{key:"passes down",value:"newMax = 4"}] }
+      } },
+    { description: "Node 4's children both receive maxSoFar = 4. Its left child 1 fails (1 >= 4 is false) and contributes 0. Its right child 5 passes (5 >= 4), so it is good and newMax becomes 5 for anything below it.",
+      panels: {
+        tree: { levelOrder:[3,1,4,3,null,1,5], matched:[0,2,3,6], highlight:[5], pointers:[{index:5,label:"1 ≥ 4 ✗"},{index:6,label:"5 ≥ 4 ✓"}] },
+        state: { entries:[{key:"path",value:"3 → 4 → 5"},{key:"maxSoFar in",value:"4"},{key:"verdict",value:"5 ≥ 4 → good",matched:true},{key:"running count",value:"4"},{key:"right subtree total",value:"2"}] }
+      } },
+    { description: "All null calls returned 0, and the sums bubble up: the root returns its own 1, plus 1 from the left subtree, plus 2 from the right subtree = 4. Good nodes: the root 3, the deeper 3, 4, and 5.",
+      panels: {
+        tree: { levelOrder:[3,1,4,3,null,1,5], matched:[0,2,3,6] },
+        state: { entries:[{key:"root contributes",value:"1"},{key:"left subtree",value:"1"},{key:"right subtree",value:"2"},{key:"answer",value:"4",matched:true}] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

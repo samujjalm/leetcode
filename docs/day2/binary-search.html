@@ -20,6 +20,12 @@ window.PROBLEM = {
   examples: [
     { input: "nums = [-1,0,3,5,9,12], target = 9", output: "4" }
   ],
+  edgeCases: [
+    { case: "Empty array", handling: "<code>right</code> is initialised to <code>nums.length - 1</code>, which is <code>-1</code>, so <code>left &lt;= right</code> is false on its first evaluation. The body never runs and <code>-1</code> is returned without the array ever being indexed." },
+    { case: "<code>left &lt;= right</code>, not <code>left &lt; right</code>", handling: "A genuine trap. With a strict <code>&lt;</code> the loop exits while <code>left == right</code>, leaving one candidate index unexamined — so a single-element array, or a target that survives down to the last remaining position, wrongly returns <code>-1</code>. Because both bounds are inclusive here, the loop has to keep going while they are equal." },
+    { case: "Computing the midpoint", handling: "<code>left + (right - left) / 2</code> rather than <code>(left + right) / 2</code>. The naive sum can exceed <code>Integer.MAX_VALUE</code> and wrap to a negative index, at which point <code>nums[mid]</code> throws <code>ArrayIndexOutOfBoundsException</code>. The subtract-then-add form can never exceed <code>right</code>, so it stays safe at any array size." },
+    { case: "Target absent, or outside the array's range", handling: "The bounds cross and the loop ends: <code>right</code> marches below 0 for a target smaller than everything, <code>left</code> marches past the last index for a target larger than everything, and <code>-1</code> is returned. Because the condition is tested before <code>mid</code> is ever computed, no out-of-range read happens." }
+  ],
   keyInsight: "Sorted order means you don't need to examine every element to know something about a whole range of them — you only need to compare one element to the target. That single comparison at the midpoint tells you, for certain, which entire half of the array can be discarded without inspecting a single element in it. Throwing away half of the unexplored space on every comparison is what makes the search logarithmic instead of linear; sortedness is exactly the property that makes that guarantee possible.",
   bruteForce: {
     approach: "Scan the array from left to right (or in any order) and compare each element to the target until a match is found or the array is exhausted. This works on both sorted and unsorted arrays alike, which is exactly the problem — it never uses the fact that nums is sorted, so it can't skip anything.",

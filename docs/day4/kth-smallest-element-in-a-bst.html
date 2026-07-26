@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>57. Kth Smallest Element in a BST — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "57. Kth Smallest Element in a BST",
+  category: "Trees",
+  difficulty: "Medium",
+  statement: "Given the root of a binary <em>search</em> tree and an integer <code>k</code>, return the k-th smallest value in the tree (1-indexed). In other words, if you wrote every value out in sorted order, return the value in position <code>k</code> — and a BST already stores enough ordering information that you never have to sort anything.",
+  constraints: [
+    "The number of nodes n is in the range [1, 10<sup>4</sup>]",
+    "1 &le; k &le; n",
+    "0 &le; Node.val &le; 10<sup>4</sup>",
+    "The tree is a valid BST: every left descendant is smaller, every right descendant is larger"
+  ],
+  examples: [
+    { input: "root = [5,3,6,2,4,null,null,1], k = 3", output: "3", note: "the in-order sequence is 1, 2, 3, 4, 5, 6 — the third value visited is 3" },
+    { input: "root = [3,1,4,null,2], k = 1", output: "1", note: "k = 1 is always the leftmost node, reached by walking left until you can't" },
+    { input: "root = [5,3,6,2,4,null,null,1], k = 6", output: "6", note: "the largest value; only here does the traversal actually touch every node" }
+  ],
+  edgeCases: [
+    { case: "k = 1 (the smallest value)", handling: "The inner <code>while</code> pushes the entire left spine, then the very first <code>pop()</code> yields the leftmost node — which is by definition the minimum. No special case needed." },
+    { case: "Counting nodes when you PUSH instead of when you POP", handling: "This is the trap that quietly returns the wrong answer. Pushes happen root-to-leftmost (5, 3, 2, 1 in the example) — that is <em>not</em> sorted order. Only the pop order is in-order/ascending, so <code>++count</code> must live right after <code>stack.pop()</code>. The sibling bug is <code>if (count++ == k)</code>, which compares before incrementing and so is off by one." },
+    { case: "Returning early with a non-empty stack", handling: "When the count hits k the method returns from inside the loop while nodes are still stacked (in the example, 5 is still sitting on the stack). Nothing needs unwinding — the stack is a local, so it's simply discarded. This early exit is why the real cost is O(h + k) rather than O(n)." },
+    { case: "k larger than the number of nodes", handling: "The loop drains normally, exits when both <code>current</code> is null and the stack is empty, and falls through to <code>return -1</code> as a sentinel. LeetCode's constraint 1 &le; k &le; n makes that line unreachable in practice." },
+    { case: "Fully left-skewed tree", handling: "The inner loop pushes all n nodes before a single pop happens, so the stack — and hence the space — degrades to O(n). That's the height h in O(h), not a bug." }
+  ],
+  keyInsight: "A BST isn't just a lookup structure — it already <em>encodes</em> the sorted order of its values, and an in-order traversal (left, node, right) reads that order out. So \"k-th smallest\" turns into \"k-th node visited\", and the whole problem collapses into counting visits. Better still, you don't need the full traversal: once the counter reaches k you can return immediately, because in-order guarantees everything visited so far was smaller and nothing later can beat it.",
+  bruteForce: {
+    approach: "Do a complete in-order traversal, collect every value into a list, then return <code>list.get(k - 1)</code>. Or, worse, collect all values in any order and sort them.",
+    complexity: "O(n) time (O(n log n) if you sort) and O(n) extra space for the list — you materialize all n values even when k = 1 and the answer was the very first node you touched."
+  },
+  approach: "Simulate the in-order recursion with an explicit stack so you can stop mid-traversal. The outer loop runs while there is either a node to descend into or something left on the stack. The inner loop is the \"go as far left as possible\" phase: push each node and move to its left child, so the stack ends up holding the path from the current subtree's root down to its smallest node. Popping then yields nodes in ascending order — that's the invariant that makes this work. Each popped node is counted, and when the count equals k that node's value is the answer, returned immediately. After a pop you set <code>current = popped.right</code>, because the node's left side and the node itself are now done, and the next-larger values live in its right subtree.",
+  complexity: {
+    time: "O(h + k)",
+    space: "O(h)",
+    explanation: "The initial dive costs O(h) pushes, and after that each of the k pops does O(1) work plus at most one dive into a right subtree — so it's O(h + k), which is O(n) only in the worst case. The stack never holds more than one root-to-leaf path, so space is O(h): O(log n) balanced, O(n) skewed."
+  },
+  panels: [
+    { id: "tree", type: "tree", label: "tree (yellow = node just popped and counted, green = already counted)" },
+    { id: "stack", type: "array", label: "stack, bottom → top (the pending left spine)" },
+    { id: "out", type: "array", label: "values popped so far — guaranteed ascending" }
+  ],
+  steps: [
+    { description: "Setup: current = root (5), the stack is empty, count = 0, k = 3. The plan is to walk the tree in-order and bail out the instant the counter reaches 3.",
+      panels: {
+        tree: { levelOrder:[5,3,6,2,4,null,null,1], highlight:[0], pointers:[{index:0,label:"current"}] },
+        stack: { values:[] },
+        out: { values:[] }
+      } },
+    { description: "Inner loop, first iteration: push current (5) onto the stack, then move current = 5.left = 3. Pushing before descending is what lets us come back to 5 later without recursion.",
+      panels: {
+        tree: { levelOrder:[5,3,6,2,4,null,null,1], highlight:[0], pointers:[{index:1,label:"current"}] },
+        stack: { values:[5], pointers:[{index:0,label:"top"}] },
+        out: { values:[] }
+      } },
+    { description: "Keep diving left: push 3, push 2, push 1. Now 1.left is null, so the inner loop stops. The stack holds the whole left spine 5 → 3 → 2 → 1, and its top (1) is the smallest value in the tree.",
+      panels: {
+        tree: { levelOrder:[5,3,6,2,4,null,null,1], highlight:[0,1,3,7], pointers:[{index:7,label:"1.left = null"}] },
+        stack: { values:[5,3,2,1], pointers:[{index:3,label:"top"}] },
+        out: { values:[] }
+      } },
+    { description: "Pop the top (1) and count it: count = 1. Not yet k = 3, so set current = 1.right, which is null. This is the moment ordering matters — the pop order, not the push order, is ascending.",
+      panels: {
+        tree: { levelOrder:[5,3,6,2,4,null,null,1], highlight:[7] },
+        stack: { values:[5,3,2], pointers:[{index:2,label:"top"}] },
+        out: { values:[1], highlight:[0] }
+      } },
+    { description: "current is null, but the stack isn't empty, so the outer loop goes again and the inner loop does nothing (nothing to push). Pop 2 → count = 2. Still short of k. current = 2.right = null again.",
+      panels: {
+        tree: { levelOrder:[5,3,6,2,4,null,null,1], highlight:[3], matched:[7] },
+        stack: { values:[5,3], pointers:[{index:1,label:"top"}] },
+        out: { values:[1,2], highlight:[1], matched:[0] }
+      } },
+    { description: "Pop 3 → count = 3, which equals k. Return 3 immediately, from inside the loop.",
+      panels: {
+        tree: { levelOrder:[5,3,6,2,4,null,null,1], matched:[1,3,7], pointers:[{index:1,label:"answer"}] },
+        stack: { values:[5], pointers:[{index:0,label:"top"}] },
+        out: { values:[1,2,3], matched:[0,1,2] }
+      } },
+    { description: "Answer: 3. Notice what never happened — nodes 4, 6 and even the root 5 were never popped (5 was still sitting on the stack when we returned), and 3's right subtree was never entered. The full in-order sequence would have been 1,2,3,4,5,6, but stopping at the k-th pop is exactly what makes this O(h + k) instead of O(n).",
+      panels: {
+        tree: { levelOrder:[5,3,6,2,4,null,null,1], matched:[1], highlight:[3,7], pointers:[{index:1,label:"3rd smallest"}] },
+        stack: { values:[5], pointers:[{index:0,label:"never popped"}] },
+        out: { values:[1,2,3], matched:[2] }
+      } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

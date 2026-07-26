@@ -20,6 +20,12 @@ window.PROBLEM = {
   examples: [
     { input: "n = 3", output: '["((()))","(()())","(())()","()(())","()()()"]' }
   ],
+  edgeCases: [
+    { case: "n = 1", handling: "At the root <code>close &lt; open</code> is <code>0 &lt; 0</code>, false, so the only legal first move is <code>'('</code>. The single result <code>&quot;()&quot;</code> falls out with no special casing." },
+    { case: "<code>close &lt; open</code>, not <code>close &lt; n</code>", handling: "The trap. Comparing against <code>n</code> would happily place a <code>')'</code> as the very first character and generate malformed strings like <code>&quot;))((&quot;</code>. Comparing against <code>open</code> is what enforces the actual rule: a prefix may never hold more closing brackets than opening ones." },
+    { case: "Forgetting to undo the append", handling: "One <code>StringBuilder</code> is shared and mutated in place across the entire search, so each recursive call must be followed by <code>current.deleteCharAt(current.length() - 1)</code>. Skip either one and characters from an abandoned branch leak into every path explored afterwards." },
+    { case: "The base case needs no validity check", handling: "<code>current.length() == 2 * n</code> can only be reached with <code>open == close == n</code>, because the two guards make it impossible to place more than <code>n</code> of either bracket or to close more than has been opened. That is why the string is added to <code>result</code> without being re-validated." }
+  ],
   keyInsight: "A prefix of a well-formed string is valid exactly when it never has more ')' than '(' at any point — that's the same rule that lets a stack-based validator (like Valid Parentheses) reject a string early instead of reading the whole thing. Instead of generating every possible arrangement of 2n brackets and filtering out the invalid ones afterward, that same rule can be applied as you go: only ever place a character that keeps the prefix-so-far valid, so every path explored is guaranteed to end in a well-formed string.",
   bruteForce: {
     approach: "Generate all 2^(2n) possible strings of '(' and ')' of length 2n (or all permutations of n opens and n closes), then run a Valid-Parentheses-style check on each one and keep only the balanced results. Correct, but the vast majority of generated strings are invalid and get thrown away, wasting time building and checking them in the first place.",

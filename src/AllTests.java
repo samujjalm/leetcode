@@ -43,6 +43,21 @@ import day3.ReverseLinkedListTest;
 import day3.ReverseNodesInKGroupTest;
 import day3.SearchRotatedSortedArrayTest;
 import day3.TimeBasedKeyValueStoreTest;
+import day4.BalancedBinaryTreeTest;
+import day4.BinaryTreeLevelOrderTest;
+import day4.BinaryTreeMaxPathSumTest;
+import day4.BinaryTreeRightSideViewTest;
+import day4.ConstructBinaryTreeTest;
+import day4.CountGoodNodesTest;
+import day4.DiameterOfBinaryTreeTest;
+import day4.InvertBinaryTreeTest;
+import day4.KthSmallestInBSTTest;
+import day4.LowestCommonAncestorBSTTest;
+import day4.MaxDepthBinaryTreeTest;
+import day4.SameTreeTest;
+import day4.SerializeDeserializeBTTest;
+import day4.SubtreeOfAnotherTreeTest;
+import day4.ValidateBSTTest;
 
 public class AllTests {
     private static int failed = 0;
@@ -98,6 +113,23 @@ public class AllTests {
         run("LRUCacheTest", LRUCacheTest::main);
         run("MergeKSortedListsTest", MergeKSortedListsTest::main);
         run("ReverseNodesInKGroupTest", ReverseNodesInKGroupTest::main);
+
+        // Day 4
+        run("InvertBinaryTreeTest", InvertBinaryTreeTest::main);
+        run("MaxDepthBinaryTreeTest", MaxDepthBinaryTreeTest::main);
+        run("DiameterOfBinaryTreeTest", DiameterOfBinaryTreeTest::main);
+        run("BalancedBinaryTreeTest", BalancedBinaryTreeTest::main);
+        run("SameTreeTest", SameTreeTest::main);
+        run("SubtreeOfAnotherTreeTest", SubtreeOfAnotherTreeTest::main);
+        run("LowestCommonAncestorBSTTest", LowestCommonAncestorBSTTest::main);
+        run("BinaryTreeLevelOrderTest", BinaryTreeLevelOrderTest::main);
+        run("BinaryTreeRightSideViewTest", BinaryTreeRightSideViewTest::main);
+        run("CountGoodNodesTest", CountGoodNodesTest::main);
+        run("ValidateBSTTest", ValidateBSTTest::main);
+        run("KthSmallestInBSTTest", KthSmallestInBSTTest::main);
+        run("ConstructBinaryTreeTest", ConstructBinaryTreeTest::main);
+        run("BinaryTreeMaxPathSumTest", BinaryTreeMaxPathSumTest::main);
+        run("SerializeDeserializeBTTest", SerializeDeserializeBTTest::main);
 
         System.out.println(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
     }

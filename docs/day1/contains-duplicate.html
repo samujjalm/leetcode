@@ -22,6 +22,12 @@ window.PROBLEM = {
     { input: "nums = [1,2,3,1]", output: "true" },
     { input: "nums = [1,2,3,4]", output: "false" }
   ],
+  edgeCases: [
+    { case: "Empty or single-element array", handling: "The loop body runs zero or one times, so no <code>add</code> ever returns false and execution falls through to <code>return false</code> — no length check is needed up front." },
+    { case: "Every element identical, e.g. [1,1,1,1]", handling: "The very second <code>add</code> returns false, so the method exits after two iterations instead of scanning the whole array. Nothing is gained by looking further once one duplicate is proven." },
+    { case: "Negative values and magnitudes near the 10<sup>9</sup> limit", handling: "The set holds boxed <code>Integer</code> keys hashed by value, so negatives and huge magnitudes are just ordinary keys. Nothing here assumes a small or non-negative range — unlike a boolean-array or counting approach, which would need a bounded domain." },
+    { case: "Inserting before you test", handling: "The real trap: <code>seen.add(num)</code> inserts <em>and</em> reports whether the value was new, so <code>if (!seen.add(num))</code> is a single atomic step. Writing <code>seen.add(num); if (seen.contains(num)) return true;</code> instead reports a duplicate on the very first element, because you just put it there yourself." }
+  ],
   keyInsight: "Checking 'have I seen this value before' doesn't require comparing the current element against every other element — it only requires O(1) membership testing against everything already visited. A hash-based set gives you exactly that: instead of re-scanning prior elements on every step, you trade a bit of memory for the ability to ask 'seen before?' in constant time, which is what collapses an all-pairs comparison down to a single linear pass.",
   bruteForce: {
     approach: "Compare every pair of elements with a nested loop (or sort the array first and then check whether any two adjacent elements are equal), looking for any two indices that hold the same value.",

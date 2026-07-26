@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>46. Invert Binary Tree — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "46. Invert Binary Tree",
+  category: "Trees",
+  difficulty: "Easy",
+  statement: "Given the root of a binary tree, invert it (mirror it left-to-right) and return the root. In other words, every node's left and right children swap places, all the way down the tree — the result is the tree's mirror image.",
+  constraints: [
+    "The number of nodes is in the range [0, 100]",
+    "-100 &le; Node.val &le; 100"
+  ],
+  examples: [
+    { input: "root = [4,2,7,1,3,6,9]", output: "[4,7,2,9,6,3,1]", note: "each level is reversed: 2,7 becomes 7,2 and 1,3,6,9 becomes 9,6,3,1" },
+    { input: "root = []", output: "[]", note: "an empty tree inverts to an empty tree" }
+  ],
+  edgeCases: [
+    { case: "Empty tree (root is null)", handling: "The recursion's base case returns null immediately, so the caller just gets null back — no special-casing needed at the top." },
+    { case: "Single node with no children", handling: "Swapping two nulls is harmless, and both recursive calls hit the null base case, so the node is returned unchanged." },
+    { case: "Lopsided tree (a node has only one child)", handling: "The missing side is null; swapping a real child with null correctly moves that child to the other side, which is exactly the mirror behavior wanted." },
+    { case: "Overwriting a child before you've saved it", handling: "This is the real trap: if you assign <code>root.left</code> first, the original left subtree is lost before <code>root.right</code> can be set from it. The fix is to stash the original left in a temp variable before either assignment." }
+  ],
+  keyInsight: "Mirroring the whole tree is the same operation applied at every node: swap this node's two children, then mirror each of those subtrees. Because the swap at a node doesn't depend on what its subtrees look like internally, there's no need to figure out the tree's shape or depth first — recursion handles arbitrary shapes automatically. The one thing that requires care is ordering: you must save one child pointer before overwriting it, or you'll lose that subtree entirely.",
+  bruteForce: {
+    approach: "Traverse the tree to collect every node level by level, then rebuild a brand-new tree from scratch with each level's nodes reversed.",
+    complexity: "O(n) time but O(n) extra space to hold the collected nodes, plus the cost of allocating an entirely new tree — when the existing nodes could simply be relinked in place."
+  },
+  approach: "Recurse from the root. At each node, first stash the original left child in a temp variable, since it's about to be overwritten. Then set <code>root.left</code> to the result of inverting the right subtree, and <code>root.right</code> to the result of inverting the stashed original left subtree. The recursion's base case is null — an empty subtree inverts to an empty subtree — which also transparently handles the empty-tree and single-node inputs with no extra code. Because each node performs its own swap and then delegates the rest downward, every node in the tree is swapped exactly once and the whole structure ends up mirrored, using only the existing nodes rather than building anything new.",
+  complexity: {
+    time: "O(n)",
+    space: "O(h)",
+    explanation: "Every node is visited exactly once, and the only extra memory is the recursion stack, which is as deep as the tree's height h — O(log n) for a balanced tree, O(n) in the worst case for a fully skewed one."
+  },
+  panels: [
+    { id: "tree", type: "tree", label: "tree (yellow = node currently being swapped, green = already mirrored)" }
+  ],
+  steps: [
+    { description: "Start at the root (4). Its children are 2 (left) and 7 (right).",
+      panels: { tree: { levelOrder:[4,2,7,1,3,6,9], highlight:[0], pointers:[{index:0,label:"root"}] } } },
+    { description: "Stash left (2), then swap: 4's left becomes 7's inverted subtree, 4's right becomes 2's inverted subtree. Recursion now descends into each child.",
+      panels: { tree: { levelOrder:[4,7,2,6,9,1,3], highlight:[0], pointers:[{index:0,label:"root"}] } } },
+    { description: "At node 7 (now the left child): swap its children 6 and 9.",
+      panels: { tree: { levelOrder:[4,7,2,9,6,1,3], highlight:[1], pointers:[{index:1,label:"node"}] } } },
+    { description: "Nodes 9 and 6 are leaves — swapping their two null children changes nothing, and their recursive calls hit the null base case. Subtree done.",
+      panels: { tree: { levelOrder:[4,7,2,9,6,1,3], matched:[1,3,4] } } },
+    { description: "At node 2 (now the right child): swap its children 1 and 3.",
+      panels: { tree: { levelOrder:[4,7,2,9,6,3,1], highlight:[2], pointers:[{index:2,label:"node"}] } } },
+    { description: "Nodes 3 and 1 are leaves — nothing to do. Every node has now been swapped exactly once. Final mirrored tree: [4,7,2,9,6,3,1].",
+      panels: { tree: { levelOrder:[4,7,2,9,6,3,1], matched:[0,1,2,3,4,5,6] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

@@ -22,6 +22,12 @@ window.PROBLEM = {
     { input: 's = "anagram", t = "nagaram"', output: "true" },
     { input: 's = "rat", t = "car"', output: "false" }
   ],
+  edgeCases: [
+    { case: "Strings of different lengths", handling: "Caught by the explicit guard on the first line, which returns false before any counting happens." },
+    { case: "Both strings empty", handling: "The lengths match at 0, the counting loop never runs, and the all-zero <code>counts</code> array passes the final check — so two empty strings are correctly reported as anagrams." },
+    { case: "Dropping the length guard", handling: "The real trap: the merged loop is driven by <code>s.length()</code> alone. With <code>s = ab</code> and <code>t = abb</code> it would only count the first two characters of <code>t</code>, every slot would cancel to zero, and it would wrongly return true. With <code>s</code> the longer string, <code>t.charAt(i)</code> would throw instead. That guard is precisely what makes the single-pass increment/decrement trick safe." },
+    { case: "Characters outside a-z", handling: "<code>counts[c - 'a']</code> is an unchecked index, so an uppercase letter, space, or accented character produces a negative or out-of-range index and throws <code>ArrayIndexOutOfBoundsException</code>. This leans entirely on the lowercase-only constraint; a Unicode-safe version needs a hash map rather than a fixed 26-slot array." }
+  ],
   keyInsight: "Two strings are anagrams exactly when they contain the same letters the same number of times — order never matters. Rather than building two separate frequency tables and then comparing them letter by letter, both counting operations can be folded into a single array and a single pass: incrementing for every letter of <code>s</code> and decrementing for every letter of <code>t</code>. If the strings really are anagrams, every increment from <code>s</code> is eventually cancelled by a matching decrement from <code>t</code>, so the counts array naturally settles back to all zeros with no separate comparison step needed.",
   bruteForce: {
     approach: "Build a full frequency map (e.g. a <code>HashMap&lt;Character, Integer&gt;</code>) for each string independently, then compare the two maps for equality — or sort both strings and check whether the sorted results are identical character by character.",
