@@ -73,6 +73,21 @@ import day5.SubsetsIITest;
 import day5.SubsetsTest;
 import day5.TaskSchedulerTest;
 import day5.WordSearchIITest;
+import day6.CloneGraphTest;
+import day6.CourseScheduleIITest;
+import day6.CourseScheduleTest;
+import day6.GraphValidTreeTest;
+import day6.LetterCombinationsTest;
+import day6.MaxAreaOfIslandTest;
+import day6.NQueensTest;
+import day6.NumberOfConnectedComponentsTest;
+import day6.NumberOfIslandsTest;
+import day6.PacificAtlanticWaterFlowTest;
+import day6.PalindromePartitioningTest;
+import day6.RottingOrangesTest;
+import day6.SurroundedRegionsTest;
+import day6.WallsAndGatesTest;
+import day6.WordSearchTest;
 
 public class AllTests {
     private static int failed = 0;
@@ -162,6 +177,23 @@ public class AllTests {
         run("CombinationSumIITest", CombinationSumIITest::main);
         run("PermutationsTest", PermutationsTest::main);
         run("SubsetsIITest", SubsetsIITest::main);
+
+        // Day 6
+        run("WordSearchTest", WordSearchTest::main);
+        run("PalindromePartitioningTest", PalindromePartitioningTest::main);
+        run("LetterCombinationsTest", LetterCombinationsTest::main);
+        run("NQueensTest", NQueensTest::main);
+        run("NumberOfIslandsTest", NumberOfIslandsTest::main);
+        run("MaxAreaOfIslandTest", MaxAreaOfIslandTest::main);
+        run("CloneGraphTest", CloneGraphTest::main);
+        run("WallsAndGatesTest", WallsAndGatesTest::main);
+        run("RottingOrangesTest", RottingOrangesTest::main);
+        run("PacificAtlanticWaterFlowTest", PacificAtlanticWaterFlowTest::main);
+        run("SurroundedRegionsTest", SurroundedRegionsTest::main);
+        run("CourseScheduleTest", CourseScheduleTest::main);
+        run("CourseScheduleIITest", CourseScheduleIITest::main);
+        run("GraphValidTreeTest", GraphValidTreeTest::main);
+        run("NumberOfConnectedComponentsTest", NumberOfConnectedComponentsTest::main);
 
         System.out.println(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
     }

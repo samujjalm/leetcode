@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>82. Clone Graph — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "82. Clone Graph",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "Given a reference to one node of a connected <em>undirected</em> graph, return a deep copy of the entire graph, where each node holds an <code>int val</code> and a <code>List&lt;Node&gt; neighbors</code>. In other words, build a parallel graph with the same shape in which no clone ever points at an original. The catch: in an undirected graph every edge is stored on both endpoints, so every single edge is a two-step cycle — naive recursion never terminates.",
+  constraints: [
+    "0 &le; number of nodes &le; 100",
+    "1 &le; Node.val &le; 100, and every val is unique",
+    "The graph is connected, with no self-loops and no repeated edges",
+    "You are given a reference to a node, not an array — so you must discover the graph by walking it"
+  ],
+  examples: [
+    { input: "adjList = [[2,4],[1,3],[2,4],[1,3]]", output: "[[2,4],[1,3],[2,4],[1,3]]", note: "the 4-node square 1-2-3-4-1. The returned structure looks identical, but every object is new: <code>clone.neighbors.get(0) != originalNode2</code>" },
+    { input: "adjList = [[]]", output: "[[]]", note: "a single node with no neighbours &mdash; one map entry, an empty neighbour loop, and a fresh <code>Node</code> with its own empty <code>ArrayList</code>" },
+    { input: "adjList = []", output: "[]", note: "an empty graph arrives as <code>node == null</code>, and the very first line returns null without even allocating the map" },
+    { input: "adjList = [[2],[1]]", output: "[[2],[1]]", note: "the smallest cycle. Node 1 lists 2 and node 2 lists 1, so node 1 must already be in the map by the time we walk node 2's list &mdash; otherwise we bounce between them forever" }
+  ],
+  edgeCases: [
+    { case: "<code>node == null</code> (empty graph)", handling: "The guard <code>if (node == null) return null;</code> fires before <code>new HashMap&lt;&gt;()</code> is created. Returning an empty <code>Node</code> here would be wrong &mdash; the caller expects null, not a node with val 0 and no neighbours." },
+    { case: "Single node with no neighbours", handling: "<code>dfs</code> creates the copy, registers <code>1 &rarr; 1'</code>, and then the <code>for</code> loop over an empty <code>neighbors</code> list does nothing. The result is a distinct object holding its own fresh <code>ArrayList</code>, not a second reference to the original's list." },
+    { case: "Registering the clone AFTER the neighbour loop (the real trap)", handling: "This is the bug almost everyone writes first. <code>cloned.put(original, copy)</code> sits <em>before</em> the loop on purpose. Move it after, and cloning the square blows the stack: <code>dfs(1)</code> walks into node 2, whose neighbour list contains node 1, which is still absent from the map &mdash; so it calls <code>dfs(1)</code> again, forever. Because undirected edges are stored on both endpoints, every edge is a 2-cycle, so this fails on essentially every non-trivial input with <code>StackOverflowError</code>. Putting the clone in the map before recursing is exactly what lets a neighbour looping back find an <em>in-progress</em> clone and stop." },
+    { case: "A node reached from two different places", handling: "Node 4 in the square is a neighbour of both node 1 and node 3. The map's second job is translation: the second arrival must return the <em>same</em> <code>4'</code> object, not a fresh copy. Skip that lookup and you get a tree of duplicated nodes that prints all the right values while having entirely the wrong structure &mdash; two distinct objects both claiming to be node 4's clone." },
+    { case: "Copying the neighbour list instead of the clones", handling: "<code>copy.neighbors.addAll(original.neighbors)</code> compiles and every <code>val</code> matches, so a value-only comparison passes &mdash; but the clone's neighbours are the <em>original</em> nodes, which means the copy is not independent at all. The whole point of <code>copy.neighbors.add(dfs(neighbor, cloned))</code> is that each entry is the recursive result: the neighbour's clone." }
+  ],
+  keyInsight: "A deep copy of a graph is really two problems wearing one coat: recursion that terminates on cycles, and a way to turn <em>the original node I am looking at</em> into <em>the clone that stands for it</em>. The insight is that one <code>Map&lt;Node, Node&gt;</code> solves both &mdash; but only if the entry is written the instant the clone object exists, before its neighbour list is filled in. A half-built clone sitting in the map is not a bug; it is precisely what a cycle needs to find so it can stop recursing and hand back a reference that will be complete by the time anyone reads it. Once you read the map as \"already handled\" rather than \"already finished\", the ten-line solution writes itself.",
+  bruteForce: {
+    approach: "Recurse from the starting node and, for every neighbour you encounter, allocate a brand-new <code>Node</code> and recurse into <em>its</em> neighbours &mdash; keeping no record of which originals have already been copied.",
+    complexity: "Does not terminate. Undirected edges are stored on both endpoints, so node 1 &rarr; node 2 &rarr; node 1 &rarr; ... recurses until <code>StackOverflowError</code>. Even with an artificial depth bound, every shared node would be re-copied once per incoming path &mdash; exponential work producing a duplicated, structurally wrong graph."
+  },
+  approach: "Run a DFS from the entry node, carrying a <code>Map&lt;Node, Node&gt;</code> from each original to its clone. On entering a node, check the map first: a hit means this original has already been handled, so return the stored clone immediately &mdash; that one line is simultaneously the cycle guard and the original&rarr;clone translator. On a miss, allocate <code>new Node(original.val)</code> and <em>register it in the map before touching the neighbour list</em>. The invariant this establishes is that <em>every node currently on the recursion stack already has an entry in the map</em>, so any neighbour looping back onto the current path finds a clone instead of recursing. Each original is therefore cloned exactly once and each neighbour reference is followed exactly once, keeping the work linear. Finally, <code>copy.neighbors.add(dfs(neighbor, cloned))</code> guarantees the clone's adjacency list is built from recursive results, so it can only ever contain clones.",
+  complexity: {
+    time: "O(V + E)",
+    space: "O(V + E)",
+    explanation: "V nodes and E edges. Every original becomes a clone exactly once because the map lookup short-circuits every later arrival, and every neighbour reference is followed once, so total work is linear. Space holds V map entries, V clone objects with E total neighbour references between them, plus a recursion stack up to O(V) deep on a long path."
+  },
+  panels: [
+    { id: "graph", type: "graph", label: "original graph — undirected, so every edge is a two-way link" },
+    { id: "cloned", type: "map", label: "cloned: original → clone (written BEFORE recursing)" },
+    { id: "stack", type: "array", label: "DFS call stack" }
+  ],
+  steps: [
+    { description: "The classic test case: a 4-node square, 1-2-3-4-1. Because the graph is undirected, each edge appears in both endpoints' lists — node 1's neighbours are [2, 4] and node 2's are [1, 3]. Nothing is cloned yet and the map is empty.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:0,y:0},{id:2,val:2,x:124,y:0},{id:3,val:3,x:124,y:66},{id:4,val:4,x:0,y:66}], edges:[{from:1,to:2},{from:2,to:3},{from:3,to:4},{from:4,to:1}] } },
+        cloned: { entries: [] },
+        stack: { values: [] } } },
+    { description: "cloneGraph(node 1) sees a non-null node, so it calls dfs(1, {}). The map has no entry for node 1, so create copy 1' — and register 1 → 1' BEFORE looking at a single neighbour. That ordering is the entire reason the cycles below terminate.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:0,y:0},{id:2,val:2,x:124,y:0},{id:3,val:3,x:124,y:66},{id:4,val:4,x:0,y:66}], edges:[{from:1,to:2},{from:2,to:3},{from:3,to:4},{from:4,to:1}] }, highlight:[1], pointers:[{index:1,label:"dfs"}] },
+        cloned: { entries: [{key:"node 1",value:"1'",matched:true}] },
+        stack: { values: ["dfs(1)"], highlight:[0] } } },
+    { description: "Now walk node 1's neighbour list, [2, 4]. First is node 2: no map entry, so create 2' and register 2 → 2' — again before recursing. Two clones now exist, and neither has any neighbours filled in yet.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:0,y:0},{id:2,val:2,x:124,y:0},{id:3,val:3,x:124,y:66},{id:4,val:4,x:0,y:66}], edges:[{from:1,to:2,active:true},{from:2,to:3},{from:3,to:4},{from:4,to:1}] }, highlight:[1,2], pointers:[{index:2,label:"dfs"}] },
+        cloned: { entries: [{key:"node 1",value:"1'"},{key:"node 2",value:"2'",matched:true}] },
+        stack: { values: ["dfs(1)","dfs(2)"], highlight:[1] } } },
+    { description: "Node 2's neighbours are [1, 3], and the first is node 1 — which IS already in the map. Return 1' straight away instead of recursing, so clone2.neighbors = [1']. This is the cycle guard earning its keep: without the early put, node 1 would look unvisited and we would recurse forever.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:0,y:0},{id:2,val:2,x:124,y:0},{id:3,val:3,x:124,y:66},{id:4,val:4,x:0,y:66}], edges:[{from:1,to:2,active:true},{from:2,to:3},{from:3,to:4},{from:4,to:1}] }, highlight:[2], matched:[1], pointers:[{index:1,label:"already in map!"}] },
+        cloned: { entries: [{key:"node 1",value:"1'",matched:true},{key:"node 2",value:"2'"}] },
+        stack: { values: ["dfs(1)","dfs(2)"], highlight:[1] } } },
+    { description: "Node 2's second neighbour is node 3 — new, so create 3' and register it, then walk node 3's neighbours [2, 4]. Node 2 is already in the map, so clone3.neighbors = [2'] with no recursion at all.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:0,y:0},{id:2,val:2,x:124,y:0},{id:3,val:3,x:124,y:66},{id:4,val:4,x:0,y:66}], edges:[{from:1,to:2,active:true},{from:2,to:3,active:true},{from:3,to:4},{from:4,to:1}] }, highlight:[1,2,3], pointers:[{index:3,label:"dfs"}] },
+        cloned: { entries: [{key:"node 1",value:"1'"},{key:"node 2",value:"2'"},{key:"node 3",value:"3'",matched:true}] },
+        stack: { values: ["dfs(1)","dfs(2)","dfs(3)"], highlight:[2] } } },
+    { description: "Node 3's second neighbour is node 4 — also new. Register 4 → 4', then walk its neighbours [1, 3]: BOTH are already in the map, so clone4.neighbors = [1', 3'] with zero further recursion. dfs(4) returns 4', the first call to finish.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:0,y:0},{id:2,val:2,x:124,y:0},{id:3,val:3,x:124,y:66},{id:4,val:4,x:0,y:66}], edges:[{from:1,to:2,active:true},{from:2,to:3,active:true},{from:3,to:4,active:true},{from:4,to:1,active:true}] }, highlight:[1,2,3], matched:[4], pointers:[{index:4,label:"returns 4'"}] },
+        cloned: { entries: [{key:"node 1",value:"1'"},{key:"node 2",value:"2'"},{key:"node 3",value:"3'"},{key:"node 4",value:"4'",matched:true}] },
+        stack: { values: ["dfs(1)","dfs(2)","dfs(3)","dfs(4)"], highlight:[3] } } },
+    { description: "Unwind. clone3.neighbors becomes [2', 4'] and dfs(3) returns; clone2.neighbors becomes [1', 3'] and dfs(2) returns, so clone1.neighbors = [2']. Back in dfs(1), the second neighbour is node 4 — already in the map, so just append 4'.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:0,y:0},{id:2,val:2,x:124,y:0},{id:3,val:3,x:124,y:66},{id:4,val:4,x:0,y:66}], edges:[{from:1,to:2,active:true},{from:2,to:3,active:true},{from:3,to:4,active:true},{from:4,to:1,active:true}] }, highlight:[1], matched:[2,3,4], pointers:[{index:4,label:"already in map"}] },
+        cloned: { entries: [{key:"node 1",value:"1'",matched:true},{key:"node 2",value:"2'",matched:true},{key:"node 3",value:"3'",matched:true},{key:"node 4",value:"4'",matched:true}] },
+        stack: { values: ["dfs(1)"], highlight:[0] } } },
+    { description: "dfs(1) returns clone 1' with neighbours [2', 4']. Four originals produced exactly four clones, every edge is mirrored, and no clone's neighbour list contains an original — clone1.neighbors.get(0) is 2', not node 2. The final answer is the deep copy rooted at 1': the same graph, none of the same objects.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:0,y:0},{id:2,val:2,x:124,y:0},{id:3,val:3,x:124,y:66},{id:4,val:4,x:0,y:66}], edges:[{from:1,to:2,active:true},{from:2,to:3,active:true},{from:3,to:4,active:true},{from:4,to:1,active:true}] }, matched:[1,2,3,4], pointers:[{index:1,label:"return 1'"}] },
+        cloned: { entries: [{key:"node 1",value:"1'",matched:true},{key:"node 2",value:"2'",matched:true},{key:"node 3",value:"3'",matched:true},{key:"node 4",value:"4'",matched:true}] },
+        stack: { values: [] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

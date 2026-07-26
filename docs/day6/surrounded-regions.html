@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>86. Surrounded Regions — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "86. Surrounded Regions",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "Given a board of <code>'X'</code> and <code>'O'</code> characters, <em>capture</em> every region of <code>'O'</code>s that is completely surrounded by <code>'X'</code>s by flipping those cells to <code>'X'</code>. A region is a group of <code>'O'</code>s connected 4-directionally, and it is surrounded exactly when none of its cells sits on the board's border. In other words, an <code>'O'</code> survives if and only if you can walk from it, through <code>'O'</code>s, off the edge of the board.",
+  constraints: [
+    "1 &le; board.length, board[0].length &le; 200",
+    "board[r][c] is 'X' or 'O'",
+    "The board is mutated in place — the method returns void"
+  ],
+  examples: [
+    { input: "board = [[X,X,X,X],[X,O,O,X],[X,X,O,X],[X,O,X,X]]", output: "[[X,X,X,X],[X,X,X,X],[X,X,X,X],[X,O,X,X]]", note: "the three-cell region (1,1)-(1,2)-(2,2) is ringed by X on every side, so it is captured; (3,1) sits on the bottom row, which means the outside world touches it, so it survives" },
+    { input: "board = [[O,O,O],[O,O,O],[O,O,O]]", output: "[[O,O,O],[O,O,O],[O,O,O]]", note: "one giant region connected to the border, so nothing is captured — the very first markSafe call reaches all nine cells and the flip pass restores every one of them" },
+    { input: "board = [[O,X,X],[X,O,X],[X,X,X]]", output: "[[O,X,X],[X,X,X],[X,X,X]]", note: "(1,1) touches the border 'O' at (0,0) only <em>diagonally</em>, and markSafe walks in four directions, so the two are separate regions and (1,1) is captured" },
+    { input: "board = [[X,X,X],[X,O,X],[X,X,X]]", output: "[[X,X,X],[X,X,X],[X,X,X]]", note: "the canonical single enclosed cell — no border call ever reaches it, so it is still 'O' when the flip pass arrives" }
+  ],
+  edgeCases: [
+    { case: "Every cell is 'O'", handling: "Nothing is captured. The first border call, <code>markSafe(0, 0)</code>, floods the entire board to <code>'S'</code>; every later border call then finds <code>'S'</code> and returns instantly; and the flip pass turns all of it back to <code>'O'</code>. Every cell touches the border, so \"capture nothing\" is the correct answer and it needs no special branch." },
+    { case: "Skipping the <code>'S'</code> sentinel", handling: "The featured trap, and it bites twice. With no marker at all, <code>markSafe</code> re-enters cells it has already visited and two adjacent <code>'O'</code>s recurse into each other until the stack overflows. With a separate <code>boolean[][] visited</code> instead, the board still reads <code>'O'</code> for safe and enclosed cells alike, so the flip pass <em>must</em> consult <code>visited</code> — and the natural-looking <code>if (board[r][c] == 'O') board[r][c] = 'X'</code> would then wipe out the border-connected (3,1) along with the genuinely enclosed cells. Writing <code>'S'</code> into the board folds \"visited\" and \"safe\" into one mark, which is why the guard <code>board[r][c] != 'O'</code> handles both and a single <code>else if</code> restores them." },
+    { case: "A region touching the border only diagonally", handling: "It is still captured, because <code>markSafe</code> recurses to <code>(r&plusmn;1, c)</code> and <code>(r, c&plusmn;1)</code> only. On <code>[[O,X,X],[X,O,X],[X,X,X]]</code> the border 'O' at (0,0) reaches (1,0) and (0,1) — both 'X' — and never (1,1), so (1,1) is its own enclosed region and flips." },
+    { case: "A single-row or single-column board", handling: "Every cell is a border cell, so the two sweeps mark every 'O' as safe and the flip pass restores all of them — nothing is ever captured. On <code>[[O,O,O,O]]</code> the board comes back unchanged, which falls out of the loops with no dimension check." },
+    { case: "Corner cells being swept twice", handling: "(0,0) is visited by both the row loop (<code>markSafe(r, 0)</code> at r=0) and the column loop (<code>markSafe(0, c)</code> at c=0), and the same goes for the other three corners. The second call is a no-op because the cell now holds <code>'S'</code> and fails <code>board[r][c] != 'O'</code> — the sentinel is doing visited-check duty even across two unrelated top-level calls." }
+  ],
+  keyInsight: "Proving that a region <em>is</em> surrounded requires knowing something about all of it before you can decide about any of it, which is awkward — so invert the question and find the regions that provably are <em>not</em> surrounded, namely everything reachable from an <code>'O'</code> on the border. Those are the only survivors, so after marking them, \"still <code>'O'</code>\" is a complete and sound test for \"enclosed\". The second half of the idea is where to keep that marking: writing a temporary <code>'S'</code> straight into the board means the mark is simultaneously the visited flag for the DFS and the safe flag for the final pass, so one linear sweep can flip every remaining <code>'O'</code> to <code>'X'</code> and restore every <code>'S'</code> to <code>'O'</code> with no auxiliary array at all.",
+  bruteForce: {
+    approach: "For every <code>'O'</code> cell, run its own flood fill with a fresh visited array to discover the region containing it, checking as you go whether any cell of that region lies on the border; if none does, walk the region again to flip it.",
+    complexity: "O((m &middot; n)<sup>2</sup>) — every cell of a large region re-discovers that whole region from scratch, and each attempt allocates a new m&times;n visited array."
+  },
+  approach: "Walk the border twice — once down the left and right columns, once along the top and bottom rows — calling <code>markSafe</code> on each cell. <code>markSafe</code> bails immediately unless the cell is <code>'O'</code>, then writes <code>'S'</code> and recurses into its four neighbours, so one call floods an entire border-connected region and the <code>'S'</code> it leaves behind stops the recursion from re-entering. The invariant when the border sweep ends is precise: a cell holds <code>'S'</code> exactly when it is an <code>'O'</code> with a 4-directional path to the border, and holds <code>'O'</code> exactly when it is enclosed — <em>every</em> surviving <code>'O'</code> has been converted, so nothing ambiguous is left. A single pass over the board then finishes the job in one <code>if/else if</code>: any remaining <code>'O'</code> is captured to <code>'X'</code>, and any <code>'S'</code> is restored to <code>'O'</code>. Note that the order matters only in the sense that the sweep must fully precede the flip; the sweeps themselves are order-independent because the sentinel makes every call idempotent.",
+  complexity: {
+    time: "O(m &middot; n)",
+    space: "O(m &middot; n)",
+    explanation: "Each cell is written to <code>'S'</code> at most once (after which the <code>!= 'O'</code> guard rejects it), the border sweep touches O(m + n) starting cells, and the flip pass is one linear scan. Space is the recursion stack, which can nest once per cell for a snake-shaped border region; no visited array is allocated because the sentinel lives inside the board."
+  },
+  panels: [
+    { id: "board", type: "grid", label: "board — 'X' wall, 'O' open, 'S' the temporary safe sentinel" },
+    { id: "state", type: "map", label: "which phase is running, and the running tallies" }
+  ],
+  steps: [
+    { description: "Input board. Four 'O' cells: (1,1), (1,2), (2,2) form one region, and (3,1) is a region of its own. Only (3,1) sits on a border (the bottom row), so it is the only one that should survive — but the algorithm does not know that yet.",
+      panels: {
+        board: { values: [["X","X","X","X"],["X","O","O","X"],["X","X","O","X"],["X","O","X","X"]], highlight: ["1,1","1,2","2,2","3,1"] },
+        state: { entries: [{key:"phase", value:"start"}, {key:"'O' cells", value:4}] } } },
+    { description: "First sweep: markSafe on the left and right columns, all eight cells. Every one of them is 'X', so the guard board[r][c] != 'O' returns from each call before anything happens. The board is untouched.",
+      panels: {
+        board: { values: [["X","X","X","X"],["X","O","O","X"],["X","X","O","X"],["X","O","X","X"]], highlight: ["0,0","1,0","2,0","3,0","0,3","1,3","2,3","3,3"] },
+        state: { entries: [{key:"phase", value:"border sweep: left + right columns"}, {key:"cells marked 'S'", value:0}] } } },
+    { description: "Second sweep begins with the top row: markSafe(0,0) through markSafe(0,3). Again all 'X', so nothing is marked. So far the sweep has found no way in from outside.",
+      panels: {
+        board: { values: [["X","X","X","X"],["X","O","O","X"],["X","X","O","X"],["X","O","X","X"]], highlight: ["0,0","0,1","0,2","0,3"] },
+        state: { entries: [{key:"phase", value:"border sweep: top row"}, {key:"cells marked 'S'", value:0}] } } },
+    { description: "The bottom row finally finds something. markSafe(3,0) is 'X', but markSafe(3,1) is 'O' — write 'S' and recurse. Down is off the board, up is the 'X' at (2,1), right is the 'X' at (3,2), left is the 'X' at (3,0): the region is exactly one cell. markSafe(3,2) and markSafe(3,3) are 'X' and do nothing.",
+      panels: {
+        board: { values: [["X","X","X","X"],["X","O","O","X"],["X","X","O","X"],["X","S","X","X"]], matched: ["3,1"], highlight: ["3,0","3,2","3,3"] },
+        state: { entries: [{key:"phase", value:"border sweep: bottom row"}, {key:"cells marked 'S'", value:1, matched:true}] } } },
+    { description: "Border sweep complete, and the invariant now holds: exactly one cell is 'S', and every cell still reading 'O' is provably enclosed. The three 'O's at (1,1), (1,2) and (2,2) were never reached from any border, so they are the region to capture.",
+      panels: {
+        board: { values: [["X","X","X","X"],["X","O","O","X"],["X","X","O","X"],["X","S","X","X"]], matched: ["3,1"], highlight: ["1,1","1,2","2,2"] },
+        state: { entries: [{key:"phase", value:"border sweep complete"}, {key:"safe ('S')", value:1}, {key:"enclosed ('O')", value:3}] } } },
+    { description: "Flip pass, first branch. Scanning row by row, each cell still holding 'O' is captured to 'X': (1,1), then (1,2), then (2,2). Note the pass walks straight past (3,1) — it reads 'S', not 'O', so the first branch does not touch it.",
+      panels: {
+        board: { values: [["X","X","X","X"],["X","X","X","X"],["X","X","X","X"],["X","S","X","X"]], highlight: ["1,1","1,2","2,2"], matched: ["3,1"] },
+        state: { entries: [{key:"phase", value:"flip pass: 'O' → 'X'"}, {key:"captured", value:3, matched:true}] } } },
+    { description: "Flip pass, second branch. The same scan hits (3,1) holding 'S' and restores it to 'O'. The sentinel has served its purpose and vanishes from the board — no trace of the temporary marker remains.",
+      panels: {
+        board: { values: [["X","X","X","X"],["X","X","X","X"],["X","X","X","X"],["X","O","X","X"]], matched: ["3,1"] },
+        state: { entries: [{key:"phase", value:"flip pass: 'S' → 'O'"}, {key:"restored", value:1, matched:true}] } } },
+    { description: "Final board: [[X,X,X,X],[X,X,X,X],[X,X,X,X],[X,O,X,X]]. One region of three cells captured, one border-connected cell survived. The 'S' sentinel was the whole trick — at flip time both kinds of cell had been plain 'O' beforehand, and without a mark written into the board there is no way to tell 'already-visited and safe' from 'enclosed'.",
+      panels: {
+        board: { values: [["X","X","X","X"],["X","X","X","X"],["X","X","X","X"],["X","O","X","X"]], matched: ["3,1"] },
+        state: { entries: [{key:"captured", value:3}, {key:"restored", value:1}, {key:"answer", value:"1 region captured", matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

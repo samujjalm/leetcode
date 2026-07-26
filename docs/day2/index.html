@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Day 2 — Sliding Window, Stack & Binary Search | NeetCode 150</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card-bg: #ffffff;
+    --fg: #1a1a1a;
+    --muted: #6b7280;
+    --border: #e2e5ea;
+    --shadow: rgba(15, 23, 42, 0.08);
+    --shadow-hover: rgba(99, 102, 241, 0.22);
+    --num: #8b5cf6;
+    --easy-bg: #d1fae5;
+    --easy-fg: #065f46;
+    --med-bg: #fef3c7;
+    --med-fg: #92400e;
+    --hard-bg: #fee2e2;
+    --hard-fg: #991b1b;
+    --group-fg: #4b5563;
+    --group-rule: #d8dce3;
+    --chip-bg: #eef0f4;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161b;
+      --card-bg: #1c1f26;
+      --fg: #e8e8e8;
+      --muted: #9aa0a6;
+      --border: #2e333d;
+      --shadow: rgba(0, 0, 0, 0.4);
+      --shadow-hover: rgba(167, 139, 250, 0.28);
+      --num: #a78bfa;
+      --easy-bg: #14532d;
+      --easy-fg: #86efac;
+      --med-bg: #422006;
+      --med-fg: #fcd34d;
+      --hard-bg: #4c1111;
+      --hard-fg: #fca5a5;
+      --group-fg: #c8cdd6;
+      --group-rule: #333944;
+      --chip-bg: #262b34;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    margin: 0;
+    padding: 2rem 1rem 4rem;
+    line-height: 1.6;
+  }
+
+  .wrap { max-width: 960px; margin: 0 auto; }
+
+  header.hero {
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 1.6rem 1.75rem;
+    margin-bottom: 1.6rem;
+    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.25);
+  }
+
+  header.hero h1 { margin: 0 0 0.35rem; font-size: 1.85rem; line-height: 1.2; }
+  header.hero p { margin: 0; font-size: 0.95rem; opacity: 0.92; }
+
+  .counts { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.9rem; }
+  .counts span {
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  h2.group {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    font-size: 0.86rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--group-fg);
+    margin: 1.9rem 0 0.85rem;
+  }
+
+  h2.group::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--group-rule);
+  }
+
+  h2.group .tally {
+    background: var(--chip-bg);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 1px 10px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: none;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 0.85rem;
+  }
+
+  a.card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 0.9rem 1rem;
+    text-decoration: none;
+    color: inherit;
+    box-shadow: 0 1px 3px var(--shadow);
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+  }
+
+  a.card:hover,
+  a.card:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--num);
+    box-shadow: 0 8px 20px var(--shadow-hover);
+    outline: none;
+  }
+
+  .num {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--num);
+    min-width: 1.8rem;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .body { min-width: 0; }
+  .name { font-weight: 650; font-size: 0.97rem; line-height: 1.35; }
+
+  .meta { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.4rem; }
+
+  .diff {
+    display: inline-block;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .diff.easy { background: var(--easy-bg); color: var(--easy-fg); }
+  .diff.medium { background: var(--med-bg); color: var(--med-fg); }
+  .diff.hard { background: var(--hard-bg); color: var(--hard-fg); }
+
+  .cat {
+    display: inline-block;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: var(--chip-bg);
+    color: var(--muted);
+  }
+
+  footer {
+    margin-top: 2.4rem;
+    color: var(--muted);
+    font-size: 0.83rem;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>Day 2 &mdash; Sliding Window, Stack &amp; Binary Search</h1>
+    <p>NeetCode 150, problems 16&ndash;30: windows that grow and shrink over a string, monotonic stacks that resolve each element exactly once, and binary search over both arrays and the answer space itself.</p>
+    <div class="counts">
+      <span>15 problems</span>
+      <span>2 Easy</span>
+      <span>10 Medium</span>
+      <span>3 Hard</span>
+      <span>3 categories</span>
+    </div>
+  </header>
+
+  <h2 class="group">Sliding Window <span class="tally">16&ndash;20</span></h2>
+  <div class="grid">
+    <a class="card" href="longest-substring-without-repeating-characters.html">
+      <div class="num">16</div>
+      <div class="body">
+        <div class="name">Longest Substring Without Repeating Characters</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Sliding Window</span></div>
+      </div>
+    </a>
+    <a class="card" href="longest-repeating-character-replacement.html">
+      <div class="num">17</div>
+      <div class="body">
+        <div class="name">Longest Repeating Character Replacement</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Sliding Window</span></div>
+      </div>
+    </a>
+    <a class="card" href="permutation-in-string.html">
+      <div class="num">18</div>
+      <div class="body">
+        <div class="name">Permutation in String</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Sliding Window</span></div>
+      </div>
+    </a>
+    <a class="card" href="minimum-window-substring.html">
+      <div class="num">19</div>
+      <div class="body">
+        <div class="name">Minimum Window Substring</div>
+        <div class="meta"><span class="diff hard">Hard</span><span class="cat">Sliding Window</span></div>
+      </div>
+    </a>
+    <a class="card" href="sliding-window-maximum.html">
+      <div class="num">20</div>
+      <div class="body">
+        <div class="name">Sliding Window Maximum</div>
+        <div class="meta"><span class="diff hard">Hard</span><span class="cat">Sliding Window</span></div>
+      </div>
+    </a>
+  </div>
+
+  <h2 class="group">Stack <span class="tally">21&ndash;27</span></h2>
+  <div class="grid">
+    <a class="card" href="valid-parentheses.html">
+      <div class="num">21</div>
+      <div class="body">
+        <div class="name">Valid Parentheses</div>
+        <div class="meta"><span class="diff easy">Easy</span><span class="cat">Stack</span></div>
+      </div>
+    </a>
+    <a class="card" href="min-stack.html">
+      <div class="num">22</div>
+      <div class="body">
+        <div class="name">Min Stack</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Stack</span></div>
+      </div>
+    </a>
+    <a class="card" href="evaluate-reverse-polish-notation.html">
+      <div class="num">23</div>
+      <div class="body">
+        <div class="name">Evaluate Reverse Polish Notation</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Stack</span></div>
+      </div>
+    </a>
+    <a class="card" href="generate-parentheses.html">
+      <div class="num">24</div>
+      <div class="body">
+        <div class="name">Generate Parentheses</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Stack</span></div>
+      </div>
+    </a>
+    <a class="card" href="daily-temperatures.html">
+      <div class="num">25</div>
+      <div class="body">
+        <div class="name">Daily Temperatures</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Stack</span></div>
+      </div>
+    </a>
+    <a class="card" href="car-fleet.html">
+      <div class="num">26</div>
+      <div class="body">
+        <div class="name">Car Fleet</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Stack</span></div>
+      </div>
+    </a>
+    <a class="card" href="largest-rectangle-in-histogram.html">
+      <div class="num">27</div>
+      <div class="body">
+        <div class="name">Largest Rectangle in Histogram</div>
+        <div class="meta"><span class="diff hard">Hard</span><span class="cat">Stack</span></div>
+      </div>
+    </a>
+  </div>
+
+  <h2 class="group">Binary Search <span class="tally">28&ndash;30</span></h2>
+  <div class="grid">
+    <a class="card" href="binary-search.html">
+      <div class="num">28</div>
+      <div class="body">
+        <div class="name">Binary Search</div>
+        <div class="meta"><span class="diff easy">Easy</span><span class="cat">Binary Search</span></div>
+      </div>
+    </a>
+    <a class="card" href="search-a-2d-matrix.html">
+      <div class="num">29</div>
+      <div class="body">
+        <div class="name">Search a 2D Matrix</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Binary Search</span></div>
+      </div>
+    </a>
+    <a class="card" href="koko-eating-bananas.html">
+      <div class="num">30</div>
+      <div class="body">
+        <div class="name">Koko Eating Bananas</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Binary Search</span></div>
+      </div>
+    </a>
+  </div>
+
+  <footer>Each page has the problem, worked examples, edge cases, and an interactive step-by-step walkthrough.</footer>
+</div>
+</body>
+</html>

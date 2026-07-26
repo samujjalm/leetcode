@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>80. Number of Islands — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "80. Number of Islands",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "Given a grid of <code>'1'</code> (land) and <code>'0'</code> (water), count the islands, where an island is a group of land cells connected horizontally or vertically. In other words, the grid is a graph whose vertices are the land cells and whose edges join <em>cardinal</em> neighbours — and you are counting its connected components.",
+  constraints: [
+    "1 &le; m, n &le; 300",
+    "grid[i][j] is the character '1' or '0' — not the integers 1 and 0",
+    "Neighbours are up, down, left and right only — diagonal contact does not connect land",
+    "The grid is surrounded by water; nothing wraps around the edges"
+  ],
+  examples: [
+    { input: "grid = [[1,1,0,0,0],[1,1,0,0,0],[0,0,1,0,0],[0,0,0,1,1]]", output: "3", note: "the 2x2 block top-left is one island, the lone cell at (2,2) is a second, and the pair at (3,3)-(3,4) is a third — note (2,2) and (3,3) touch only diagonally, so they stay separate" },
+    { input: "grid = [[1,0],[0,1]]", output: "2", note: "the two land cells are diagonal neighbours, and diagonals do not connect — sinking one never reaches the other" },
+    { input: "grid = [[0,0],[0,0]]", output: "0", note: "no cell ever satisfies grid[r][c] == '1', so sink is never called and count stays 0" },
+    { input: "grid = [[1,1,1],[1,1,1]]", output: "1", note: "the very first cell triggers a flood that sinks all six cells, so the remaining five scans find only '0'" }
+  ],
+  edgeCases: [
+    { case: "Counting without sinking", handling: "This is the trap. If the body of the <code>if</code> were just <code>count++</code>, the answer for the 4x5 example would be 7 — the number of land <em>cells</em>, not islands. The <code>count++</code> is only correct because <code>sink</code> guarantees every other cell of that island reads <code>'0'</code> by the time the scan reaches it, so the counter can only ever fire on the <em>first</em> cell of each component. A closely related bug: putting <code>grid[r][c] = '0'</code> <em>after</em> the four recursive calls instead of before. Two adjacent land cells then call each other forever and the program dies with StackOverflowError." },
+    { case: "Diagonal-only contact", handling: "A very common wrong assumption is that touching corners counts. <code>sink</code> makes exactly four recursive calls — <code>r+1, r-1, c+1, c-1</code> — and never <code>r+1, c+1</code>, so <code>[[1,0],[0,1]]</code> is 2 islands, not 1. The same thing happens inside the main example: (2,2) and (3,3) are corner-to-corner and are counted separately." },
+    { case: "Empty grid", handling: "The <code>if (grid.length == 0) return 0;</code> guard exists because the loop header reads <code>grid[0].length</code>. On a zero-row grid that expression throws ArrayIndexOutOfBoundsException before any cell is ever inspected, so the guard is load-bearing rather than decorative." },
+    { case: "Land on the border", handling: "No boundary special-casing is written anywhere in the scan; instead <code>sink</code> opens with <code>r &lt; 0 || r &gt;= grid.length || c &lt; 0 || c &gt;= grid[0].length</code>, so off-grid calls return harmlessly. This lets the four recursive calls be made unconditionally, which is what keeps the flood fill down to four lines." },
+    { case: "The input grid is destroyed", handling: "Sinking mutates the caller's array: after <code>numIslands</code> returns, the grid is entirely <code>'0'</code>. Calling it twice on the same array returns 3 and then 0. That is fine for a judge harness, but in real code the grid must be copied first, or a separate <code>boolean[][] visited</code> used instead — which costs an extra O(m &middot; n) of memory to buy back immutability." }
+  ],
+  keyInsight: "Counting islands is counting connected components, and the number of components equals the number of times you have to <em>start</em> a fresh traversal — so the scan is the counter and the traversal is only there to consume everything reachable. The second idea is what makes it cheap: the visited set does not need its own array, because overwriting a land cell with <code>'0'</code> both marks it visited and makes it invisible to every later check, since the only test anyone performs is <code>== '1'</code>. Water and visited-land are indistinguishable and that is exactly right — neither one can extend an island. So the grid does double duty as input and as bookkeeping, and the whole algorithm reduces to \"every time you trip over land, add one and drown the island\".",
+  bruteForce: {
+    approach: "Treat every land cell as its own group, then repeatedly compare all pairs of cells and merge the groups of any two that are adjacent, sweeping until a full pass makes no merge. Finally count the distinct surviving groups.",
+    complexity: "O((m &middot; n)&sup2;) or worse with repeated sweeps, and it needs an explicit group-id structure. Connectivity is inherently transitive, so walking outward from one cell discovers a whole component in one pass — pairwise merging rediscovers the same adjacencies over and over."
+  },
+  approach: "Scan the grid in row-major order and do nothing until a cell reads <code>'1'</code>. That cell cannot belong to any island already counted — if it did, an earlier scan would have reached it and sunk it — so it must start a brand-new island: increment <code>count</code>, then call <code>sink</code> to flood the entire component. <code>sink</code> is depth-first: it returns immediately for anything off-grid or not <code>'1'</code>, otherwise it writes <code>'0'</code> <em>before</em> recursing into the four cardinal neighbours, which both prevents infinite mutual recursion and marks the cell visited in place. The invariant carried by the outer loop is that every cell already scanned is <code>'0'</code>, which is precisely why <code>count++</code> can never double-count a component. Since each cell flips from <code>'1'</code> to <code>'0'</code> at most once and is examined a constant number of times, the whole thing is linear in the number of cells.",
+  complexity: {
+    time: "O(m &middot; n)",
+    space: "O(m &middot; n)",
+    explanation: "Every cell is visited once by the scan and sunk at most once, and each sink makes 4 constant-time calls. Space is the recursion stack, which in the worst case — a grid that is entirely land — is as deep as the number of cells; no separate visited array is allocated because the grid stores that itself."
+  },
+  panels: [
+    { id: "grid", type: "grid", label: "grid — cells flip to '0' as they are sunk" },
+    { id: "state", type: "map", label: "scan state" }
+  ],
+  steps: [
+    { description: "A 4x5 grid. The scan will run row-major from (0,0), and count starts at 0. Nothing has been sunk yet.",
+      panels: {
+        grid: { values: [["1","1","0","0","0"],["1","1","0","0","0"],["0","0","1","0","0"],["0","0","0","1","1"]], highlight: ["0,0"] },
+        state: { entries: [{ key: "scanning", value: "(0,0)" }, { key: "islands counted", value: "0" }] } } },
+    { description: "(0,0) reads '1'. Since every previously scanned cell is '0', this must be the first cell of a new island — so count becomes 1 and sink is called. sink writes '0' into (0,0) immediately, before any recursion.",
+      panels: {
+        grid: { values: [["0","1","0","0","0"],["1","1","0","0","0"],["0","0","1","0","0"],["0","0","0","1","1"]], matched: ["0,0"], highlight: ["0,1","1,0"] },
+        state: { entries: [{ key: "scanning", value: "(0,0)" }, { key: "islands counted", value: "1", matched: true }, { key: "sink", value: "(0,0) → 0" }] } } },
+    { description: "The first recursive call is downward: (1,0) is '1', so it sinks too. From there, down is (2,0) = '0' and up is the already-sunk (0,0), both of which return at once — then right, (1,1), is '1' and sinks as well.",
+      panels: {
+        grid: { values: [["0","1","0","0","0"],["0","0","0","0","0"],["0","0","1","0","0"],["0","0","0","1","1"]], matched: ["0,0","1,0","1,1"], highlight: ["0,1"] },
+        state: { entries: [{ key: "scanning", value: "(0,0)" }, { key: "islands counted", value: "1", matched: true }, { key: "sink", value: "(1,1) → 0" }] } } },
+    { description: "From (1,1) the upward call reaches (0,1), the fourth and last land cell of this block, and sinks it. Its own four calls all hit '0' or the grid edge, so the recursion bottoms out and unwinds all the way back to the scan. Island 1 is fully drowned.",
+      panels: {
+        grid: { values: [["0","0","0","0","0"],["0","0","0","0","0"],["0","0","1","0","0"],["0","0","0","1","1"]], matched: ["0,0","0,1","1,0","1,1"] },
+        state: { entries: [{ key: "scanning", value: "(0,1)" }, { key: "islands counted", value: "1", matched: true }, { key: "sink", value: "complete" }] } } },
+    { description: "The scan resumes at (0,1) and walks through row 0 and row 1. Every cell of island 1 now reads '0', so the if never fires again for them. Nothing is undone here — unlike ordinary backtracking, sinking is permanent, and that permanence is what stops the recount.",
+      panels: {
+        grid: { values: [["0","0","0","0","0"],["0","0","0","0","0"],["0","0","1","0","0"],["0","0","0","1","1"]], matched: ["0,0","0,1","1,0","1,1"], highlight: ["1,4"] },
+        state: { entries: [{ key: "scanning", value: "rest of rows 0-1: all '0'" }, { key: "islands counted", value: "1", matched: true }] } } },
+    { description: "At (2,2) the scan finds '1' again: count becomes 2, and sink drowns it. All four neighbours — (3,2), (1,2), (2,3), (2,1) — are water, so this island is a single cell.",
+      panels: {
+        grid: { values: [["0","0","0","0","0"],["0","0","0","0","0"],["0","0","0","0","0"],["0","0","0","1","1"]], matched: ["2,2"], highlight: ["3,2","1,2","2,3","2,1"] },
+        state: { entries: [{ key: "scanning", value: "(2,2)" }, { key: "islands counted", value: "2", matched: true }, { key: "sink", value: "(2,2) → 0, no neighbours" }] } } },
+    { description: "At (3,3) the scan finds land a third time: count becomes 3. sink drowns (3,3), then its rightward call reaches (3,4) and drowns that too, so both cells belong to the same island. Note (3,3) sits diagonally from the cell just counted at (2,2) — and diagonals are never followed, which is exactly why they were two islands and not one.",
+      panels: {
+        grid: { values: [["0","0","0","0","0"],["0","0","0","0","0"],["0","0","0","0","0"],["0","0","0","0","0"]], matched: ["3,3","3,4"] },
+        state: { entries: [{ key: "scanning", value: "(3,3)" }, { key: "islands counted", value: "3", matched: true }, { key: "sink", value: "(3,3) → 0, then (3,4) → 0" }] } } },
+    { description: "The scan finishes the last cell of row 3; everything reads '0', so count is never incremented again. The grid has been fully drowned and numIslands returns 3.",
+      panels: {
+        grid: { values: [["0","0","0","0","0"],["0","0","0","0","0"],["0","0","0","0","0"],["0","0","0","0","0"]] },
+        state: { entries: [{ key: "scanning", value: "done" }, { key: "answer", value: "3", matched: true }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

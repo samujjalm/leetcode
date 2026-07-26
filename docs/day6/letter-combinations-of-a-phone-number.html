@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>78. Letter Combinations of a Phone Number — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "78. Letter Combinations of a Phone Number",
+  category: "Backtracking",
+  difficulty: "Medium",
+  statement: "Given a string of digits from <code>2</code> to <code>9</code>, return every letter combination the number could spell on an old phone keypad, where 2 maps to <em>abc</em>, 3 to <em>def</em>, and so on. In other words, each digit contributes exactly one letter drawn from its own key, so you are taking the cartesian product of the keys in order.",
+  constraints: [
+    "0 &le; digits.length &le; 4",
+    "Each digit is in the range '2' to '9'",
+    "Answers may be returned in any order",
+    "Keys 7 and 9 carry four letters; every other key carries three"
+  ],
+  examples: [
+    { input: "digits = \"23\"", output: "[ad, ae, af, bd, be, bf, cd, ce, cf]", note: "3 letters on key 2 times 3 letters on key 3 = 9 combinations, and the first digit's letter always comes first because position is fixed by the digit's position" },
+    { input: "digits = \"\"", output: "[]", note: "an empty number spells nothing at all — the answer is an empty list, NOT a list containing the empty string" },
+    { input: "digits = \"2\"", output: "[a, b, c]", note: "one digit means one letter per combination; the recursion bottoms out after a single append" },
+    { input: "digits = \"79\"", output: "[pw, px, py, pz, qw, ..., sz]", note: "4 x 4 = 16 — the loop iterates over letters.toCharArray(), so a four-letter key needs no special handling" }
+  ],
+  edgeCases: [
+    { case: "Empty input must give [] and not [\"\"]", handling: "This is why the explicit <code>if (digits.isEmpty()) return result;</code> guard exists. Without it, <code>backtrack</code> would be called with <code>index = 0</code>, immediately satisfy <code>index == digits.length()</code>, and record <code>current.toString()</code> — the empty string — producing <code>[\"\"]</code>, a list of size 1. The distinction matters: \"no combinations exist\" is not the same as \"one combination, which happens to be blank\"." },
+    { case: "Forgetting <code>deleteCharAt</code>", handling: "This is the trap. One single <code>StringBuilder</code> is shared by the entire recursion, so the undo is what keeps sibling branches independent. Drop it and the builder only ever grows: \"23\" records \"ad\", then the next iteration appends 'e' to the still-intact \"ad\" and records \"ade\", then \"adef\", and so on — letters leak across siblings and nothing is ever the right length. The append/recurse/delete triple must be read as one atomic unit." },
+    { case: "Single digit, digits = \"2\"", handling: "The loop appends 'a' and recurses with <code>index = 1</code>, which equals the length, so \"a\" is recorded at depth 1. Then the undo empties the builder and 'b' and 'c' each do the same. No accumulation logic is needed for the one-digit case." },
+    { case: "Digits 0 and 1 in the keypad table", handling: "<code>KEYPAD[0]</code> and <code>KEYPAD[1]</code> are deliberately empty strings so the array can be indexed directly by <code>digits.charAt(index) - '0'</code> with no offset arithmetic. If a '1' ever reached <code>backtrack</code>, <code>letters</code> would be \"\", the for-each body would never run, that branch would contribute nothing, and — since the branch is unavoidable — the final result would be empty. Correct behaviour, but only because the table is padded rather than shifted." },
+    { case: "Recording <code>current</code> itself instead of <code>current.toString()</code>", handling: "The result list is <code>List&lt;String&gt;</code> precisely so each recorded value is an immutable snapshot. Storing the builder (or a reference to it) would put the same mutating object into the list nine times, and every entry would end up showing whatever the builder held last." }
+  ],
+  keyInsight: "Each digit is an independent choice, and the digits' <em>positions</em> are already fixed — so unlike subsets or permutations there is nothing to decide about ordering, only which letter each slot takes. That makes the search a perfectly regular tree: depth equals the number of digits, and the branching factor at each level is the size of that digit's key. Every leaf at depth <code>digits.length()</code> is therefore a valid answer with no filtering required, which is why this problem is the cleanest possible introduction to backtracking. The only real machinery is the shared buffer: one character is appended going down and removed coming back up, so the buffer always spells the path from the root to the current node.",
+  bruteForce: {
+    approach: "Build the product iteratively: start with a list holding one empty string, and for each digit create a brand-new list by concatenating every string built so far with every letter on that key, discarding the previous list each round.",
+    complexity: "O(n &middot; 4<sup>n</sup>) time — the same as backtracking, but it allocates a full intermediate list of strings at every level and copies each prefix once per letter, where the recursion reuses one buffer. It is a legitimate solution; it just costs far more memory churn and does not generalise to problems that need pruning."
+  },
+  approach: "Recurse one digit at a time, carrying a <code>StringBuilder</code> that holds the letters chosen so far. At depth <code>index</code>, look up that digit's letters with <code>KEYPAD[digits.charAt(index) - '0']</code> and loop over them; for each, append the letter, recurse to <code>index + 1</code>, then delete it again. The invariant is that on entry to <code>backtrack</code>, <code>current</code> contains exactly <code>index</code> letters — one per digit already decided — which is why <code>index == digits.length()</code> is a complete, correctly-sized combination and can be recorded verbatim. Because the buffer is shared rather than copied, the <code>deleteCharAt</code> is not an optimisation but a correctness requirement: it restores the invariant for the next sibling. No pruning is possible or needed here, since every path to full depth is a valid answer; the only guard is the up-front empty check, which distinguishes \"no combinations\" from \"one blank combination\".",
+  complexity: {
+    time: "O(n &middot; 4<sup>n</sup>)",
+    space: "O(n)",
+    explanation: "n = digits.length(). There are at most 4<sup>n</sup> combinations (keys 7 and 9 have four letters) and each costs O(n) to materialise as a String. Space excluding the output is the recursion depth plus the shared builder, both exactly n."
+  },
+  panels: [
+    { id: "digits", type: "array", label: "digits = \"23\" — pointer shows the digit being expanded" },
+    { id: "keypad", type: "map", label: "KEYPAD lookup" },
+    { id: "current", type: "array", label: "current (shared StringBuilder)" },
+    { id: "result", type: "array", label: "result" }
+  ],
+  steps: [
+    { description: "digits = \"23\" is not empty, so the isEmpty guard is passed and backtrack starts at index 0 with an empty builder and an empty result. Had digits been \"\", that guard would have returned the empty list right here — never entering backtrack, which would otherwise have recorded \"\".",
+      panels: {
+        digits: { values: ["2","3"], pointers: [{ index: 0, label: "index 0" }] },
+        keypad: { entries: [{ key: "2", value: "abc" }, { key: "3", value: "def" }, { key: "4", value: "ghi" }, { key: "5", value: "jkl" }, { key: "6", value: "mno" }, { key: "7", value: "pqrs" }, { key: "8", value: "tuv" }, { key: "9", value: "wxyz" }] },
+        current: { values: [] },
+        result: { values: [] } } },
+    { description: "index = 0, digit '2'. KEYPAD['2' - '0'] = KEYPAD[2] = \"abc\". Take the first letter, append 'a', and recurse to index 1. The builder now spells the path so far.",
+      panels: {
+        digits: { values: ["2","3"], highlight: [0], pointers: [{ index: 0, label: "expanding '2'" }] },
+        keypad: { entries: [{ key: "2", value: "abc", matched: true }, { key: "3", value: "def" }, { key: "4", value: "ghi" }, { key: "5", value: "jkl" }, { key: "6", value: "mno" }, { key: "7", value: "pqrs" }, { key: "8", value: "tuv" }, { key: "9", value: "wxyz" }] },
+        current: { values: ["a"], matched: [0] },
+        result: { values: [] } } },
+    { description: "index = 1, digit '3' → KEYPAD[3] = \"def\". Append 'd' so the builder reads \"ad\", then recurse to index 2 — which equals digits.length(), so \"ad\" is recorded.",
+      panels: {
+        digits: { values: ["2","3"], matched: [0], highlight: [1], pointers: [{ index: 1, label: "expanding '3'" }] },
+        keypad: { entries: [{ key: "2", value: "abc", matched: true }, { key: "3", value: "def", matched: true }, { key: "4", value: "ghi" }, { key: "5", value: "jkl" }, { key: "6", value: "mno" }, { key: "7", value: "pqrs" }, { key: "8", value: "tuv" }, { key: "9", value: "wxyz" }] },
+        current: { values: ["a","d"], matched: [0,1] },
+        result: { values: ["ad"], matched: [0] } } },
+    { description: "Back in the 'def' loop: deleteCharAt trims the builder to \"a\", append 'e' → \"ae\" is recorded; trim again, append 'f' → \"af\". The 'a' survives every one of these because only the last character is ever removed.",
+      panels: {
+        digits: { values: ["2","3"], matched: [0], highlight: [1], pointers: [{ index: 1, label: "expanding '3'" }] },
+        keypad: { entries: [{ key: "2", value: "abc", matched: true }, { key: "3", value: "def", matched: true }, { key: "4", value: "ghi" }, { key: "5", value: "jkl" }, { key: "6", value: "mno" }, { key: "7", value: "pqrs" }, { key: "8", value: "tuv" }, { key: "9", value: "wxyz" }] },
+        current: { values: ["a","f"], matched: [0,1] },
+        result: { values: ["ad","ae","af"], matched: [0,1,2] } } },
+    { description: "The 'def' loop finishes and returns to index 0, where deleteCharAt drops 'a' — the builder is empty again. This is the step people omit: without it the next branch would start from \"af\" and spell \"afd\" instead of \"bd\".",
+      panels: {
+        digits: { values: ["2","3"], highlight: [0], pointers: [{ index: 0, label: "back at '2'" }] },
+        keypad: { entries: [{ key: "2", value: "abc", matched: true }, { key: "3", value: "def" }, { key: "4", value: "ghi" }, { key: "5", value: "jkl" }, { key: "6", value: "mno" }, { key: "7", value: "pqrs" }, { key: "8", value: "tuv" }, { key: "9", value: "wxyz" }] },
+        current: { values: [] },
+        result: { values: ["ad","ae","af"], matched: [0,1,2] } } },
+    { description: "Append 'b' and replay the identical 'def' loop one level down: \"bd\", \"be\", \"bf\". The subtree under 'b' is structurally the same as the subtree under 'a' — only the prefix in the shared builder differs.",
+      panels: {
+        digits: { values: ["2","3"], matched: [0], highlight: [1], pointers: [{ index: 1, label: "expanding '3'" }] },
+        keypad: { entries: [{ key: "2", value: "abc", matched: true }, { key: "3", value: "def", matched: true }, { key: "4", value: "ghi" }, { key: "5", value: "jkl" }, { key: "6", value: "mno" }, { key: "7", value: "pqrs" }, { key: "8", value: "tuv" }, { key: "9", value: "wxyz" }] },
+        current: { values: ["b","f"], matched: [0,1] },
+        result: { values: ["ad","ae","af","bd","be","bf"], matched: [0,1,2,3,4,5] } } },
+    { description: "Undo 'b', append 'c', and repeat once more: \"cd\", \"ce\", \"cf\". The 'abc' loop is now exhausted, giving 3 x 3 = 9 results — every leaf of a depth-2 tree with branching factor 3.",
+      panels: {
+        digits: { values: ["2","3"], matched: [0,1], pointers: [{ index: 1, label: "last leaf" }] },
+        keypad: { entries: [{ key: "2", value: "abc", matched: true }, { key: "3", value: "def", matched: true }, { key: "4", value: "ghi" }, { key: "5", value: "jkl" }, { key: "6", value: "mno" }, { key: "7", value: "pqrs" }, { key: "8", value: "tuv" }, { key: "9", value: "wxyz" }] },
+        current: { values: ["c","f"], matched: [0,1] },
+        result: { values: ["ad","ae","af","bd","be","bf","cd","ce","cf"], matched: [0,1,2,3,4,5,6,7,8] } } },
+    { description: "The final deleteCharAt drops 'f' and then 'c', leaving the builder empty — proof that every append was matched by exactly one delete. The 'abc' loop ends and letterCombinations(\"23\") returns [ad, ae, af, bd, be, bf, cd, ce, cf].",
+      panels: {
+        digits: { values: ["2","3"], matched: [0,1] },
+        keypad: { entries: [{ key: "2", value: "abc", matched: true }, { key: "3", value: "def", matched: true }, { key: "4", value: "ghi" }, { key: "5", value: "jkl" }, { key: "6", value: "mno" }, { key: "7", value: "pqrs" }, { key: "8", value: "tuv" }, { key: "9", value: "wxyz" }] },
+        current: { values: [] },
+        result: { values: ["ad","ae","af","bd","be","bf","cd","ce","cf"], matched: [0,1,2,3,4,5,6,7,8] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

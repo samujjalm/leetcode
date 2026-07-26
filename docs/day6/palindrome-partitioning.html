@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>77. Palindrome Partitioning — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "77. Palindrome Partitioning",
+  category: "Backtracking",
+  difficulty: "Medium",
+  statement: "Given a string <code>s</code>, cut it into pieces so that <em>every</em> piece is a palindrome, and return all such partitions. In other words, you are choosing where to place the cuts, and a set of cuts is only valid if not one of the resulting substrings is left non-palindromic.",
+  constraints: [
+    "1 &le; s.length &le; 16",
+    "s contains only lowercase English letters",
+    "Pieces must be contiguous and must cover the whole string — no gaps, no overlaps",
+    "The order of the partitions in the output does not matter"
+  ],
+  examples: [
+    { input: "s = \"aab\"", output: "[[a, a, b], [aa, b]]", note: "cutting after every character always works since single letters are palindromes; merging the two a's into \"aa\" also works. \"ab\" and \"aab\" are not palindromes, so no other cut survives" },
+    { input: "s = \"a\"", output: "[[a]]", note: "one character, one possible cut arrangement, and it is trivially a palindrome" },
+    { input: "s = \"aba\"", output: "[[a, b, a], [aba]]", note: "the whole string is itself a palindrome, so it appears as a single piece; note [ab, a] is absent because \"ab\" fails" },
+    { input: "s = \"abc\"", output: "[[a, b, c]]", note: "no two adjacent letters form a palindrome, so the only survivor is the fully-split partition" }
+  ],
+  edgeCases: [
+    { case: "The palindrome test must gate the recursion, not filter afterwards", handling: "This is the trap. In the loop, <code>if (!isPalindrome(s, start, end)) continue;</code> comes <em>before</em> <code>current.add(...)</code>. Two ways learners break it: (a) move the test into the base case and check the finished <code>current</code> — still correct, but now all 2<sup>n-1</sup> cut arrangements get built instead of being killed at the first bad piece; (b) far worse, write <code>current.add(s.substring(start, end + 1));</code> above the test and then <code>continue</code> on failure — the piece was pushed but never popped, so <code>current</code> is permanently polluted and every partition recorded afterwards contains junk." },
+    { case: "Storing <code>current</code> instead of a copy", handling: "<code>result.add(new ArrayList&lt;&gt;(current))</code> snapshots the list. Writing <code>result.add(current)</code> stores a reference to the one mutable list that the backtracking keeps emptying, so by the time <code>partition</code> returns, every entry in <code>result</code> is the same now-empty list." },
+    { case: "Single character, s = \"a\"", handling: "<code>isPalindrome(s, 0, 0)</code> enters the while loop with <code>left == right</code>, so the condition <code>left &lt; right</code> is false immediately and it returns true. Every single character is a palindrome for free, which is also why a fully-split partition always exists and the result is never empty." },
+    { case: "The whole string is already a palindrome", handling: "The loop runs <code>end</code> up to <code>s.length() - 1</code> inclusive, so the piece spanning the entire string is genuinely considered. For \"aba\" that produces the one-piece partition [aba] alongside [a, b, a]." },
+    { case: "Empty string", handling: "The first call has <code>start == 0 == s.length()</code>, so the base case fires before any loop runs and one empty partition is recorded: <code>[[]]</code>. That is the mathematically consistent answer (there is exactly one way to cut nothing), and the constraints keep it out of the real test set, but it is worth knowing the guardless base case handles it rather than crashing." }
+  ],
+  keyInsight: "Do not think about \"where do the cuts go\" — think about \"how long is the <em>next</em> piece\", asked over and over from a moving left edge. That turns the problem into a tree: at position <code>start</code> you try every possible end for the first piece, and each choice hands the rest of the string to the same question. The decisive realisation is that a non-palindromic prefix can never be repaired by anything that comes after it, so the palindrome test is not a validation step at the end — it <em>is</em> the pruning, applied the moment a piece is proposed. Everything below a bad prefix is provably worthless, so it is never explored at all.",
+  bruteForce: {
+    approach: "Enumerate all 2<sup>n-1</sup> ways to place cuts between characters (each gap is independently cut or not), build the full list of pieces for each arrangement, and keep only the arrangements where every piece passes a palindrome check.",
+    complexity: "O(n &middot; 2<sup>n</sup>) — the same asymptotic worst case, but with a fatal practical difference: it explores subtrees whose very first piece is already invalid, so on a string like \"abcdefghij\" it builds 512 partitions to keep 1, where the pruned version rejects each bad piece instantly."
+  },
+  approach: "Recurse on a single index <code>start</code>, meaning \"everything before <code>start</code> has already been cut into palindromes; partition the rest\". At each level, let <code>end</code> sweep from <code>start</code> to the last character, proposing the piece <code>s[start..end]</code>; if that piece is not a palindrome, <code>continue</code> skips it without recursing, which prunes an entire subtree. If it is, push the piece onto <code>current</code>, recurse from <code>end + 1</code>, then pop it — so the invariant is that <code>current</code> always holds exactly the palindromic pieces covering <code>s[0..start)</code> for the branch being explored right now. Reaching <code>start == s.length()</code> means the pieces on <code>current</code> tile the whole string with no leftovers, so a copy is recorded. Because every character is trivially its own palindrome, the fully-split partition is always reachable and the result is never empty.",
+  complexity: {
+    time: "O(n &middot; 2<sup>n</sup>)",
+    space: "O(n)",
+    explanation: "In the worst case (\"aaaa...a\", where every substring is a palindrome) there are 2<sup>n-1</sup> valid partitions, and each costs O(n) to copy out; the palindrome tests add another O(n) per node. Space excluding the output is the recursion depth plus <code>current</code>, both at most n."
+  },
+  panels: [
+    { id: "s", type: "array", label: "s = \"aab\" — window [start..end] is the piece being proposed" },
+    { id: "current", type: "array", label: "current — pieces chosen on this branch" },
+    { id: "result", type: "array", label: "result — completed partitions" }
+  ],
+  steps: [
+    { description: "backtrack(s, start = 0, current = [], result = []). The left edge is at index 0 and nothing has been cut yet.",
+      panels: {
+        s: { values: ["a","a","b"], pointers: [{ index: 0, label: "start" }] },
+        current: { values: [] },
+        result: { values: [] } } },
+    { description: "start = 0, end = 0: the piece is \"a\". isPalindrome(s, 0, 0) is true, so push it and recurse from start = 1.",
+      panels: {
+        s: { values: ["a","a","b"], highlight: [0], pointers: [{ index: 0, label: "start = end" }] },
+        current: { values: ["a"], matched: [0] },
+        result: { values: [] } } },
+    { description: "start = 1, end = 1: the piece is \"a\" — a palindrome. Push it; current is now [a, a] and covers s[0..2).",
+      panels: {
+        s: { values: ["a","a","b"], matched: [0], highlight: [1], pointers: [{ index: 1, label: "start = end" }] },
+        current: { values: ["a","a"], matched: [0,1] },
+        result: { values: [] } } },
+    { description: "start = 2, end = 2: the piece is \"b\", a palindrome. Push it and recurse from start = 3, which equals s.length() — the base case fires and [a, a, b] is copied into result.",
+      panels: {
+        s: { values: ["a","a","b"], matched: [0,1,2], pointers: [{ index: 2, label: "start = 3 → past the end" }] },
+        current: { values: ["a","a","b"], matched: [0,1,2] },
+        result: { values: ["[a, a, b]"], matched: [0] } } },
+    { description: "Unwind: pop \"b\", the loop at start = 2 ends, return, pop the second \"a\". Back at start = 1 the loop advances to end = 2, proposing \"ab\" — NOT a palindrome, so continue skips it. No recursion happens, and the whole subtree under \"ab\" is never built. That skip is the pruning.",
+      panels: {
+        s: { values: ["a","a","b"], matched: [0], highlight: [1,2], pointers: [{ index: 1, label: "start" }, { index: 2, label: "end" }] },
+        current: { values: ["a"], matched: [0] },
+        result: { values: ["[a, a, b]"], matched: [0] } } },
+    { description: "The loop at start = 1 is exhausted, so return and pop \"a\" — current is empty again. Back at the top level, end advances to 1: the piece is \"aa\", which IS a palindrome. Push it and recurse from start = 2.",
+      panels: {
+        s: { values: ["a","a","b"], highlight: [0,1], pointers: [{ index: 0, label: "start" }, { index: 1, label: "end" }] },
+        current: { values: ["aa"], matched: [0] },
+        result: { values: ["[a, a, b]"], matched: [0] } } },
+    { description: "start = 2, end = 2: \"b\" is a palindrome, push it, and start = 3 hits the base case again. The second partition [aa, b] is copied into result.",
+      panels: {
+        s: { values: ["a","a","b"], matched: [0,1,2], pointers: [{ index: 2, label: "start = 3 → past the end" }] },
+        current: { values: ["aa","b"], matched: [0,1] },
+        result: { values: ["[a, a, b]","[aa, b]"], matched: [0,1] } } },
+    { description: "Unwind again to current = []. The top-level loop tries its last option, end = 2: the piece \"aab\" is not a palindrome, so it is skipped. The loop ends and partition(\"aab\") returns [[a, a, b], [aa, b]].",
+      panels: {
+        s: { values: ["a","a","b"], highlight: [0,1,2], pointers: [{ index: 0, label: "start" }, { index: 2, label: "end — \"aab\" fails" }] },
+        current: { values: [] },
+        result: { values: ["[a, a, b]","[aa, b]"], matched: [0,1] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

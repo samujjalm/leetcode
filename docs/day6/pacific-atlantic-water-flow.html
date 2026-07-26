@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>85. Pacific Atlantic Water Flow — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "85. Pacific Atlantic Water Flow",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "An <code>m &times; n</code> grid of cell heights represents an island. The Pacific touches the <em>top</em> and <em>left</em> edges, the Atlantic touches the <em>bottom</em> and <em>right</em> edges, and rain on a cell flows to any neighbour of <em>equal or lower</em> height until it leaves the grid. Return every cell from which water can reach <em>both</em> oceans. In other words, find the cells that sit on some non-increasing path to the top/left border <em>and</em> on some non-increasing path to the bottom/right border.",
+  constraints: [
+    "1 &le; m, n &le; 200",
+    "0 &le; heights[r][c] &le; 10<sup>5</sup>",
+    "Water moves 4-directionally, and equal heights are passable in either direction"
+  ],
+  examples: [
+    { input: "heights = [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]]", output: "[[0,4],[1,3],[1,4],[2,2],[3,0],[3,1],[4,0]]", note: "(0,4) and (4,0) are free — the top-right corner touches both the top (Pacific) and right (Atlantic) edges, and the bottom-left corner touches left and bottom. (2,2) is the interesting one: at height 5 it drains west down 5&rarr;4&rarr;2 to the Pacific and east down 5&rarr;3&rarr;1 to the Atlantic." },
+    { input: "heights = [[1]]", output: "[[0,0]]", note: "a single cell lies on all four borders at once, so both searches mark it and the intersection is the whole grid" },
+    { input: "heights = [[2,1],[1,2]]", output: "[[0,0],[0,1],[1,0],[1,1]]", note: "in a 2&times;2 every cell sits on one Pacific edge and one Atlantic edge, so every cell qualifies no matter what the heights are" },
+    { input: "heights = [[5,5,5],[5,5,5],[5,5,5]]", output: "[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]]", note: "one big plateau — water spreads freely across equal heights, so even the enclosed centre (1,1) reaches both oceans, which only works because the reject test is a strict <code>&lt;</code>" }
+  ],
+  edgeCases: [
+    { case: "The comparison direction in <code>heights[nr][nc] &lt; heights[r][c]</code>", handling: "The featured trap, and the single easiest line to get backwards. Because the search runs <em>backward</em> from the ocean, a step is legal only onto ground that is equal or <em>higher</em> — so a strictly lower neighbour is skipped. Flip it to <code>&gt;</code> and you compute \"which cells does the ocean flood going downhill\", which answers nothing: the Atlantic search from (2,4) at height 1 would refuse to climb to (2,3) height 3 and (3,4) height 5, and (2,2) would drop out of the answer entirely." },
+    { case: "Plateaus — <code>&lt;</code> versus <code>&lt;=</code>", handling: "Equal heights must be passable, since water flows freely across flat ground, which is why the reject is strict. Using <code>&lt;=</code> would only ever step strictly uphill: on <code>[[5,5,5],[5,5,5],[5,5,5]]</code> the centre (1,1) would never be reached from any border and would be wrongly excluded, even though the whole island is one level plateau that drains off every edge." },
+    { case: "Removing the <code>reached[nr][nc]</code> guard", handling: "It is the only visited check, and with equal heights being traversable it is also the only thing preventing infinite mutual recursion. In the worked example (1,3) and (1,4) are both height 4, so each is a legal backward step from the other — without the guard the DFS would bounce between them until the stack blows." },
+    { case: "The two corners that are always in the answer", handling: "The top-right cell touches the top edge (Pacific) and the right edge (Atlantic); the bottom-left cell touches left and bottom. Both are therefore roots of one search each, marked before any height is compared, so <em>every</em> valid input contains at least those two coordinates — (0,4) and (4,0) in the worked example." },
+    { case: "The corner cells being DFS'd twice", handling: "The row loop calls <code>dfs(0, 0, pacific)</code> and the column loop calls it again; likewise for the other three corners. <code>dfs</code> does not test <code>reached[r][c]</code> on entry, so the second call really does re-execute — it just finds every neighbour already reached and returns after four rejected probes. Harmless, but it means <code>dfs</code> has to be safe to re-enter on an already-marked cell rather than assuming a fresh start." }
+  ],
+  keyInsight: "Asked directly, \"can water at this cell reach the Pacific?\" needs its own downhill search per cell, and you would run 2 &middot; m &middot; n of them. The inversion is to ask the ocean instead: start at the border and walk <em>backward</em>, uphill, stepping only to neighbours that are equal or higher — every cell you touch is by definition a cell from which water could have flowed down to that border. One traversal per ocean therefore answers the question for every cell simultaneously, and the answer to the original problem is just the intersection of the two reachable sets. The asymmetry of the two directions is the whole trick: forward is one-to-many (a cell to an ocean), backward is many-to-one (an ocean to all its cells), and only the backward form amortises.",
+  bruteForce: {
+    approach: "For each of the m&middot;n cells, run a DFS/BFS that only moves to equal-or-lower neighbours and see whether it ever falls off the top or left edge; then repeat asking about the bottom or right edge. Collect the cells that succeed at both.",
+    complexity: "O((m &middot; n)<sup>2</sup>) — every cell launches a search that can visit the whole grid, and each search needs its own freshly allocated visited array, so the same slopes are re-walked thousands of times."
+  },
+  approach: "Allocate two boolean grids, <code>pacific</code> and <code>atlantic</code>, and seed a DFS from every border cell: the left column and top row feed <code>pacific</code>, the right column and bottom row feed <code>atlantic</code>. Each DFS marks its cell and then recurses into any neighbour that is <em>not</em> lower — the guard <code>heights[nr][nc] &lt; heights[r][c]</code> is what makes the walk go backward up the slope, so reaching a cell proves water there could run downhill to that ocean. The invariant is that <code>reached[r][c]</code> is true exactly when a non-increasing path exists from <code>(r, c)</code> to the corresponding border, which holds because every marked cell was entered from an equal-or-lower marked neighbour, and the border cells are trivially at distance zero from their ocean. The <code>reached</code> flag doubles as the visited set, keeping each cell to one expansion and making the pair of sweeps linear; it is also load-bearing for correctness, since equal-height neighbours are mutually reachable and would otherwise recurse forever. A final pass over the grid collects every coordinate where both boolean grids are true.",
+  complexity: {
+    time: "O(m &middot; n)",
+    space: "O(m &middot; n)",
+    explanation: "Each of the two DFS sweeps marks any given cell at most once (the <code>reached</code> guard) and does four constant-time probes per marked cell, and the collection pass is one more sweep. Space is the two boolean grids plus the recursion stack, which can nest once per cell on a monotonically rising staircase."
+  },
+  panels: [
+    { id: "pacific", type: "grid", label: "heights — marked cells are reachable walking BACKWARD from the Pacific (top + left edges)" },
+    { id: "atlantic", type: "grid", label: "heights — marked cells are reachable walking BACKWARD from the Atlantic (bottom + right edges)" },
+    { id: "state", type: "map", label: "set sizes, and the cells currently in both" }
+  ],
+  steps: [
+    { description: "Heights grid. The Pacific laps the top row and left column; the Atlantic laps the bottom row and right column. Both boolean grids start empty. Note: the code interleaves the two oceans row by row, but since pacific and atlantic are separate arrays the order is irrelevant — this walkthrough finishes the Pacific first for clarity.",
+      panels: {
+        pacific: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]] },
+        atlantic: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]] },
+        state: { entries: [{key:"pacific set", value:0}, {key:"atlantic set", value:0}, {key:"in both", value:0}] } } },
+    { description: "One DFS from the Pacific corner (0,0), height 1, does most of the work — from the lowest cell on the island every neighbour is uphill. It climbs to (1,0)=3, then via (0,1)=2 and (1,1)=2 up to (2,1)=4, (3,1)=7 and (2,2)=5; a second branch runs (1,2)=3 → (1,3)=4 → (1,4)=4 (an equal-height step, which is legal) → (0,4)=5. Thirteen cells marked from a single start.",
+      panels: {
+        pacific: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]], matched: ["0,0","0,1","0,2","0,3","0,4","1,0","1,1","1,2","1,3","1,4","2,1","2,2","3,1"], highlight: ["0,0"] },
+        atlantic: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]] },
+        state: { entries: [{key:"pacific set", value:13}, {key:"atlantic set", value:0}, {key:"in both", value:0}] } } },
+    { description: "The rest of the left column. (1,0) is already reached. (2,0)=2 is new, and from it (3,0)=6 is uphill so it joins too; from (3,0) the walk stops at (4,0)=5 because 5 < 6 — but (4,0) is itself a left-edge start, so the loop marks it anyway. Pacific set: 16 cells.",
+      panels: {
+        pacific: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]], matched: ["0,0","0,1","0,2","0,3","0,4","1,0","1,1","1,2","1,3","1,4","2,0","2,1","2,2","3,0","3,1","4,0"], highlight: ["2,0","3,0","4,0"] },
+        atlantic: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]] },
+        state: { entries: [{key:"pacific set", value:16}, {key:"atlantic set", value:0}, {key:"in both", value:0}] } } },
+    { description: "The top-row sweep adds nothing at all — every cell of row 0 was already swept up by the (0,0) search in step 2, so each call marks an already-marked cell and returns. The Pacific side is final: the whole north-west two thirds drains west or north, and the nine cells of the south-east block do not.",
+      panels: {
+        pacific: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]], matched: ["0,0","0,1","0,2","0,3","0,4","1,0","1,1","1,2","1,3","1,4","2,0","2,1","2,2","3,0","3,1","4,0"] },
+        atlantic: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]] },
+        state: { entries: [{key:"pacific set", value:"16 (final)", matched:true}, {key:"atlantic set", value:0}, {key:"in both", value:0}] } } },
+    { description: "Now the Atlantic, starting down the right column. (0,4)=5 is a dead end: both inland neighbours, (0,3)=3 and (1,4)=4, are lower. (1,4)=4 steps to (1,3)=4 — equal, so the strict < test does not reject it, and that single flat step is how (1,3) enters the Atlantic set.",
+      panels: {
+        pacific: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]], matched: ["0,0","0,1","0,2","0,3","0,4","1,0","1,1","1,2","1,3","1,4","2,0","2,1","2,2","3,0","3,1","4,0"] },
+        atlantic: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]], matched: ["0,4","1,3","1,4"], highlight: ["1,4"] },
+        state: { entries: [{key:"pacific set", value:"16 (final)"}, {key:"atlantic set", value:3}, {key:"in both", value:3}] } } },
+    { description: "Right column continued. (2,4)=1 is the lowest coastal cell and climbs freely: up to (3,4)=5, and inland to (2,3)=3, from which (3,3)=4 and then (2,2)=5 join. (4,4)=4 is its own start. Atlantic set: 9 cells — and (2,2) is now in both sets.",
+      panels: {
+        pacific: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]], matched: ["0,0","0,1","0,2","0,3","0,4","1,0","1,1","1,2","1,3","1,4","2,0","2,1","2,2","3,0","3,1","4,0"] },
+        atlantic: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]], matched: ["0,4","1,3","1,4","2,2","2,3","2,4","3,3","3,4","4,4"], highlight: ["2,4","2,2"] },
+        state: { entries: [{key:"pacific set", value:"16 (final)"}, {key:"atlantic set", value:9}, {key:"in both", value:4}] } } },
+    { description: "The bottom row finishes the Atlantic. (4,0)=5 climbs to (3,0)=6 and on to (3,1)=7, the island's peak. Then (4,1)=1 spreads across the flat 1-1-1 shelf to (4,2) and (3,2), and up to (4,3)=2. Atlantic set: 16 cells — and (3,0), (3,1) and (4,0) have just landed in both sets.",
+      panels: {
+        pacific: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]], matched: ["0,0","0,1","0,2","0,3","0,4","1,0","1,1","1,2","1,3","1,4","2,0","2,1","2,2","3,0","3,1","4,0"] },
+        atlantic: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]], matched: ["0,4","1,3","1,4","2,2","2,3","2,4","3,0","3,1","3,2","3,3","3,4","4,0","4,1","4,2","4,3","4,4"], highlight: ["4,0","3,0","3,1"] },
+        state: { entries: [{key:"pacific set", value:"16 (final)"}, {key:"atlantic set", value:"16 (final)", matched:true}, {key:"in both", value:7}] } } },
+    { description: "The final pass walks the grid and keeps every cell where pacific[r][c] && atlantic[r][c]. Seven cells qualify, so the answer is [[0,4],[1,3],[1,4],[2,2],[3,0],[3,1],[4,0]] — the two both-ocean corners, the two height-4 cells at (1,3)/(1,4), the peak ridge (3,0)/(3,1), and the interior summit (2,2).",
+      panels: {
+        pacific: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]], matched: ["0,4","1,3","1,4","2,2","3,0","3,1","4,0"] },
+        atlantic: { values: [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]], matched: ["0,4","1,3","1,4","2,2","3,0","3,1","4,0"] },
+        state: { entries: [{key:"(0,4)", matched:true},{key:"(1,3)", matched:true},{key:"(1,4)", matched:true},{key:"(2,2)", matched:true},{key:"(3,0)", matched:true},{key:"(3,1)", matched:true},{key:"(4,0)", matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

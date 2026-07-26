@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>81. Max Area of Island — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "81. Max Area of Island",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "You are given a grid of <code>0</code>s (water) and <code>1</code>s (land). An <em>island</em> is a group of <code>1</code>s connected horizontally or vertically, and its <em>area</em> is the number of cells in it. Return the area of the largest island, or <code>0</code> if there is none. In other words, walk every land cell exactly once, group the cells into connected blobs, and report the size of the biggest blob.",
+  constraints: [
+    "1 &le; grid.length, grid[0].length &le; 50",
+    "grid[r][c] is 0 or 1",
+    "Connectivity is 4-directional — diagonals do <em>not</em> connect"
+  ],
+  examples: [
+    { input: "grid = [[0,0,1,0],[1,1,0,0],[0,1,1,0],[0,0,0,1]]", output: "4", note: "three islands: the lone cell (0,2), the lone cell (3,3), and the four-cell staircase (1,0)-(1,1)-(2,1)-(2,2) — the staircase wins" },
+    { input: "grid = [[1,1],[1,1]]", output: "4", note: "everything is one island, so a single DFS from (0,0) consumes all four cells" },
+    { input: "grid = [[0,0],[0,0]]", output: "0", note: "the outer scan never finds a 1, so <code>best</code> is never updated and stays at its initial 0" },
+    { input: "grid = [[1,0],[0,1]]", output: "1", note: "the two cells touch only diagonally, and diagonals do not connect — two islands of area 1" }
+  ],
+  edgeCases: [
+    { case: "No land at all", handling: "The <code>if (grid[r][c] == 1)</code> guard in the outer loop never fires, so <code>area</code> is never called and <code>best</code> is returned as its initial <code>0</code>. No empty-grid special case is needed." },
+    { case: "Forgetting to sink the cell <em>before</em> recursing", handling: "This is the real trap. <code>grid[r][c] = 0</code> sits on the line above the four recursive calls for a reason: if you recursed first and sank afterwards, the call for <code>(r+1, c)</code> would immediately recurse back into <code>(r, c)</code> — still a <code>1</code> — and the two cells would bounce forever until a <code>StackOverflowError</code>. Even with a separate <code>visited</code> array, marking after the recursion instead of before produces the same infinite ping-pong." },
+    { case: "The whole grid is one island", handling: "A single DFS from (0,0) sinks all <code>rows &times; cols</code> cells, and the recursion depth grows with the island, so a 50&times;50 solid grid means 2500 nested frames. That is the real space cost — the JVM stack, not any auxiliary structure." },
+    { case: "The outer scan revisiting an already-counted island", handling: "It cannot double-count, because sinking mutated those cells to <code>0</code>. When the scan later walks over (1,1) or (2,2) they read as water, so <code>if (grid[r][c] == 1)</code> is false and no second DFS starts. Sinking is what makes each cell contribute to exactly one island's area." },
+    { case: "The input grid is destroyed", handling: "By the time the method returns, every <code>1</code> has become a <code>0</code> — the algorithm trades the caller's grid for its visited-set. That is deliberate here (it is what keeps space at O(1) auxiliary), but a caller who needs the grid afterwards must pass a copy." }
+  ],
+  keyInsight: "The natural first instinct is a shared counter that the DFS increments as it walks, but the cleaner formulation is that the DFS <em>returns</em> the area it found: one for the cell you are standing on, plus whatever the four neighbours report back. That turns \"measure this blob\" into a pure recursive value with no mutable state to thread around, and the base case (out of bounds, or not land) simply returns <code>0</code>. The second half of the insight is that sinking each cell to <code>0</code> on the way in serves as the visited-marker, so every land cell is consumed by exactly one island — which is precisely why a plain scan over the whole grid, restarting a DFS at every remaining <code>1</code>, visits each cell only a constant number of times.",
+  bruteForce: {
+    approach: "For every land cell, run a fresh flood fill with its own private visited set to measure the island containing it, then take the maximum over all those measurements. Correct, but every cell of an island re-measures that entire island from scratch.",
+    complexity: "O((m &middot; n)<sup>2</sup>) — up to m&middot;n starting cells, each triggering a flood fill that can touch all m&middot;n cells, plus a fresh m&middot;n visited array allocated per start."
+  },
+  approach: "Scan the grid once; whenever a cell holds a <code>1</code>, call <code>area(grid, r, c)</code>, which returns the size of the island containing that cell, and keep a running maximum. Inside <code>area</code>, the first thing that happens after the bounds/water guard is <code>grid[r][c] = 0</code> — the cell is sunk <em>before</em> any recursion, which both prevents revisiting it and guarantees the four recursive calls can never come back through it. The return value is then literally <code>1 + area(down) + area(up) + area(right) + area(left)</code>, so each frame contributes exactly one to the total and the sum telescopes up the call stack into the island's size. The invariant that makes the whole thing linear is: <em>once a cell has been visited it is water</em>, so the union of all islands measured so far exactly equals the set of cells already sunk, and no cell is ever counted twice. The outer scan therefore does not need to know which cells belong to which island — the grid itself is the bookkeeping.",
+  complexity: {
+    time: "O(m &middot; n)",
+    space: "O(m &middot; n)",
+    explanation: "Every cell is examined by the outer scan once, and sunk by a DFS at most once, so the total work is linear in the number of cells. Space is the recursion stack, which in the worst case (one snake-shaped island covering the grid) nests once per cell; no auxiliary visited array is allocated because the grid is mutated in place."
+  },
+  panels: [
+    { id: "grid", type: "grid", label: "grid — 1 is land, 0 is water; cells are sunk to 0 as the DFS consumes them" },
+    { id: "state", type: "map", label: "best so far, and the value each DFS frame returns" }
+  ],
+  steps: [
+    { description: "Input grid. best = 0. The outer scan walks row by row looking for the first 1; (0,0) and (0,1) are water, so it moves on.",
+      panels: {
+        grid: { values: [[0,0,1,0],[1,1,0,0],[0,1,1,0],[0,0,0,1]], highlight: ["0,0"] },
+        state: { entries: [{key:"best", value:0}] } } },
+    { description: "Scan hits land at (0,2). Call area(0,2): sink it to 0, then probe all four neighbours — (1,2) is water, (0,1) and (0,3) are water, up is out of bounds. All four return 0, so this frame returns 1 + 0 + 0 + 0 + 0 = 1. best = 1.",
+      panels: {
+        grid: { values: [[0,0,0,0],[1,1,0,0],[0,1,1,0],[0,0,0,1]], matched: ["0,2"] },
+        state: { entries: [{key:"area(0,2)", value:1}, {key:"best", value:1, matched:true}] } } },
+    { description: "The scan continues and hits land at (1,0). Sink it immediately — that is what stops the neighbours recursing back into it. Down (2,0) is water, up (0,0) is water, left is out of bounds; right (1,1) is land, so recurse there.",
+      panels: {
+        grid: { values: [[0,0,0,0],[0,1,0,0],[0,1,1,0],[0,0,0,1]], highlight: ["1,0"] },
+        state: { entries: [{key:"best", value:1}, {key:"in DFS from", value:"(1,0)"}] } } },
+    { description: "Sink (1,1). Its first direction is down to (2,1), which is land — recurse and sink that too. Note (1,0) is already 0, so when (1,1) later probes left it just reads water and returns 0.",
+      panels: {
+        grid: { values: [[0,0,0,0],[0,0,0,0],[0,0,1,0],[0,0,0,1]], highlight: ["2,1"], matched: ["1,0","1,1"] },
+        state: { entries: [{key:"best", value:1}, {key:"sunk so far", value:"(1,0) (1,1) (2,1)"}] } } },
+    { description: "From (2,1): down (3,1) is water, up (1,1) is already sunk, left (2,0) is water — but right (2,2) is land. Sink it; all four of its own neighbours are water or out of bounds, so area(2,2) returns 1. That makes area(2,1) = 1 + 0 + 0 + 1 + 0 = 2.",
+      panels: {
+        grid: { values: [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,1]], highlight: ["2,2"], matched: ["1,0","1,1","2,1"] },
+        state: { entries: [{key:"best", value:1}, {key:"area(2,2)", value:1}, {key:"area(2,1)", value:2}] } } },
+    { description: "The sum telescopes back up the stack: area(1,1) = 1 + area(2,1)=2 = 3, then area(1,0) = 1 + area(1,1)=3 = 4. The staircase island has area 4, so best = max(1, 4) = 4.",
+      panels: {
+        grid: { values: [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,1]], matched: ["1,0","1,1","2,1","2,2"] },
+        state: { entries: [{key:"area(2,1)", value:2}, {key:"area(1,1)", value:3}, {key:"area(1,0)", value:4}, {key:"best", value:4, matched:true}] } } },
+    { description: "The scan resumes. It walks straight over (1,1), (2,1) and (2,2) — they read as 0 now, so no second DFS starts and nothing is double-counted. The last remaining 1 is (3,3): area(3,3) = 1, which does not beat best.",
+      panels: {
+        grid: { values: [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], matched: ["3,3"] },
+        state: { entries: [{key:"area(3,3)", value:1}, {key:"best", value:4, matched:true}] } } },
+    { description: "Scan complete — the entire grid is water, meaning every land cell was consumed by exactly one island. Three islands were measured (1, 4, 1), so the answer is 4.",
+      panels: {
+        grid: { values: [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]] },
+        state: { entries: [{key:"islands measured", value:"1, 4, 1"}, {key:"answer", value:4, matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

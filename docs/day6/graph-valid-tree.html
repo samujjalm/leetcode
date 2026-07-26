@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>89. Graph Valid Tree — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "89. Graph Valid Tree",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "Given <code>n</code> nodes labelled 0 to n-1 and a list of undirected <code>edges</code>, decide whether they form a valid tree. A tree must be both <em>connected</em> &mdash; one single piece, every node reachable from every other &mdash; and <em>acyclic</em>, with no edge closing a loop. In other words, on exactly n nodes those two separate conditions collapse into one edge count plus one cycle check.",
+  constraints: [
+    "1 &le; n &le; 2000",
+    "0 &le; edges.length &le; 5000",
+    "edges[i].length == 2, and 0 &le; edges[i][0], edges[i][1] &lt; n",
+    "No duplicate edges and no self-loops"
+  ],
+  examples: [
+    { input: "n = 5, edges = [[0,1],[0,2],[0,3],[1,4]]", output: "true", note: "4 edges is exactly 5-1, and no edge ever joins two nodes that already share a root &mdash; so it is acyclic, and with n-1 edges that forces connected" },
+    { input: "n = 5, edges = [[0,1],[1,2],[2,3],[1,3],[1,4]]", output: "false", note: "5 edges on 5 nodes is one too many, so the count gate rejects it immediately, before a single union runs. The surplus edge 1-3 closes the triangle 1-2-3" },
+    { input: "n = 4, edges = [[0,1],[2,3]]", output: "false", note: "no cycle anywhere, but only 2 edges where 3 are needed &mdash; this is two disjoint pairs, a forest rather than a tree" },
+    { input: "n = 1, edges = []", output: "true", note: "0 == 1-1, so a lone node passes the count gate and the union loop never runs. A single node with no edges is a perfectly valid tree" }
+  ],
+  edgeCases: [
+    { case: "n = 1 with no edges", handling: "<code>edges.length</code> is 0 and <code>n - 1</code> is 0, so the count gate passes, the <code>for</code> loop body never executes, and the method returns true. There is no special case in the code &mdash; the arithmetic just happens to be right." },
+    { case: "Cycle check without the edge count (the real trap)", handling: "Delete the <code>edges.length != n - 1</code> line and keep only the union-find cycle detection, and <code>n = 4, edges = [[0,1],[2,3]]</code> returns true: 0-1 and 2-3 are two independent unions, no root is ever repeated, no cycle is found. But this is a forest of two components, not a tree. Cycle-freeness alone never proves connectivity, and the verified answer is false." },
+    { case: "Edge count without the cycle check (the other half of the trap)", handling: "Keep only the count gate and <code>n = 4, edges = [[0,1],[1,2],[0,2]]</code> returns true, because 3 edges is exactly n-1. But those three edges form a triangle on 0, 1, 2 and leave node 3 completely stranded. Neither test suffices alone; together they do, because with the budget fixed at n-1 edges, any edge spent closing a cycle is an edge missing from somewhere else." },
+    { case: "Too many edges", handling: "<code>n = 5</code> with 5 edges is rejected on the very first line, before <code>parent</code> is even allocated. Any graph with more than n-1 edges must contain a cycle, so there is genuinely nothing left to check &mdash; this is a correctness shortcut, not just an optimisation." },
+    { case: "<code>find</code> mutates <code>parent</code> while merely reading it", handling: "Path compression means a lookup changes the array: <code>parent[node] = parent[parent[node]]</code>. Hand-tracing edge [0,3] in the first example, <code>find(parent, 0)</code> rewrites <code>parent[0]</code> from 1 to 2 <em>before</em> any union happens, turning [1,2,2,3,4] into [2,2,2,3,4]. Roots are unchanged so correctness is untouched, but if you trace expecting reads to be side-effect-free, your array will silently stop matching what the code holds." }
+  ],
+  keyInsight: "A tree sits at the exact tipping point between too few edges and too many: connected-and-acyclic on n nodes forces precisely n-1 edges, and &mdash; the direction worth internalising &mdash; precisely n-1 edges plus acyclic forces connected. Once the count is pinned at n-1, every edge wasted on a cycle is an edge not spent connecting something, so a cycle <em>guarantees</em> a stranded piece elsewhere. That is why you do not need two traversals, one for connectivity and one for cycles: check the count once, then only rule out cycles, which union-find does in a single pass without ever building an adjacency list.",
+  bruteForce: {
+    approach: "Build an adjacency list, run a DFS or BFS from node 0 while tracking the node you arrived from so you do not mistake the edge you came in on for a cycle, flag a cycle whenever you reach an already-visited node that is not that parent, and finally confirm the traversal visited all n nodes to prove connectivity.",
+    complexity: "O(V + E) time and O(V + E) space &mdash; the same asymptotics, but it needs the full adjacency list, a visited array, a recursion stack, the fiddly parent-tracking rule (which quietly breaks on duplicate edges), and two separate conclusions instead of one."
+  },
+  approach: "Gate on arithmetic first: if <code>edges.length != n - 1</code> return false immediately, with no data structure allocated at all. Past that gate, connectivity and acyclicity are the same question, so one union-find pass answers it. Initialise <code>parent[i] = i</code> so every node is its own single-node component, then for each edge resolve both endpoints to their roots: different roots mean the edge genuinely merges two components, so record <code>parent[rootA] = rootB</code> and continue; equal roots mean both endpoints were already connected, so this edge closes a cycle and the answer is false. The invariant is that <em>after k conflict-free edges the nodes form exactly n - k components</em>, so surviving all n-1 edges leaves exactly one component &mdash; connected by construction, with no separate traversal needed. <code>find</code> uses path compression (<code>parent[node] = parent[parent[node]]</code>), halving each chain it walks so later lookups are effectively constant time.",
+  complexity: {
+    time: "O(n + E &middot; &alpha;(n)) &asymp; O(n)",
+    space: "O(n)",
+    explanation: "Initialising <code>parent</code> is O(n), and each of the E = n-1 edges performs two path-compressed <code>find</code> calls whose amortised cost is the inverse-Ackermann function &alpha;(n) &mdash; below 5 for any n that fits in memory, so effectively constant. Space is a single <code>int[n]</code>: unlike the DFS solution there is no adjacency list, no visited array, and no recursion stack."
+  },
+  panels: [
+    { id: "graph", type: "graph", label: "the undirected graph — highlighted edges have already been unioned" },
+    { id: "parent", type: "array", label: "parent[i] — i's direct parent (i pointing at itself means 'I am a root')" }
+  ],
+  steps: [
+    { description: "n=5, edges=[[0,1],[0,2],[0,3],[1,4]]. First gate: a tree on 5 nodes needs exactly 4 edges, and we have 4 — so the count check passes and all that remains is ruling out cycles. Initialise parent[i] = i: five separate one-node components, each its own root.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:124,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:248,y:66},{id:4,val:4,x:0,y:132}], edges:[{from:0,to:1},{from:0,to:2},{from:0,to:3},{from:1,to:4}] } },
+        parent: { values:[0,1,2,3,4] } } },
+    { description: "Edge [0,1]: find(0) = 0 and find(1) = 1. Different roots, so this edge merges two genuinely separate components — not a cycle. Union by pointing 0's root at 1's: parent[0] = 1, giving [1,1,2,3,4]. Four components remain.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:124,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:248,y:66},{id:4,val:4,x:0,y:132}], edges:[{from:0,to:1,active:true},{from:0,to:2},{from:0,to:3},{from:1,to:4}] }, highlight:[0,1] },
+        parent: { values:[1,1,2,3,4], highlight:[0], pointers:[{index:0,label:"parent[0] = 1"}] } } },
+    { description: "Edge [0,2]: find(0) now walks 0 → 1 and stops at root 1; find(2) = 2. Different roots again, so union: parent[1] = 2, giving [1,2,2,3,4]. The set {0, 1, 2} now hangs under root 2.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:124,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:248,y:66},{id:4,val:4,x:0,y:132}], edges:[{from:0,to:1,active:true},{from:0,to:2,active:true},{from:0,to:3},{from:1,to:4}] }, highlight:[0,1,2] },
+        parent: { values:[1,2,2,3,4], highlight:[1], pointers:[{index:1,label:"parent[1] = 2"}] } } },
+    { description: "Edge [0,3]: find(0) walks 0 → 1 → 2, and on the way path compression rewrites parent[0] from 1 to 2 — so the array becomes [2,2,2,3,4] BEFORE any union happens. That is a read with a side effect. Root is 2, find(3) = 3, they differ, so parent[2] = 3 → [2,2,3,3,4].",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:124,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:248,y:66},{id:4,val:4,x:0,y:132}], edges:[{from:0,to:1,active:true},{from:0,to:2,active:true},{from:0,to:3,active:true},{from:1,to:4}] }, highlight:[0,1,2,3] },
+        parent: { values:[2,2,3,3,4], highlight:[2], pointers:[{index:0,label:"compressed to 2"},{index:2,label:"parent[2] = 3"}] } } },
+    { description: "Edge [1,4]: find(1) walks 1 → 2 → 3, compressing parent[1] to 3 along the way, and stops at root 3. find(4) = 4. Different roots once more, so parent[3] = 4 → [2,3,3,4,4]. All four edges have now been consumed.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:124,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:248,y:66},{id:4,val:4,x:0,y:132}], edges:[{from:0,to:1,active:true},{from:0,to:2,active:true},{from:0,to:3,active:true},{from:1,to:4,active:true}] }, highlight:[0,1,2,3,4] },
+        parent: { values:[2,3,3,4,4], highlight:[3], pointers:[{index:1,label:"compressed to 3"},{index:3,label:"parent[3] = 4"}] } } },
+    { description: "All 4 edges processed and not one of them found its endpoints already sharing a root — so there is no cycle. Combined with the exactly-n-1 edge count, that forces a single component: 4 successful merges took 5 components down to 1. Return true, this is a valid tree.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:124,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:248,y:66},{id:4,val:4,x:0,y:132}], edges:[{from:0,to:1,active:true},{from:0,to:2,active:true},{from:0,to:3,active:true},{from:1,to:4,active:true}] }, matched:[0,1,2,3,4] },
+        parent: { values:[2,3,3,4,4], matched:[0,1,2,3,4], pointers:[{index:4,label:"single root"}] } } },
+    { description: "Contrast — a cycle the count gate cannot see: n=4, edges=[[0,1],[1,2],[0,2]]. Three edges is exactly n-1, so the gate passes. Unions [0,1] then [1,2] give parent=[1,2,2,3]. Now edge [0,2]: find(0) compresses to root 2 and find(2) = 2 — the SAME root, so this edge closes a triangle and we return false. Look at node 3: it is stranded. With only n-1 edges to spend, the cycle stole the edge that should have reached it.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:124,y:0},{id:2,val:2,x:62,y:66},{id:3,val:3,x:200,y:66}], edges:[{from:0,to:1,active:true},{from:1,to:2,active:true},{from:0,to:2,active:true}] }, matched:[0,1,2], highlight:[3], pointers:[{index:3,label:"isolated!"}] },
+        parent: { values:[2,2,2,3], matched:[0,1,2], pointers:[{index:0,label:"root 2"},{index:2,label:"root 2 — cycle"},{index:3,label:"still alone"}] } } },
+    { description: "Contrast — a cycle-free graph the count gate rejects: n=4, edges=[[0,1],[2,3]]. Two disjoint pairs, no cycle anywhere, but 2 != 4-1, so the very first line returns false and parent is never even allocated. This is exactly the input a cycle-check-only solution would wrongly accept. Final answers: [[0,1],[0,2],[0,3],[1,4]] on 5 nodes is a valid tree → true, while both the triangle-plus-stranded-node and this two-component forest are false.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:86,y:0},{id:2,val:2,x:210,y:0},{id:3,val:3,x:296,y:0}], edges:[{from:0,to:1,active:true},{from:2,to:3,active:true}] }, highlight:[0,1,2,3] },
+        parent: { values:[] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

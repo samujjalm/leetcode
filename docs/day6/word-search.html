@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>76. Word Search — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "76. Word Search",
+  category: "Backtracking",
+  difficulty: "Medium",
+  statement: "Given an <code>m x n</code> grid of characters and a <code>word</code>, return <code>true</code> if the word can be spelled by walking through adjacent cells — up, down, left, or right — where the same cell may not be used twice in one spelling. In other words, you are looking for a <em>path</em> through the grid whose letters read out the word, and the path is not allowed to cross itself.",
+  constraints: [
+    "1 &le; m, n &le; 6",
+    "1 &le; word.length &le; 15",
+    "board and word contain only English letters",
+    "Adjacency is the 4 cardinal directions only — never diagonal"
+  ],
+  examples: [
+    { input: "board = [[A,B,C,E],[S,F,C,S],[A,D,E,E]], word = \"ABCCED\"", output: "true", note: "the path (0,0)→(0,1)→(0,2)→(1,2)→(2,2)→(2,1) spells A-B-C-C-E-D, and no cell repeats" },
+    { input: "board = [[A,B,C,E],[S,F,C,S],[A,D,E,E]], word = \"SEE\"", output: "true", note: "(1,3)→(2,3)→(2,2) spells S-E-E; the two E's are two different cells, which is allowed" },
+    { input: "board = [[A,B,C,E],[S,F,C,S],[A,D,E,E]], word = \"ABCB\"", output: "false", note: "the only B is at (0,1), already used as the second letter — reusing it is forbidden, so there is no legal path" }
+  ],
+  edgeCases: [
+    { case: "Forgetting to restore the cell on the way out", handling: "This is the trap. <code>board[r][c] = original</code> after the four recursive calls is what makes the blanking <em>path-local</em>. Drop it and every visited cell stays <code>'#'</code> forever: the very next sibling branch, the next starting cell in the double loop, and any later call on the same board all see a corrupted grid and report false. Worse, the caller's array is silently mutated — the method is supposed to leave the board exactly as it found it, which the verified trace confirms (the board prints back as <code>ABCE|SFCS|ADEE</code> after returning true)." },
+    { case: "Reusing a cell inside one path", handling: "Without the temporary <code>'#'</code>, \"ABCB\" would wrongly return true by stepping back onto the B at (0,1). With it, that step hits <code>board[0][1] != 'B'</code> because the cell currently reads <code>'#'</code>, and the branch dies — exactly what the real trace shows." },
+    { case: "Single-character word, e.g. \"A\"", handling: "Note the order of the two base checks: <code>index == word.length()</code> is tested <em>before</em> the bounds check. So after matching the only letter, the immediate recursive call with <code>index = 1</code> returns true no matter where it lands — even off the edge of the board. That ordering is not an accident; it is what lets a word end at a border cell." },
+    { case: "Word longer than the whole board, or a letter that appears nowhere", handling: "No special case is needed. Every path eventually runs out of matching neighbours, each branch returns false, the outer double loop exhausts all starting cells, and <code>exist</code> falls through to <code>return false</code>." },
+    { case: "The <code>'#'</code> sentinel colliding with real data", handling: "Blanking works only because <code>'#'</code> can never appear in the board or the word (letters only, per the constraints). If the board could contain <code>'#'</code>, a genuine <code>'#'</code> cell would look visited; a separate boolean <code>visited</code> grid would then be required instead." }
+  ],
+  keyInsight: "Spelling a word is a walk, and the only thing that separates a legal walk from an illegal one is \"have I already stood on this square?\" — so the whole problem is remembering the <em>current path</em>, not everything ever visited. The trick is that the board itself can store that memory: overwrite the cell with a character that can never match anything, and the recursion physically cannot step back onto it. Because the marker has to mean \"on the path I am walking right now\" and not \"seen at some point\", it must be undone the instant that path is abandoned. Set-on-the-way-in, restore-on-the-way-out is the entire backtracking pattern in two lines.",
+  bruteForce: {
+    approach: "Enumerate every self-avoiding path of length <code>word.length()</code> starting from every cell — generate the whole path first, then read off its letters and compare to the word. Nothing is rejected early, so a path whose <em>first</em> letter is already wrong is still extended to full length before being thrown away.",
+    complexity: "O(m &middot; n &middot; 4<sup>L</sup>) with no pruning and an extra O(L) comparison per path — astronomically wasteful, since the overwhelming majority of paths are doomed at their first character."
+  },
+  approach: "Try to start the word at every cell, and from each start run a DFS that consumes one character per step. The DFS returns false immediately if it walks off the grid or if the current cell does not equal <code>word.charAt(index)</code>, which is the pruning: a mismatched prefix is abandoned at once rather than extended. When a cell does match, it is overwritten with <code>'#'</code> before recursing into the four neighbours, so the invariant holds that <em>the cells currently reading <code>'#'</code> are exactly the cells on the path being explored</em> — which makes \"no cell twice\" a consequence of the ordinary character comparison rather than a separate check. The four calls are combined with <code>||</code>, so the first direction that succeeds short-circuits the rest. Whatever the outcome, the cell is written back to its original letter, restoring the invariant for the parent frame and leaving the board pristine for every other path. Success is detected by <code>index == word.length()</code>, meaning all characters were consumed.",
+  complexity: {
+    time: "O(m &middot; n &middot; 4<sup>L</sup>)",
+    space: "O(L)",
+    explanation: "L = word.length(). Each of the m &middot; n cells can start a search, and each step branches into 4 neighbours (really at most 3, since the cell just left is blanked). Space is only the recursion stack, at most L frames deep — the visited set costs nothing extra because it lives inside the board."
+  },
+  panels: [
+    { id: "board", type: "grid", label: "board — '#' marks cells on the current path" },
+    { id: "word", type: "array", label: "word = ABCCED — pointer shows the index being matched" }
+  ],
+  steps: [
+    { description: "Searching for \"ABCCED\". The outer loop tries every cell as a starting point; the first one, (0,0), holds 'A' which matches word[0].",
+      panels: {
+        board: { values: [["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], highlight: ["0,0"] },
+        word: { values: ["A","B","C","C","E","D"], highlight: [0], pointers: [{ index: 0, label: "index 0" }] } } },
+    { description: "(0,0) matched, so blank it to '#' and recurse. Down first: (1,0) is 'S', not 'B' — dead. Up is off the grid. Right: (0,1) is 'B' and matches word[1].",
+      panels: {
+        board: { values: [["#","B","C","E"],["S","F","C","S"],["A","D","E","E"]], matched: ["0,0"], highlight: ["0,1"] },
+        word: { values: ["A","B","C","C","E","D"], matched: [0], highlight: [1], pointers: [{ index: 1, label: "index 1" }] } } },
+    { description: "Blank (0,1) too. Down is 'F', up is off-grid, so go right again: (0,2) is 'C' and matches word[2]. Two cells now read '#', and they are exactly the path so far.",
+      panels: {
+        board: { values: [["#","#","C","E"],["S","F","C","S"],["A","D","E","E"]], matched: ["0,0","0,1"], highlight: ["0,2"] },
+        word: { values: ["A","B","C","C","E","D"], matched: [0,1], highlight: [2], pointers: [{ index: 2, label: "index 2" }] } } },
+    { description: "Blank (0,2). Now the first direction tried is down, and (1,2) is 'C' — matching word[3], the second C. The word bends downward here.",
+      panels: {
+        board: { values: [["#","#","#","E"],["S","F","C","S"],["A","D","E","E"]], matched: ["0,0","0,1","0,2"], highlight: ["1,2"] },
+        word: { values: ["A","B","C","C","E","D"], matched: [0,1,2], highlight: [3], pointers: [{ index: 3, label: "index 3" }] } } },
+    { description: "Blank (1,2) and go down again: (2,2) is 'E', matching word[4]. Four cells are blanked — the trail behind the search.",
+      panels: {
+        board: { values: [["#","#","#","E"],["S","F","#","S"],["A","D","E","E"]], matched: ["0,0","0,1","0,2","1,2"], highlight: ["2,2"] },
+        word: { values: ["A","B","C","C","E","D"], matched: [0,1,2,3], highlight: [4], pointers: [{ index: 4, label: "index 4" }] } } },
+    { description: "Blank (2,2). Looking for 'D': down is off-grid; up is (1,2) which reads '#', so the search cannot walk back over the C it just used; right is 'E'. Left, (2,1), is 'D' — matches word[5].",
+      panels: {
+        board: { values: [["#","#","#","E"],["S","F","#","S"],["A","D","#","E"]], matched: ["0,0","0,1","0,2","1,2","2,2"], highlight: ["2,1"] },
+        word: { values: ["A","B","C","C","E","D"], matched: [0,1,2,3,4], highlight: [5], pointers: [{ index: 5, label: "index 5" }] } } },
+    { description: "Blank (2,1) and recurse with index = 6. That equals word.length(), so the very first base check fires and returns true — every character was consumed by a distinct cell.",
+      panels: {
+        board: { values: [["#","#","#","E"],["S","F","#","S"],["A","#","#","E"]], matched: ["0,0","0,1","0,2","1,2","2,2","2,1"] },
+        word: { values: ["A","B","C","C","E","D"], matched: [0,1,2,3,4,5], pointers: [{ index: 5, label: "all 6 matched" }] } } },
+    { description: "The true bubbles up through the || chain, and on the way out each frame runs board[r][c] = original — so all six '#' become letters again and the board is byte-for-byte what it was. exist(board, \"ABCCED\") returns true.",
+      panels: {
+        board: { values: [["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], matched: ["0,0","0,1","0,2","1,2","2,2","2,1"] },
+        word: { values: ["A","B","C","C","E","D"], matched: [0,1,2,3,4,5], pointers: [{ index: 5, label: "answer: true" }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

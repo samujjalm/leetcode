@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Day 3 — Binary Search & Linked Lists | NeetCode 150</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card-bg: #ffffff;
+    --fg: #1a1a1a;
+    --muted: #6b7280;
+    --border: #e2e5ea;
+    --shadow: rgba(15, 23, 42, 0.08);
+    --shadow-hover: rgba(99, 102, 241, 0.22);
+    --num: #8b5cf6;
+    --easy-bg: #d1fae5;
+    --easy-fg: #065f46;
+    --med-bg: #fef3c7;
+    --med-fg: #92400e;
+    --hard-bg: #fee2e2;
+    --hard-fg: #991b1b;
+    --group-fg: #4b5563;
+    --group-rule: #d8dce3;
+    --chip-bg: #eef0f4;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161b;
+      --card-bg: #1c1f26;
+      --fg: #e8e8e8;
+      --muted: #9aa0a6;
+      --border: #2e333d;
+      --shadow: rgba(0, 0, 0, 0.4);
+      --shadow-hover: rgba(167, 139, 250, 0.28);
+      --num: #a78bfa;
+      --easy-bg: #14532d;
+      --easy-fg: #86efac;
+      --med-bg: #422006;
+      --med-fg: #fcd34d;
+      --hard-bg: #4c1111;
+      --hard-fg: #fca5a5;
+      --group-fg: #c8cdd6;
+      --group-rule: #333944;
+      --chip-bg: #262b34;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    margin: 0;
+    padding: 2rem 1rem 4rem;
+    line-height: 1.6;
+  }
+
+  .wrap { max-width: 960px; margin: 0 auto; }
+
+  header.hero {
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 1.6rem 1.75rem;
+    margin-bottom: 1.6rem;
+    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.25);
+  }
+
+  header.hero h1 { margin: 0 0 0.35rem; font-size: 1.85rem; line-height: 1.2; }
+  header.hero p { margin: 0; font-size: 0.95rem; opacity: 0.92; }
+
+  .counts { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.9rem; }
+  .counts span {
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  h2.group {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    font-size: 0.86rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--group-fg);
+    margin: 1.9rem 0 0.85rem;
+  }
+
+  h2.group::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--group-rule);
+  }
+
+  h2.group .tally {
+    background: var(--chip-bg);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 1px 10px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: none;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 0.85rem;
+  }
+
+  a.card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 0.9rem 1rem;
+    text-decoration: none;
+    color: inherit;
+    box-shadow: 0 1px 3px var(--shadow);
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+  }
+
+  a.card:hover,
+  a.card:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--num);
+    box-shadow: 0 8px 20px var(--shadow-hover);
+    outline: none;
+  }
+
+  .num {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--num);
+    min-width: 1.8rem;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .body { min-width: 0; }
+  .name { font-weight: 650; font-size: 0.97rem; line-height: 1.35; }
+
+  .meta { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.4rem; }
+
+  .diff {
+    display: inline-block;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .diff.easy { background: var(--easy-bg); color: var(--easy-fg); }
+  .diff.medium { background: var(--med-bg); color: var(--med-fg); }
+  .diff.hard { background: var(--hard-bg); color: var(--hard-fg); }
+
+  .cat {
+    display: inline-block;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: var(--chip-bg);
+    color: var(--muted);
+  }
+
+  footer {
+    margin-top: 2.4rem;
+    color: var(--muted);
+    font-size: 0.83rem;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>Day 3 &mdash; Binary Search &amp; Linked Lists</h1>
+    <p>NeetCode 150, problems 31&ndash;45: binary search on rotated arrays and partition points, then pointer surgery on linked lists &mdash; reversal, slow/fast cycle detection, dummy heads and heap-driven merges.</p>
+    <div class="counts">
+      <span>15 problems</span>
+      <span>3 Easy</span>
+      <span>9 Medium</span>
+      <span>3 Hard</span>
+      <span>2 categories</span>
+    </div>
+  </header>
+
+  <h2 class="group">Binary Search <span class="tally">31&ndash;34</span></h2>
+  <div class="grid">
+    <a class="card" href="find-minimum-in-rotated-sorted-array.html">
+      <div class="num">31</div>
+      <div class="body">
+        <div class="name">Find Minimum in Rotated Sorted Array</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Binary Search</span></div>
+      </div>
+    </a>
+    <a class="card" href="search-in-rotated-sorted-array.html">
+      <div class="num">32</div>
+      <div class="body">
+        <div class="name">Search in Rotated Sorted Array</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Binary Search</span></div>
+      </div>
+    </a>
+    <a class="card" href="time-based-key-value-store.html">
+      <div class="num">33</div>
+      <div class="body">
+        <div class="name">Time Based Key-Value Store</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Binary Search</span></div>
+      </div>
+    </a>
+    <a class="card" href="median-of-two-sorted-arrays.html">
+      <div class="num">34</div>
+      <div class="body">
+        <div class="name">Median of Two Sorted Arrays</div>
+        <div class="meta"><span class="diff hard">Hard</span><span class="cat">Binary Search</span></div>
+      </div>
+    </a>
+  </div>
+
+  <h2 class="group">Linked List <span class="tally">35&ndash;45</span></h2>
+  <div class="grid">
+    <a class="card" href="reverse-linked-list.html">
+      <div class="num">35</div>
+      <div class="body">
+        <div class="name">Reverse Linked List</div>
+        <div class="meta"><span class="diff easy">Easy</span><span class="cat">Linked List</span></div>
+      </div>
+    </a>
+    <a class="card" href="merge-two-sorted-lists.html">
+      <div class="num">36</div>
+      <div class="body">
+        <div class="name">Merge Two Sorted Lists</div>
+        <div class="meta"><span class="diff easy">Easy</span><span class="cat">Linked List</span></div>
+      </div>
+    </a>
+    <a class="card" href="reorder-list.html">
+      <div class="num">37</div>
+      <div class="body">
+        <div class="name">Reorder List</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Linked List</span></div>
+      </div>
+    </a>
+    <a class="card" href="remove-nth-node-from-end-of-list.html">
+      <div class="num">38</div>
+      <div class="body">
+        <div class="name">Remove Nth Node From End of List</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Linked List</span></div>
+      </div>
+    </a>
+    <a class="card" href="copy-list-with-random-pointer.html">
+      <div class="num">39</div>
+      <div class="body">
+        <div class="name">Copy List with Random Pointer</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Linked List</span></div>
+      </div>
+    </a>
+    <a class="card" href="add-two-numbers.html">
+      <div class="num">40</div>
+      <div class="body">
+        <div class="name">Add Two Numbers</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Linked List</span></div>
+      </div>
+    </a>
+    <a class="card" href="linked-list-cycle.html">
+      <div class="num">41</div>
+      <div class="body">
+        <div class="name">Linked List Cycle</div>
+        <div class="meta"><span class="diff easy">Easy</span><span class="cat">Linked List</span></div>
+      </div>
+    </a>
+    <a class="card" href="find-the-duplicate-number.html">
+      <div class="num">42</div>
+      <div class="body">
+        <div class="name">Find the Duplicate Number</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Linked List</span></div>
+      </div>
+    </a>
+    <a class="card" href="lru-cache.html">
+      <div class="num">43</div>
+      <div class="body">
+        <div class="name">LRU Cache</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Linked List</span></div>
+      </div>
+    </a>
+    <a class="card" href="merge-k-sorted-lists.html">
+      <div class="num">44</div>
+      <div class="body">
+        <div class="name">Merge K Sorted Lists</div>
+        <div class="meta"><span class="diff hard">Hard</span><span class="cat">Linked List</span></div>
+      </div>
+    </a>
+    <a class="card" href="reverse-nodes-in-k-group.html">
+      <div class="num">45</div>
+      <div class="body">
+        <div class="name">Reverse Nodes in K Group</div>
+        <div class="meta"><span class="diff hard">Hard</span><span class="cat">Linked List</span></div>
+      </div>
+    </a>
+  </div>
+
+  <footer>Each page has the problem, worked examples, edge cases, and an interactive step-by-step walkthrough.</footer>
+</div>
+</body>
+</html>

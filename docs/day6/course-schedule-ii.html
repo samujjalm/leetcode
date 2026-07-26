@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>88. Course Schedule II — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "88. Course Schedule II",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "You must take <code>numCourses</code> courses labelled 0 to numCourses-1, and each pair <code>[a, b]</code> in <code>prerequisites</code> means course b must be finished before course a. Return any order that lets you finish everything, or an empty array if no such order exists. In other words, produce a <em>topological ordering</em> of the prerequisite graph &mdash; Course Schedule asked only whether one exists, and this asks you to hand one over.",
+  constraints: [
+    "1 &le; numCourses &le; 2000",
+    "0 &le; prerequisites.length &le; numCourses * (numCourses - 1)",
+    "prerequisites[i].length == 2, and all pairs are distinct",
+    "Any valid order is accepted &mdash; there is usually more than one"
+  ],
+  examples: [
+    { input: "numCourses = 2, prerequisites = [[1,0]]", output: "[0, 1]", note: "course 1 needs course 0, so 0 must come first &mdash; and it does, because 0 is the only course whose in-degree starts at 0" },
+    { input: "numCourses = 4, prerequisites = [[1,0],[2,0],[3,1],[3,2]]", output: "[0, 1, 2, 3]", note: "a diamond: 0 unlocks both 1 and 2, and 3 needs both of them. Course 3 only enters the queue after its <em>second</em> prerequisite is taken, which is exactly what the in-degree counter tracks" },
+    { input: "numCourses = 2, prerequisites = [[1,0],[0,1]]", output: "[]", note: "each course needs the other, so neither ever reaches in-degree 0. The queue starts empty, the loop never runs, and the empty array reports 'impossible'" },
+    { input: "numCourses = 3, prerequisites = []", output: "[0, 1, 2]", note: "no constraints at all, so all three courses seed the queue on the initial scan and drain out in ascending order" }
+  ],
+  edgeCases: [
+    { case: "No prerequisites", handling: "Every in-degree is 0, so the seeding loop pushes all of 0..n-1 and the main loop simply drains the queue. <code>placed</code> reaches <code>numCourses</code> and the answer is <code>[0, 1, ..., n-1]</code> with no special-casing anywhere." },
+    { case: "Reversing the edge direction (the real trap)", handling: "<code>pair = [course, prerequisite]</code>, so the code must read <code>graph.get(pair[1]).add(pair[0])</code> and <code>inDegree[pair[0]]++</code> &mdash; the edge runs prerequisite &rarr; course. Swap those indices and the algorithm still runs happily, still terminates, and still returns a full-length array on acyclic input, which is exactly why the bug survives a casual test. It just produces the order <em>backwards</em>: on <code>[[1,0]]</code> you get <code>[1, 0]</code>, taking course 1 before the prerequisite it depends on. Nothing crashes; the answer is simply wrong." },
+    { case: "A cycle anywhere in the graph", handling: "Courses inside a cycle each keep at least one permanently unsatisfied prerequisite, so their in-degree never reaches 0 and they never enter the queue. The loop ends early with <code>placed &lt; numCourses</code>, and the method returns <code>new int[0]</code> &mdash; the empty array, never the partially filled <code>order</code>." },
+    { case: "A self-loop, e.g. [[0,0]]", handling: "Course 0 becomes its own prerequisite: <code>inDegree[0]</code> is 1, and the only thing that could decrement it is taking course 0, which requires it to be in the queue first. It never gets there, so <code>placed</code> stays below <code>numCourses</code> and the answer is the empty array &mdash; the identical code path to any other cycle, with no extra check." },
+    { case: "Several valid orders exist", handling: "After polling course 0 in the diamond, both 1 and 2 are ready, so <code>[0,2,1,3]</code> is just as correct as <code>[0,1,2,3]</code>. Which one appears is decided entirely by the queue: <code>LinkedList</code> is strict FIFO and the seeding scan runs in ascending course order, so this implementation is deterministic &mdash; but a grader must accept any topological order, and swapping the queue for a stack yields a different, equally valid answer." }
+  ],
+  keyInsight: "\"In-degree 0\" is the whole idea: a course with zero unmet prerequisites is takeable <em>right now</em>, and nothing you discover later can un-take it. That makes taking a course a purely local operation &mdash; decrement the in-degree of everything it unlocks, and anything that lands on exactly 0 becomes takeable in turn. A global ordering problem collapses into a queue you drain. Better still, the cycle check comes free: if the queue empties before all n courses are placed, the leftovers are precisely the ones stuck waiting on each other.",
+  bruteForce: {
+    approach: "Repeatedly rescan every remaining course looking for one whose prerequisites have all been taken, append it, mark it taken, and rescan from scratch &mdash; stopping when a full pass finds nothing takeable and reporting failure if courses remain.",
+    complexity: "O(V<sup>2</sup> + V &middot; E). It reaches the right answer, but it re-examines every unplaced course and its whole prerequisite list on each of the n rounds, instead of remembering one integer per course and touching each edge exactly once."
+  },
+  approach: "This is Kahn's algorithm &mdash; a BFS topological sort, and a deliberate contrast with Course Schedule, which used DFS plus a three-state marker only to answer yes/no. Build the adjacency list so edges point <em>prerequisite &rarr; course</em>, and count for each course how many prerequisites it is still waiting on in <code>inDegree</code>. Seed a queue with every course already at in-degree 0, then repeatedly poll one, append it to <code>order</code>, and decrement the in-degree of each course it unlocks; a course dropping to exactly 0 has just had its final prerequisite satisfied, so it joins the queue. The invariant is that <em>anything written into <code>order</code> already has all of its prerequisites earlier in <code>order</code></em>, which is what makes the output a valid schedule rather than merely a permutation. Because each course is enqueued at most once and each edge causes exactly one decrement, the whole run is linear &mdash; and <code>placed &lt; numCourses</code> at the end is a cycle proof, since those courses never reached in-degree 0, meaning something they need sits downstream of themselves.",
+  complexity: {
+    time: "O(V + E)",
+    space: "O(V + E)",
+    explanation: "V = numCourses, E = prerequisites.length. Building the adjacency list and in-degree array touches each pair once; the main loop polls each course at most once and follows each outgoing edge exactly once. Space is the adjacency list at O(V + E) plus the in-degree array, the queue, and the output array at O(V) each. Unlike the DFS version there is no recursion stack, so deep chains cannot overflow."
+  },
+  panels: [
+    { id: "graph", type: "graph", label: "prerequisite graph — arrow points from a prerequisite to the course it unlocks" },
+    { id: "indeg", type: "array", label: "inDegree[course] — prerequisites still unmet" },
+    { id: "queue", type: "array", label: "ready queue (FIFO) — courses takeable right now" },
+    { id: "order", type: "array", label: "order — the schedule built so far" }
+  ],
+  steps: [
+    { description: "numCourses=4, prerequisites=[[1,0],[2,0],[3,1],[3,2]]. Each pair is [course, prerequisite], so [1,0] means course 0 unlocks course 1: the edge runs 0 → 1 and inDegree[1] goes up. After all four pairs the graph is 0→[1,2], 1→[3], 2→[3], and inDegree=[0,1,1,2] — course 3 waits on two prerequisites.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:0,val:0,x:62,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:62,y:132}], edges:[{from:0,to:1},{from:0,to:2},{from:1,to:3},{from:2,to:3}] } },
+        indeg: { values:[0,1,1,2] },
+        queue: { values:[] },
+        order: { values:[] } } },
+    { description: "Seed the queue by scanning inDegree for zeros. Only course 0 qualifies — it has no prerequisites, so it is takeable right now. Courses 1, 2 and 3 are all blocked, waiting on 1, 1 and 2 prerequisites respectively.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:0,val:0,x:62,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:62,y:132}], edges:[{from:0,to:1},{from:0,to:2},{from:1,to:3},{from:2,to:3}] }, highlight:[0], pointers:[{index:0,label:"in-degree 0"}] },
+        indeg: { values:[0,1,1,2], matched:[0] },
+        queue: { values:[0], highlight:[0] },
+        order: { values:[] } } },
+    { description: "Poll course 0 and append it to order. Taking 0 satisfies one prerequisite of everything it unlocks: inDegree[1] drops 1→0 and inDegree[2] drops 1→0, so both hit zero and both join the queue. inDegree is now [0,0,0,2].",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:0,val:0,x:62,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:62,y:132}], edges:[{from:0,to:1,active:true},{from:0,to:2,active:true},{from:1,to:3},{from:2,to:3}] }, matched:[0], highlight:[1,2] },
+        indeg: { values:[0,0,0,2], highlight:[1,2] },
+        queue: { values:[1,2] },
+        order: { values:[0], matched:[0] } } },
+    { description: "Poll course 1 → order=[0, 1]. Its only dependent is course 3, so inDegree[3] drops 2→1. That is not zero, so course 3 does NOT join the queue yet — it is still waiting on course 2. This is the counter doing the work a boolean 'visited' flag could never do.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:0,val:0,x:62,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:62,y:132}], edges:[{from:0,to:1},{from:0,to:2},{from:1,to:3,active:true},{from:2,to:3}] }, matched:[0,1], highlight:[3], pointers:[{index:3,label:"still 1 to go"}] },
+        indeg: { values:[0,0,0,1], highlight:[3] },
+        queue: { values:[2], highlight:[0] },
+        order: { values:[0,1], matched:[0,1] } } },
+    { description: "Poll course 2 → order=[0, 1, 2]. Now inDegree[3] drops 1→0: course 3's last prerequisite is satisfied, so it finally joins the queue. Notice course 3 was reached twice but enqueued only once, exactly when the counter reached zero.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:0,val:0,x:62,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:62,y:132}], edges:[{from:0,to:1},{from:0,to:2},{from:1,to:3},{from:2,to:3,active:true}] }, matched:[0,1,2], highlight:[3], pointers:[{index:3,label:"in-degree 0"}] },
+        indeg: { values:[0,0,0,0], matched:[3] },
+        queue: { values:[3], highlight:[0] },
+        order: { values:[0,1,2], matched:[0,1,2] } } },
+    { description: "Poll course 3 → order=[0, 1, 2, 3]. Course 3 unlocks nothing, so its (empty) dependent list produces no decrements and the queue is now empty. The while loop is about to exit.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:0,val:0,x:62,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:62,y:132}], edges:[{from:0,to:1},{from:0,to:2},{from:1,to:3},{from:2,to:3}] }, matched:[0,1,2,3] },
+        indeg: { values:[0,0,0,0] },
+        queue: { values:[] },
+        order: { values:[0,1,2,3], matched:[0,1,2,3] } } },
+    { description: "The queue is empty and placed = 4 = numCourses, so every course made it into the schedule. The final answer is [0, 1, 2, 3]. Note that [0, 2, 1, 3] would have been equally valid — the FIFO queue is simply what pins down this particular one.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:0,val:0,x:62,y:0},{id:1,val:1,x:0,y:66},{id:2,val:2,x:124,y:66},{id:3,val:3,x:62,y:132}], edges:[{from:0,to:1,active:true},{from:0,to:2,active:true},{from:1,to:3,active:true},{from:2,to:3,active:true}] }, matched:[0,1,2,3] },
+        indeg: { values:[0,0,0,0] },
+        queue: { values:[] },
+        order: { values:[0,1,2,3], matched:[0,1,2,3], pointers:[{index:3,label:"placed = 4"}] } } },
+    { description: "Contrast — the cycle case numCourses=2, prerequisites=[[1,0],[0,1]]. Both edges exist, so inDegree=[1,1] and the seeding scan finds no zero: the queue starts EMPTY and the while loop never runs a single iteration. placed stays 0, which is less than numCourses, so findOrder returns new int[0] — the empty array meaning no valid order exists.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:124,y:0}], edges:[{from:0,to:1,active:true},{from:1,to:0,active:true}] }, highlight:[0,1], pointers:[{index:0,label:"in-degree 1"},{index:1,label:"in-degree 1"}] },
+        indeg: { values:[1,1], highlight:[0,1] },
+        queue: { values:[] },
+        order: { values:[] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

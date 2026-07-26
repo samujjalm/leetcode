@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>87. Course Schedule — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "87. Course Schedule",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "You have <code>numCourses</code> courses labelled 0 to numCourses-1 and a list of prerequisite pairs <code>[a, b]</code> meaning you must take b before a. Return <code>true</code> if you can finish every course. In other words, the prerequisite graph must contain no cycle — if two courses each require the other, directly or through a chain, neither can ever be started.",
+  constraints: [
+    "1 &le; numCourses &le; 2000",
+    "0 &le; prerequisites.length &le; 5000",
+    "All prerequisite pairs are distinct"
+  ],
+  examples: [
+    { input: "numCourses = 2, prerequisites = [[1,0]]", output: "true", note: "take course 0, then course 1" },
+    { input: "numCourses = 2, prerequisites = [[1,0],[0,1]]", output: "false", note: "1 needs 0 and 0 needs 1 — a 2-cycle, so neither can start" },
+    { input: "numCourses = 3, prerequisites = []", output: "true", note: "no prerequisites at all, so any order works" }
+  ],
+  edgeCases: [
+    { case: "No prerequisites", handling: "Every node starts UNVISITED with no outgoing edges, so each DFS immediately marks it DONE and returns false for 'has cycle'. The answer is true with no special-casing." },
+    { case: "Disconnected graph (several independent course groups)", handling: "The outer loop starts a DFS from <em>every</em> course, not just course 0, so a cycle hiding in a component unreachable from the first node is still found." },
+    { case: "A node revisited via a second path (diamond shape)", handling: "This is the real trap: with a plain boolean <code>visited</code> flag, re-reaching an already-seen node looks identical to finding a cycle. In <code>[[1,0],[2,0],[3,1],[3,2]]</code>, course 0 is reached from both 1 and 2 — perfectly legal. The three-state marker distinguishes them: IN_PROGRESS means we looped back onto the <em>current</em> path (a genuine cycle), while DONE means an already-cleared subgraph, which is fine." },
+    { case: "Self-loop, e.g. [[0,0]]", handling: "Course 0 is marked IN_PROGRESS, then its own neighbour list leads straight back to itself while still IN_PROGRESS — correctly detected as a cycle, returning false." },
+    { case: "Forgetting to reset to DONE after recursing", handling: "If a node were left IN_PROGRESS after its subtree finished, any later path reaching it would be misreported as a cycle. Setting <code>state[node] = DONE</code> on the way out is what makes the marker mean 'on the current path' rather than 'ever visited'." }
+  ],
+  keyInsight: "\"Can I finish all courses?\" is exactly \"is this directed graph acyclic?\" — nothing about ordering or counting matters, only whether a dependency chain ever loops back on itself. The subtlety is that ordinary DFS bookkeeping isn't enough: a node you've seen before might be on the path you're currently walking (a real cycle) or in a branch you already finished and cleared (harmless). Distinguishing those two cases is the whole problem, and one extra state per node buys it.",
+  bruteForce: {
+    approach: "For every course, follow its prerequisite chains exhaustively to see whether the chain ever returns to that same course — effectively re-walking the graph once per starting node with no memory carried between runs.",
+    complexity: "Exponential in the worst case, since the same deep chains are re-explored for every starting course and shared sub-paths are recomputed instead of being remembered as DONE."
+  },
+  approach: "Build an adjacency list mapping each course to its prerequisites, then run a DFS from every course while tracking a three-valued state per node: UNVISITED, IN_PROGRESS (on the current recursion path), and DONE (fully explored and proven cycle-free). Entering a node sets it IN_PROGRESS before recursing into its prerequisites; if any recursive call reaches a node that is <em>already</em> IN_PROGRESS, we have walked in a circle and the schedule is impossible. Reaching a DONE node instead is not a cycle — it just means that subgraph was already cleared, so the search can return immediately, which is also what keeps the total work linear rather than exponential. Once all of a node's prerequisites are explored, it flips to DONE so later paths can pass through it freely. If no DFS ever encounters an IN_PROGRESS node, the graph is acyclic and every course is reachable.",
+  complexity: {
+    time: "O(V + E)",
+    space: "O(V + E)",
+    explanation: "V = numCourses, E = prerequisites. Each node flips UNVISITED → IN_PROGRESS → DONE exactly once and each edge is examined once. Space holds the adjacency list plus the state array and the recursion stack."
+  },
+  panels: [
+    { id: "graph", type: "graph", label: "prerequisite graph — arrow points from a course to its prerequisite" },
+    { id: "state", type: "map", label: "per-node state" }
+  ],
+  steps: [
+    { description: "Cycle case: numCourses=2, prerequisites=[[1,0],[0,1]]. Course 1 requires 0, and course 0 requires 1. All nodes start UNVISITED.",
+      panels: {
+        graph: { directed: true, tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:120,y:0}], edges:[{from:1,to:0},{from:0,to:1}] } },
+        state: { entries:[{key:"course 0",value:"UNVISITED"},{key:"course 1",value:"UNVISITED"}] } } },
+    { description: "DFS starts at course 0. Mark it IN_PROGRESS — it is now on the current path.",
+      panels: {
+        graph: { directed: true, tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:120,y:0}], edges:[{from:1,to:0},{from:0,to:1}] }, highlight:[0], pointers:[{index:0,label:"IN_PROGRESS"}] },
+        state: { entries:[{key:"course 0",value:"IN_PROGRESS"},{key:"course 1",value:"UNVISITED"}] } } },
+    { description: "Course 0's prerequisite is course 1, so recurse there. Mark course 1 IN_PROGRESS too — both are now on the same path.",
+      panels: {
+        graph: { directed: true, tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:120,y:0}], edges:[{from:1,to:0},{from:0,to:1,active:true}] }, highlight:[0,1], pointers:[{index:1,label:"IN_PROGRESS"}] },
+        state: { entries:[{key:"course 0",value:"IN_PROGRESS"},{key:"course 1",value:"IN_PROGRESS"}] } } },
+    { description: "Course 1's prerequisite is course 0 — which is still IN_PROGRESS. We have walked back onto the current path, so this is a genuine cycle. Return true for 'has cycle', so canFinish returns false.",
+      panels: {
+        graph: { directed: true, tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:120,y:0}], edges:[{from:1,to:0,active:true},{from:0,to:1,active:true}] }, matched:[0,1], pointers:[{index:0,label:"already IN_PROGRESS!"}] },
+        state: { entries:[{key:"course 0",value:"IN_PROGRESS",matched:true},{key:"course 1",value:"IN_PROGRESS",matched:true}] } } },
+    { description: "Contrast — the diamond case [[1,0],[2,0],[3,1],[3,2]]: course 3 requires both 1 and 2, which both require 0. Start DFS at course 0; it has no prerequisites, so it flips straight to DONE.",
+      panels: {
+        graph: { directed: true, tree: { nodes:[{id:0,val:0,x:60,y:132},{id:1,val:1,x:0,y:66},{id:2,val:2,x:120,y:66},{id:3,val:3,x:60,y:0}], edges:[{from:1,to:0},{from:2,to:0},{from:3,to:1},{from:3,to:2}] }, matched:[0], pointers:[{index:0,label:"DONE"}] },
+        state: { entries:[{key:"course 0",value:"DONE",matched:true},{key:"course 1",value:"UNVISITED"},{key:"course 2",value:"UNVISITED"},{key:"course 3",value:"UNVISITED"}] } } },
+    { description: "DFS from course 1 recurses into course 0, finds it DONE, and returns immediately — no cycle. Course 1 becomes DONE. Course 2 does the same, reaching course 0 a SECOND time.",
+      panels: {
+        graph: { directed: true, tree: { nodes:[{id:0,val:0,x:60,y:132},{id:1,val:1,x:0,y:66},{id:2,val:2,x:120,y:66},{id:3,val:3,x:60,y:0}], edges:[{from:1,to:0,active:true},{from:2,to:0,active:true},{from:3,to:1},{from:3,to:2}] }, matched:[0,1,2] },
+        state: { entries:[{key:"course 0",value:"DONE",matched:true},{key:"course 1",value:"DONE",matched:true},{key:"course 2",value:"DONE",matched:true},{key:"course 3",value:"UNVISITED"}] } } },
+    { description: "Re-reaching course 0 was NOT a cycle — it was DONE, not IN_PROGRESS. This is exactly the case a boolean visited flag would get wrong. Course 3 clears through both branches, every node ends DONE, and canFinish returns true.",
+      panels: {
+        graph: { directed: true, tree: { nodes:[{id:0,val:0,x:60,y:132},{id:1,val:1,x:0,y:66},{id:2,val:2,x:120,y:66},{id:3,val:3,x:60,y:0}], edges:[{from:1,to:0},{from:2,to:0},{from:3,to:1,active:true},{from:3,to:2,active:true}] }, matched:[0,1,2,3] },
+        state: { entries:[{key:"course 0",value:"DONE",matched:true},{key:"course 1",value:"DONE",matched:true},{key:"course 2",value:"DONE",matched:true},{key:"course 3",value:"DONE",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

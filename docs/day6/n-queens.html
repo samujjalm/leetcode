@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>79. N-Queens — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "79. N-Queens",
+  category: "Backtracking",
+  difficulty: "Hard",
+  statement: "Place <code>n</code> queens on an <code>n x n</code> chessboard so that no two attack each other, and return every distinct board layout as strings of <code>'.'</code> and <code>'Q'</code>. A queen attacks along its entire row, its entire column, and both diagonals — so in other words, no two queens may ever share a row, a column, or a diagonal.",
+  constraints: [
+    "1 &le; n &le; 9",
+    "Exactly n queens must be placed",
+    "Each returned layout is a list of n strings, each n characters long",
+    "Layouts may be returned in any order"
+  ],
+  examples: [
+    { input: "n = 4", output: "[[.Q.., ...Q, Q..., ..Q.], [..Q., Q..., ...Q, .Q..]]", note: "only two arrangements survive, and they are mirror images of each other — the search finds them in column order of the first row" },
+    { input: "n = 1", output: "[[Q]]", note: "one queen on one square attacks nothing, so there is exactly one solution" },
+    { input: "n = 2", output: "[]", note: "with 2 queens on a 2x2 board, any two distinct squares share a row, a column, or a diagonal — the result is an empty list" },
+    { input: "n = 3", output: "[]", note: "also impossible; the centre square attacks every other square, and avoiding it leaves the corners mutually diagonal" }
+  ],
+  edgeCases: [
+    { case: "Forgetting to clear all three markers <em>and</em> the board cell on backtrack", handling: "This is the trap. The undo is four assignments — <code>board[row][col] = '.'</code> then <code>cols[col] = diagonal[d] = antiDiagonal[ad] = false</code> — and dropping any one of them breaks the search differently. Clear only <code>cols</code> and the stale diagonal flags block squares that are actually free, so n = 4 quietly reports fewer solutions or none. Clear all three flags but forget the board cell, and the queens from abandoned branches stay printed: the layout recorded at <code>row == n</code> would contain more than n Q's. Because the markers and the board are two representations of the same fact, they must be undone together." },
+    { case: "n = 2 and n = 3 have zero solutions", handling: "No special case is required and none should be added. The loops simply find every column blocked before <code>row</code> ever reaches <code>n</code>, every frame returns normally, and <code>result</code> is handed back empty. An empty list is the correct answer, not a failure." },
+    { case: "The <code>+ n - 1</code> shift on the anti-diagonal index", handling: "<code>row - col</code> ranges from <code>-(n-1)</code> to <code>n-1</code>, so indexing an array with it directly throws ArrayIndexOutOfBoundsException the first time a queen sits to the right of the diagonal. Adding <code>n - 1</code> maps that range onto <code>0 .. 2n-2</code>, which is exactly why both diagonal arrays are sized <code>2 * n - 1</code>. Sizing them <code>n</code> is the other half of the same bug." },
+    { case: "Rows are never checked anywhere in the code", handling: "Deliberate. <code>backtrack</code> is called once per row and places at most one queen before recursing to <code>row + 1</code>, so two queens in one row is not a case that has to be rejected — it is unrepresentable. Adding a <code>rows[]</code> array would be dead weight." },
+    { case: "Recording the board without snapshotting it", handling: "<code>new String(r)</code> copies each row into an immutable String at the moment a solution is found. Storing the <code>char[][]</code> itself would store a reference to the one array that backtracking then wipes back to all dots, so every solution in <code>result</code> would end up blank." }
+  ],
+  keyInsight: "The problem says \"no two queens share a row\", and the algorithm makes that true by construction instead of by checking: recurse one row at a time and place exactly one queen per row, so row conflicts cannot be expressed at all. That collapses the search from \"choose n squares out of n&sup2;\" down to \"choose one column per row\", and leaves only two kinds of conflict to track. The second realisation is that diagonals have closed-form names — every square on a <code>/</code> diagonal has the same <code>r + c</code>, and every square on a <code>\\</code> diagonal has the same <code>r - c</code> — so three boolean arrays answer \"is this square attacked?\" in O(1), with no scanning of the board at all.",
+  bruteForce: {
+    approach: "Generate every assignment of one column to each row — n<sup>n</sup> of them — build the full board for each, then validate it by comparing all pairs of queens for shared columns and diagonals.",
+    complexity: "O(n<sup>n</sup> &middot; n&sup2;) — for n = 8 that is 16.7 million boards, each with a 28-pair check, and every one of them is built to completion even when the first two queens already conflict."
+  },
+  approach: "Walk the board row by row: <code>backtrack(row, ...)</code> is responsible for placing one queen somewhere in <code>row</code> and then delegating everything below it. For each candidate column, compute <code>d = row + col</code> and <code>ad = row - col + n - 1</code>, and skip the square immediately if <code>cols[col]</code>, <code>diagonal[d]</code>, or <code>antiDiagonal[ad]</code> is already set — that O(1) test is the pruning, and it kills a whole subtree the moment a placement is impossible. Otherwise set all three markers plus <code>board[row][col] = 'Q'</code>, recurse into <code>row + 1</code>, then undo all four. The invariant is that the set flags describe exactly the queens currently on the board, so at any depth the three arrays are a complete and current picture of every square under attack. Reaching <code>row == n</code> means n queens were placed with every conflict test passed, so the board is snapshotted into <code>result</code> as immutable strings and the search continues looking for other layouts.",
+  complexity: {
+    time: "O(n!)",
+    space: "O(n&sup2;)",
+    explanation: "Row 0 has n candidate columns, row 1 has at most n-1 still-free columns, and so on, bounding the tree by n! leaves; the diagonal tests prune far below that in practice. Space is the n x n board plus three O(n) marker arrays plus recursion depth n — the output itself adds O(n) strings per solution."
+  },
+  panels: [
+    { id: "board", type: "grid", label: "4 x 4 board" },
+    { id: "marks", type: "map", label: "occupied columns and diagonals (d = r+c, ad = r-c+3)" }
+  ],
+  steps: [
+    { description: "n = 4. The board starts filled with '.', and cols, diagonal, and antiDiagonal are all false. diagonal and antiDiagonal each hold 2n-1 = 7 slots. Because backtrack handles one row at a time, row conflicts are impossible before the search even begins.",
+      panels: {
+        board: { values: [[".",".",".","."],[".",".",".","."],[".",".",".","."],[".",".",".","."]] },
+        marks: { entries: [] } } },
+    { description: "row 0, col 0 is free, so place a queen. Mark col 0, diagonal d = 0 + 0 = 0, and antiDiagonal ad = 0 - 0 + 3 = 3. Recurse into row 1.",
+      panels: {
+        board: { values: [["Q",".",".","."],[".",".",".","."],[".",".",".","."],[".",".",".","."]], matched: ["0,0"] },
+        marks: { entries: [{ key: "col 0", matched: true }, { key: "d = 0", matched: true }, { key: "ad = 3", matched: true }] } } },
+    { description: "row 1: col 0 is blocked because cols[0] is set. col 1 is blocked because ad = 1 - 1 + 3 = 3 is set — it sits on the same '\\' diagonal as the queen at (0,0). col 2 is free, so place there (d = 3, ad = 2).",
+      panels: {
+        board: { values: [["Q",".",".","."],[".",".","Q","."],[".",".",".","."],[".",".",".","."]], matched: ["0,0","1,2"], highlight: ["1,0","1,1"] },
+        marks: { entries: [{ key: "col 0", matched: true }, { key: "col 2", matched: true }, { key: "d = 0", matched: true }, { key: "d = 3", matched: true }, { key: "ad = 3", matched: true }, { key: "ad = 2", matched: true }] } } },
+    { description: "row 2 is a dead end — every column fails: c0 shares col 0; c1 has d = 3, the '/' diagonal of (1,2); c2 shares col 2 and ad = 3; c3 has ad = 2, the '\\' diagonal of (1,2). The loop finishes with no queen placed and simply returns.",
+      panels: {
+        board: { values: [["Q",".",".","."],[".",".","Q","."],[".",".",".","."],[".",".",".","."]], matched: ["0,0","1,2"], highlight: ["2,0","2,1","2,2","2,3"] },
+        marks: { entries: [{ key: "col 0", matched: true }, { key: "col 2", matched: true }, { key: "d = 0", matched: true }, { key: "d = 3", matched: true }, { key: "ad = 3", matched: true }, { key: "ad = 2", matched: true }] } } },
+    { description: "Backtrack: (1,2) is cleared on the board AND col 2, d = 3, ad = 2 are all reset to false — otherwise those squares would stay poisoned. row 1's loop resumes at col 3, which is free, so place there (d = 4, ad = 1).",
+      panels: {
+        board: { values: [["Q",".",".","."],[".",".",".","Q"],[".",".",".","."],[".",".",".","."]], matched: ["0,0","1,3"] },
+        marks: { entries: [{ key: "col 0", matched: true }, { key: "col 3", matched: true }, { key: "d = 0", matched: true }, { key: "d = 4", matched: true }, { key: "ad = 3", matched: true }, { key: "ad = 1", matched: true }] } } },
+    { description: "row 2 places at c1 (d = 3, ad = 4), but then row 3 has nothing left: c0 shares col 0 and d = 3, c1 shares col 1 and d = 4, c2 hits ad = 4, c3 shares col 3 and ad = 3. That failure unwinds the whole subtree under (0,0) — row 2's remaining columns fail too, row 1 exhausts, and the queen at (0,0) is finally removed with all its markers.",
+      panels: {
+        board: { values: [["Q",".",".","."],[".",".",".","Q"],[".","Q",".","."],[".",".",".","."]], matched: ["0,0","1,3","2,1"], highlight: ["3,0","3,1","3,2","3,3"] },
+        marks: { entries: [{ key: "col 0", matched: true }, { key: "col 1", matched: true }, { key: "col 3", matched: true }, { key: "d = 0", matched: true }, { key: "d = 3", matched: true }, { key: "d = 4", matched: true }, { key: "ad = 3", matched: true }, { key: "ad = 1", matched: true }, { key: "ad = 4", matched: true }] } } },
+    { description: "Fresh start at row 0, col 1. Then row 1 rejects c0 (d = 1), c1 (col), c2 (ad = 2) and places at c3; row 2 places at c0; row 3 rejects c0 and c1 and places at c2. Now row == 4, so the board is snapshotted: the first solution is [.Q.., ...Q, Q..., ..Q.].",
+      panels: {
+        board: { values: [[".","Q",".","."],[".",".",".","Q"],["Q",".",".","."],[".",".","Q","."]], matched: ["0,1","1,3","2,0","3,2"] },
+        marks: { entries: [{ key: "col 0", matched: true }, { key: "col 1", matched: true }, { key: "col 2", matched: true }, { key: "col 3", matched: true }, { key: "d = 1", matched: true }, { key: "d = 2", matched: true }, { key: "d = 4", matched: true }, { key: "d = 5", matched: true }, { key: "ad = 1", matched: true }, { key: "ad = 2", matched: true }, { key: "ad = 4", matched: true }, { key: "ad = 5", matched: true }] } } },
+    { description: "The search unwinds completely and repeats from row 0, col 2, which yields the mirror layout [..Q., Q..., ...Q, .Q..]; row 0, col 3 dead-ends everywhere. solveNQueens(4) returns those 2 solutions.",
+      panels: {
+        board: { values: [[".",".","Q","."],["Q",".",".","."],[".",".",".","Q"],[".","Q",".","."]], matched: ["0,2","1,0","2,3","3,1"] },
+        marks: { entries: [{ key: "col 0", matched: true }, { key: "col 1", matched: true }, { key: "col 2", matched: true }, { key: "col 3", matched: true }, { key: "d = 1", matched: true }, { key: "d = 2", matched: true }, { key: "d = 4", matched: true }, { key: "d = 5", matched: true }, { key: "ad = 1", matched: true }, { key: "ad = 2", matched: true }, { key: "ad = 4", matched: true }, { key: "ad = 5", matched: true }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

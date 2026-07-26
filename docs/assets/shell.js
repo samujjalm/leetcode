@@ -163,13 +163,38 @@
     tree.edges.forEach(function (e) {
       var from = byId[e.from], to = byId[e.to];
       if (!from || !to) return;
+      var x1 = from.x - shift + 20, y1 = from.y + 22;
+      var x2 = to.x - shift + 20, y2 = to.y + 22;
+      // For directed graphs, stop the line at the node's edge and add an arrowhead
+      // so prerequisite/dependency direction is visible rather than implied.
+      if (state.directed) {
+        var dx = x2 - x1, dy = y2 - y1;
+        var len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var ux = dx / len, uy = dy / len;
+        x1 += ux * 18; y1 += uy * 18;
+        x2 -= ux * 20; y2 -= uy * 20;
+      }
       var line = document.createElementNS(SVG_NS, "line");
-      line.setAttribute("x1", from.x - shift + 20);
-      line.setAttribute("y1", from.y + 22);
-      line.setAttribute("x2", to.x - shift + 20);
-      line.setAttribute("y2", to.y + 22);
-      line.setAttribute("class", "tree-edge");
+      line.setAttribute("x1", x1);
+      line.setAttribute("y1", y1);
+      line.setAttribute("x2", x2);
+      line.setAttribute("y2", y2);
+      line.setAttribute("class", "tree-edge" + (e.active ? " active" : ""));
       svg.appendChild(line);
+
+      if (state.directed) {
+        var ang = Math.atan2(y2 - y1, x2 - x1);
+        var head = document.createElementNS(SVG_NS, "polygon");
+        var s = 7;
+        var pts = [
+          x2 + "," + y2,
+          (x2 - s * Math.cos(ang - 0.4)) + "," + (y2 - s * Math.sin(ang - 0.4)),
+          (x2 - s * Math.cos(ang + 0.4)) + "," + (y2 - s * Math.sin(ang + 0.4))
+        ].join(" ");
+        head.setAttribute("points", pts);
+        head.setAttribute("class", "tree-arrowhead" + (e.active ? " active" : ""));
+        svg.appendChild(head);
+      }
     });
 
     tree.nodes.forEach(function (n) {
@@ -258,6 +283,7 @@
     map: renderMap,
     chain: renderChain,
     tree: renderTree,
+    graph: renderTree,
     bars: renderBars
   };
 

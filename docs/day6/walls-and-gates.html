@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>83. Walls and Gates (Islands and Treasure) — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "83. Walls and Gates (Islands and Treasure)",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "A grid holds three kinds of cell: <code>0</code> is a gate (treasure chest), <code>-1</code> is a wall, and <code>Integer.MAX_VALUE</code> is an empty room. Fill every empty room with its distance to the <em>nearest</em> gate, walking only up/down/left/right and never through a wall; rooms that cannot reach any gate keep <code>MAX_VALUE</code>. In other words, this is a shortest-path fill where there are many possible sources and each cell wants the smallest of those distances.",
+  constraints: [
+    "1 &le; grid.length, grid[0].length &le; 100",
+    "grid[r][c] is -1 (wall), 0 (gate), or 2147483647 (empty)",
+    "The grid is mutated in place — the method returns void"
+  ],
+  examples: [
+    { input: "grid = [[INF,-1,0,INF],[INF,INF,INF,-1],[INF,-1,INF,-1],[0,-1,INF,INF]]", output: "[[3,-1,0,1],[2,2,1,-1],[1,-1,2,-1],[0,-1,3,4]]", note: "(0,0) becomes 3 because its nearest gate is the one at (3,0), three steps up the left column — the wall at (0,1) forces the (0,2) gate to take four steps around" },
+    { input: "grid = [[0,-1],[INF,INF]]", output: "[[0,-1],[1,2]]", note: "the wall at (0,1) is untouched; (1,0) is one step from the gate and (1,1) is two, reached only via (1,0)" },
+    { input: "grid = [[INF,INF],[INF,INF]]", output: "[[INF,INF],[INF,INF]]", note: "with no gates the queue is seeded empty, the while loop body never executes, and every room correctly keeps its 'unreachable' sentinel" }
+  ],
+  edgeCases: [
+    { case: "No gates in the grid", handling: "The seeding scan adds nothing, so <code>queue.isEmpty()</code> is true on the very first check and the loop body never runs. Every empty room keeps <code>Integer.MAX_VALUE</code>, which is exactly the required answer for 'no gate is reachable' — no special case needed." },
+    { case: "A room sealed off by walls", handling: "No wave ever reaches it, so it is never written and keeps <code>MAX_VALUE</code>. This falls out of the algorithm for free: cells are only ever assigned by a neighbour that already holds a real distance." },
+    { case: "Dropping the <code>grid[nr][nc] != EMPTY</code> check", handling: "This is the featured trap, and it does double duty. It is the <em>visited</em> guard — without it a cell is re-enqueued by every neighbour forever and the BFS never terminates — and it is also what protects a value written by a <em>closer</em> gate. In the worked example, (1,0) is set to 2 by the wave coming up from gate (3,0); moments later (1,1), which also holds 2, probes left and would happily overwrite it with 3. The check is the single line that makes 'first writer wins' equal 'nearest gate wins'." },
+    { case: "Running a separate BFS from each gate and taking the minimum", handling: "Also a trap, just a quieter one: it is perfectly <em>correct</em> but costs O(gates &middot; m &middot; n), and a grid can be almost all gates. Seeding every gate into one queue before the loop starts makes all gates expand in lockstep, so the wavefront reaching a cell is by construction the closest one, and no per-cell minimum is ever computed. One pass, O(m &middot; n)." },
+    { case: "Two gates exactly equidistant from a room", handling: "Both are in the same wavefront, so whichever is polled first writes the distance; the second one's probe hits the <code>!= EMPTY</code> guard and skips. Since the two candidate distances are equal, the tie is harmless — the guard just prevents redundant work rather than choosing a wrong answer." }
+  ],
+  keyInsight: "BFS from one source labels cells in non-decreasing distance order, and that property survives having many sources at once: if you push <em>every</em> gate into the queue before the first poll, the frontier is the set of cells at distance 1 from the nearest gate, then distance 2, and so on. So the moment a cell is first touched, the gate that touched it is provably its nearest gate — the minimum is baked into the traversal order instead of being computed afterwards. That collapses \"for each gate, BFS, then take the minimum per cell\" into a single sweep, and the only bookkeeping required is refusing to write a cell twice.",
+  bruteForce: {
+    approach: "For every empty room, run its own BFS outward until it bumps into some gate, and record that distance. Or symmetrically, run a full BFS from each gate into a separate distance grid and then take a per-cell minimum across all of them.",
+    complexity: "O(m<sup>2</sup> &middot; n<sup>2</sup>) for the per-room version — up to m&middot;n rooms, each scanning up to m&middot;n cells. The per-gate version is O(gates &middot; m &middot; n), which degrades to the same bound when most cells are gates."
+  },
+  approach: "Scan the grid once and push the coordinates of <em>every</em> gate into a single queue, then run one ordinary BFS from that multi-source frontier. Each polled cell tries its four neighbours and writes <code>grid[cell] + 1</code> into any neighbour still holding <code>EMPTY</code>, enqueuing it so the wave continues. The invariant is that cells leave the queue in non-decreasing distance order, so the first time a cell is written it is written with its true nearest-gate distance — which is exactly why <code>grid[nr][nc] != EMPTY</code> means both 'already visited' and 'already has a value from a closer or equally-close gate, leave it alone'. Walls fail the same guard (they are <code>-1</code>, not <code>EMPTY</code>) and so are skipped without any separate check, and gates fail it too (<code>0</code>), so the wave never flows backwards into its own sources. When the queue drains, every cell reachable from any gate holds its distance and everything else still holds <code>MAX_VALUE</code>.",
+  complexity: {
+    time: "O(m &middot; n)",
+    space: "O(m &middot; n)",
+    explanation: "The seeding scan is one pass. In the BFS, a cell is enqueued at most once — the <code>!= EMPTY</code> guard enforces it — and each dequeue does four constant-time neighbour probes, so the traversal is linear in the number of cells. Space is the queue, which in the worst case (a grid of all gates) holds every cell at once."
+  },
+  panels: [
+    { id: "grid", type: "grid", label: "grid — 0 gate, -1 wall, \"INF\" stands for Integer.MAX_VALUE (an unfilled room)" },
+    { id: "queue", type: "array", label: "BFS queue — every cell in it right now sits at the same distance from its nearest gate" },
+    { id: "state", type: "map", label: "which distance the next wave writes, and how many rooms are still INF" }
+  ],
+  steps: [
+    { description: "Input grid. Gates (0) sit at (0,2) and (3,0); walls (-1) at (0,1), (1,3), (2,1), (2,3), (3,1); the nine INF cells are rooms waiting to be filled. The queue starts empty.",
+      panels: {
+        grid: { values: [["INF",-1,0,"INF"],["INF","INF","INF",-1],["INF",-1,"INF",-1],[0,-1,"INF","INF"]], matched: ["0,2","3,0"] },
+        queue: { values: [] },
+        state: { entries: [{key:"gates found", value:0}, {key:"rooms still INF", value:9}] } } },
+    { description: "The seeding scan pushes BOTH gates into the queue before the BFS starts. This one decision is the whole algorithm: the two gates will now expand in lockstep, so whichever wavefront reaches a room first is automatically the nearer gate.",
+      panels: {
+        grid: { values: [["INF",-1,0,"INF"],["INF","INF","INF",-1],["INF",-1,"INF",-1],[0,-1,"INF","INF"]], matched: ["0,2","3,0"] },
+        queue: { values: ["(0,2)","(3,0)"], matched: [0,1], pointers: [{index:0,label:"dist 0"},{index:1,label:"dist 0"}] },
+        state: { entries: [{key:"next wave writes", value:1}, {key:"rooms still INF", value:9}] } } },
+    { description: "Wave writing distance 1. Poll (0,2): it fills (1,2)=1 and (0,3)=1, and skips (0,1) because that is a wall. Poll (3,0): it fills (2,0)=1 and skips the wall at (3,1). Three rooms filled, all enqueued.",
+      panels: {
+        grid: { values: [["INF",-1,0,1],["INF","INF",1,-1],[1,-1,"INF",-1],[0,-1,"INF","INF"]], matched: ["1,2","0,3","2,0"], highlight: ["0,2","3,0"] },
+        queue: { values: ["(1,2)","(0,3)","(2,0)"], matched: [0,1,2], pointers: [{index:0,label:"dist 1"}] },
+        state: { entries: [{key:"next wave writes", value:2}, {key:"rooms still INF", value:6}] } } },
+    { description: "Wave writing distance 2. (1,2) fills (2,2)=2 and (1,1)=2. (0,3) fills nothing — a wall below, the gate to its left. (2,0) fills (1,0)=2. Notice the two gates' waves are now converging on the middle from opposite corners.",
+      panels: {
+        grid: { values: [["INF",-1,0,1],[2,2,1,-1],[1,-1,2,-1],[0,-1,"INF","INF"]], matched: ["2,2","1,1","1,0"], highlight: ["1,2","0,3","2,0"] },
+        queue: { values: ["(2,2)","(1,1)","(1,0)"], matched: [0,1,2], pointers: [{index:0,label:"dist 2"}] },
+        state: { entries: [{key:"next wave writes", value:3}, {key:"rooms still INF", value:3}] } } },
+    { description: "Wave writing distance 3, and here the != EMPTY guard earns its keep. (2,2) fills (3,2)=3. (1,1) fills NOTHING: up and down are walls, right holds 1 and left holds 2 — both already written by closer waves, so the guard skips them rather than clobbering (1,0)'s 2 with a 3. Then (1,0) fills (0,0)=3.",
+      panels: {
+        grid: { values: [[3,-1,0,1],[2,2,1,-1],[1,-1,2,-1],[0,-1,3,"INF"]], matched: ["3,2","0,0"], highlight: ["1,1","1,0","2,2"] },
+        queue: { values: ["(3,2)","(0,0)"], matched: [0,1], pointers: [{index:0,label:"dist 3"}] },
+        state: { entries: [{key:"next wave writes", value:4}, {key:"rooms still INF", value:1}] } } },
+    { description: "Wave writing distance 4. (3,2) fills the last room, (3,3)=4. (0,0) has nothing to fill — a wall to its right and an already-filled 2 below. No rooms remain INF.",
+      panels: {
+        grid: { values: [[3,-1,0,1],[2,2,1,-1],[1,-1,2,-1],[0,-1,3,4]], matched: ["3,3"], highlight: ["3,2","0,0"] },
+        queue: { values: ["(3,3)"], matched: [0], pointers: [{index:0,label:"dist 4"}] },
+        state: { entries: [{key:"next wave writes", value:5}, {key:"rooms still INF", value:0}] } } },
+    { description: "Final drain. (3,3) is polled; up is a wall, left holds 3, right and down are out of bounds — every probe is rejected. The queue empties and the while loop ends.",
+      panels: {
+        grid: { values: [[3,-1,0,1],[2,2,1,-1],[1,-1,2,-1],[0,-1,3,4]], highlight: ["3,3"] },
+        queue: { values: [] },
+        state: { entries: [{key:"queue", value:"empty — loop ends"}, {key:"rooms still INF", value:0}] } } },
+    { description: "Answer: [[3,-1,0,1],[2,2,1,-1],[1,-1,2,-1],[0,-1,3,4]]. The payoff is (0,0)=3 — that distance came from the gate at (3,0) three steps up the left column, because the wall at (0,1) makes the (0,2) gate a four-step trip. No per-gate search and no minimum was ever computed; the lockstep wavefront simply got there first.",
+      panels: {
+        grid: { values: [[3,-1,0,1],[2,2,1,-1],[1,-1,2,-1],[0,-1,3,4]], matched: ["0,0","3,0"] },
+        queue: { values: [] },
+        state: { entries: [{key:"(0,0) nearest gate", value:"(3,0), 3 steps"}, {key:"via gate (0,2)", value:"would be 4 steps"}, {key:"result", value:"nearest wins", matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

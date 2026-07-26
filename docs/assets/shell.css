@@ -401,6 +401,9 @@ ul.constraints {
 .tree-node-circle.matched { fill: var(--matched-bg); stroke: var(--matched-border); stroke-width: 3; }
 .tree-node-text { fill: var(--fg); font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 .tree-edge { stroke: var(--box-border); stroke-width: 2; }
+.tree-edge.active { stroke: var(--c-visual); stroke-width: 3; }
+.tree-arrowhead { fill: var(--box-border); }
+.tree-arrowhead.active { fill: var(--c-visual); }
 .tree-pointer-label { fill: var(--accent); font-size: 10px; font-weight: 800; text-anchor: middle; }
 
 /* ---------- Step controls ---------- */

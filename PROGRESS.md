@@ -114,21 +114,21 @@ Status values: `todo`, `java-done`, `html-done`, `done`.
 
 | # | Problem | Java | HTML | Status |
 |---|---|---|---|---|
-| 76 | Word Search | `WordSearch.java` | `word-search.html` | todo |
-| 77 | Palindrome Partitioning | `PalindromePartitioning.java` | `palindrome-partitioning.html` | todo |
-| 78 | Letter Combinations of a Phone Number | `LetterCombinations.java` | `letter-combinations-of-a-phone-number.html` | todo |
-| 79 | N-Queens | `NQueens.java` | `n-queens.html` | todo |
-| 80 | Number of Islands | `NumberOfIslands.java` | `number-of-islands.html` | todo |
-| 81 | Max Area of Island | `MaxAreaOfIsland.java` | `max-area-of-island.html` | todo |
-| 82 | Clone Graph | `CloneGraph.java` | `clone-graph.html` | todo |
-| 83 | Walls and Gates (Islands and Treasure) | `WallsAndGates.java` | `walls-and-gates.html` | todo |
-| 84 | Rotting Oranges | `RottingOranges.java` | `rotting-oranges.html` | todo |
-| 85 | Pacific Atlantic Water Flow | `PacificAtlanticWaterFlow.java` | `pacific-atlantic-water-flow.html` | todo |
-| 86 | Surrounded Regions | `SurroundedRegions.java` | `surrounded-regions.html` | todo |
-| 87 | Course Schedule | `CourseSchedule.java` | `course-schedule.html` | todo |
-| 88 | Course Schedule II | `CourseScheduleII.java` | `course-schedule-ii.html` | todo |
-| 89 | Graph Valid Tree | `GraphValidTree.java` | `graph-valid-tree.html` | todo |
-| 90 | Number of Connected Components in an Undirected Graph | `NumberOfConnectedComponents.java` | `number-of-connected-components-in-an-undirected-graph.html` | todo |
+| 76 | Word Search | `WordSearch.java` | `word-search.html` | done |
+| 77 | Palindrome Partitioning | `PalindromePartitioning.java` | `palindrome-partitioning.html` | done |
+| 78 | Letter Combinations of a Phone Number | `LetterCombinations.java` | `letter-combinations-of-a-phone-number.html` | done |
+| 79 | N-Queens | `NQueens.java` | `n-queens.html` | done |
+| 80 | Number of Islands | `NumberOfIslands.java` | `number-of-islands.html` | done |
+| 81 | Max Area of Island | `MaxAreaOfIsland.java` | `max-area-of-island.html` | done |
+| 82 | Clone Graph | `CloneGraph.java` | `clone-graph.html` | done |
+| 83 | Walls and Gates (Islands and Treasure) | `WallsAndGates.java` | `walls-and-gates.html` | done |
+| 84 | Rotting Oranges | `RottingOranges.java` | `rotting-oranges.html` | done |
+| 85 | Pacific Atlantic Water Flow | `PacificAtlanticWaterFlow.java` | `pacific-atlantic-water-flow.html` | done |
+| 86 | Surrounded Regions | `SurroundedRegions.java` | `surrounded-regions.html` | done |
+| 87 | Course Schedule | `CourseSchedule.java` | `course-schedule.html` | done |
+| 88 | Course Schedule II | `CourseScheduleII.java` | `course-schedule-ii.html` | done |
+| 89 | Graph Valid Tree | `GraphValidTree.java` | `graph-valid-tree.html` | done |
+| 90 | Number of Connected Components in an Undirected Graph | `NumberOfConnectedComponents.java` | `number-of-connected-components-in-an-undirected-graph.html` | done |
 
 ## Day 7 (src/day7/, docs/day7/)
 

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>84. Rotting Oranges — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "84. Rotting Oranges",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "A grid holds <code>0</code> for an empty cell, <code>1</code> for a fresh orange and <code>2</code> for a rotten one. Every minute, each rotten orange rots all fresh oranges directly up, down, left or right of it — <em>simultaneously</em>. Return the number of minutes until no fresh orange remains, or <code>-1</code> if some fresh orange can never rot. In other words, count how many rounds of a many-source flood it takes to cover every fresh cell, and report failure if any is fenced off.",
+  constraints: [
+    "1 &le; grid.length, grid[0].length &le; 10",
+    "grid[r][c] is 0, 1 or 2",
+    "Rot spreads 4-directionally only — never diagonally, never through a 0"
+  ],
+  examples: [
+    { input: "grid = [[2,1,1],[1,1,0],[0,1,1]]", output: "4", note: "the single rotten orange at (0,0) has to snake around the empty cells at (1,2) and (2,0); the last orange to fall is (2,2), four hops away along the only open path" },
+    { input: "grid = [[0,2]]", output: "0", note: "the seeding scan counts zero fresh oranges, so no time passes at all — the presence of a rotten orange is irrelevant when there is nothing left to rot" },
+    { input: "grid = [[2,1,1],[0,1,1],[1,0,1]]", output: "-1", note: "the fresh orange at (2,0) is walled in by the empty cells at (1,0) and (2,1); the flood runs out of frontier after 5 minutes with that orange still fresh" },
+    { input: "grid = [[1]]", output: "-1", note: "one fresh orange and no rotten one — the queue is seeded empty, the loop never runs, and <code>fresh</code> is still 1 at the end" }
+  ],
+  edgeCases: [
+    { case: "No fresh oranges at all, e.g. [[0,2]]", handling: "<code>fresh</code> is 0 after the seeding scan, so the early <code>return 0</code> fires. This is the classic wrong-answer case: the textbook slip is to write the loop as plain <code>while (!queue.isEmpty())</code> with no fresh guard, which would drain the rotten orange at (0,1), rot nothing, and still run <code>minutes++</code> — reporting 1 minute for a grid where nothing can rot. This solution guards it twice: the early return, and <code>fresh &gt; 0</code> in the loop condition." },
+    { case: "A fresh orange the rot can never reach", handling: "The queue drains, the loop exits with <code>fresh</code> still positive, and <code>return fresh == 0 ? minutes : -1</code> yields -1. The counter <code>fresh</code> is what makes this a single comparison at the end rather than a second full scan of the grid." },
+    { case: "Not snapshotting <code>queue.size()</code>", handling: "The featured trap. <code>int levelSize = queue.size()</code> is read <em>before</em> the drain loop, so the minute only processes oranges that were already rotten when it began. Write it as <code>for (int i = 0; i &lt; queue.size(); i++)</code> instead and the oranges rotted during this minute get consumed inside the same minute, collapsing several rounds into one and under-reporting the answer. The mirror-image mistake — putting <code>minutes++</code> inside the inner per-orange loop — over-counts instead: it would report 6 for the worked example (one per orange rotted) rather than 4 (one per level)." },
+    { case: "No rotten oranges but some fresh ones", handling: "The queue is seeded empty, so <code>!queue.isEmpty()</code> is false on the first check and <code>minutes</code> stays 0. Since <code>fresh &gt; 0</code>, the return expression gives -1 — correct, and again with no dedicated branch." },
+    { case: "Empty cells and already-rotten cells in the same check", handling: "The single guard <code>grid[nr][nc] != 1</code> covers three rejections at once: out of the fresh state means a 0 (rot cannot cross it), a 2 (already rotten, so do not re-enqueue), or nothing at all. It is simultaneously the wall check and the visited check, which is why the code needs no separate <code>visited</code> array." }
+  ],
+  keyInsight: "The word <em>simultaneously</em> is the whole problem: all currently-rotten oranges spread in the same tick, which is precisely the shape of one BFS level expanding into the next. So instead of tracking a timestamp per orange, you seed every already-rotten orange into the queue at once and then process the queue one <em>level</em> at a time — a level boundary <em>is</em> a minute boundary, and the number of levels is the answer. The only mechanical requirement is that a level must not leak into the next one, which is why the code freezes <code>levelSize = queue.size()</code> before draining rather than re-reading the size as the queue grows underneath it. Counting the remaining fresh oranges in the same seeding pass then turns the \"impossible\" case into a one-line check at the end.",
+  bruteForce: {
+    approach: "Simulate literally: each minute, scan the whole grid, collect every cell that is currently rotten, mark its fresh neighbours as newly-rotten in a scratch copy, apply the copy, and repeat until a full scan changes nothing. Then scan once more to see whether any fresh orange survived.",
+    complexity: "O(m &middot; n &middot; minutes), and minutes can itself be O(m &middot; n) for a snake-shaped path, so O(m<sup>2</sup> &middot; n<sup>2</sup>) — the same grid is re-scanned end to end every single minute even though only the frontier ever changes."
+  },
+  approach: "Do one pass over the grid that pushes every rotten orange into a queue and counts the fresh ones, then bail out with 0 if there are no fresh oranges. Now run a level-by-level BFS: at the top of each iteration snapshot <code>levelSize = queue.size()</code>, drain exactly that many cells, rot each fresh neighbour (decrementing <code>fresh</code> and enqueuing it), and only then do <code>minutes++</code>. The invariant is that the queue at the start of iteration <em>k</em> holds exactly the oranges that became rotten at minute <em>k</em>, so one drain equals one minute of wall-clock time and the level count equals the elapsed minutes. Because <code>fresh</code> is maintained incrementally, the loop can also stop the instant the last orange falls (<code>fresh &gt; 0</code> in the condition), and the final answer needs no re-scan — <code>fresh == 0</code> means everything rotted in <code>minutes</code> minutes, and anything left over means some orange was unreachable, so -1.",
+  complexity: {
+    time: "O(m &middot; n)",
+    space: "O(m &middot; n)",
+    explanation: "The seeding scan touches every cell once. In the BFS each cell is enqueued at most once — writing <code>grid[nr][nc] = 2</code> makes the <code>!= 1</code> guard reject it forever after — and each dequeue does four constant-time probes. Space is the queue, which holds every cell in the worst case of an all-rotten grid."
+  },
+  panels: [
+    { id: "grid", type: "grid", label: "grid — 0 empty, 1 fresh, 2 rotten" },
+    { id: "queue", type: "array", label: "BFS queue — the oranges that rotted this minute, and so spread during the next one" },
+    { id: "state", type: "map", label: "fresh oranges remaining, and minutes elapsed" }
+  ],
+  steps: [
+    { description: "Input [[2,1,1],[1,1,0],[0,1,1]]. The seeding scan finds one rotten orange at (0,0) and counts 6 fresh ones. Since fresh is not 0, the early return does not fire. minutes = 0.",
+      panels: {
+        grid: { values: [[2,1,1],[1,1,0],[0,1,1]], matched: ["0,0"] },
+        queue: { values: ["(0,0)"], matched: [0] },
+        state: { entries: [{key:"fresh", value:6}, {key:"minutes", value:0}] } } },
+    { description: "Minute 1. levelSize is snapshotted as 1. Drain (0,0): it rots (1,0) and (0,1), dropping fresh to 4. Both are enqueued but will NOT be processed this minute — that is exactly what the snapshot buys. minutes becomes 1.",
+      panels: {
+        grid: { values: [[2,2,1],[2,1,0],[0,1,1]], matched: ["1,0","0,1"], highlight: ["0,0"] },
+        queue: { values: ["(1,0)","(0,1)"], matched: [0,1], pointers: [{index:0,label:"rotted at min 1"}] },
+        state: { entries: [{key:"fresh", value:4}, {key:"minutes", value:1}] } } },
+    { description: "Minute 2. levelSize = 2, frozen before the drain. (1,0) rots (1,1); (0,1) rots (0,2) — and when (0,1) probes down it finds (1,1) already a 2, so the != 1 guard skips it. fresh drops to 2. minutes becomes 2.",
+      panels: {
+        grid: { values: [[2,2,2],[2,2,0],[0,1,1]], matched: ["1,1","0,2"], highlight: ["1,0","0,1"] },
+        queue: { values: ["(1,1)","(0,2)"], matched: [0,1], pointers: [{index:0,label:"rotted at min 2"}] },
+        state: { entries: [{key:"fresh", value:2}, {key:"minutes", value:2}] } } },
+    { description: "Minute 3. levelSize = 2. (1,1) rots (2,1) below it. (0,2) rots nothing at all — the cell below it is the empty 0 at (1,2), and rot cannot cross empty ground. fresh drops to 1. minutes becomes 3.",
+      panels: {
+        grid: { values: [[2,2,2],[2,2,0],[0,2,1]], matched: ["2,1"], highlight: ["1,1","0,2"] },
+        queue: { values: ["(2,1)"], matched: [0], pointers: [{index:0,label:"rotted at min 3"}] },
+        state: { entries: [{key:"fresh", value:1}, {key:"minutes", value:3}] } } },
+    { description: "Minute 4. levelSize = 1. (2,1) rots (2,2) to its right — the last fresh orange. fresh hits 0. minutes becomes 4.",
+      panels: {
+        grid: { values: [[2,2,2],[2,2,0],[0,2,2]], matched: ["2,2"], highlight: ["2,1"] },
+        queue: { values: ["(2,2)"], matched: [0], pointers: [{index:0,label:"rotted at min 4"}] },
+        state: { entries: [{key:"fresh", value:0, matched:true}, {key:"minutes", value:4, matched:true}] } } },
+    { description: "The loop condition fails on fresh > 0, so the BFS stops immediately rather than draining the last queue entry pointlessly. fresh == 0, so return minutes = 4.",
+      panels: {
+        grid: { values: [[2,2,2],[2,2,0],[0,2,2]], matched: ["0,0","0,1","0,2","1,0","1,1","2,1","2,2"] },
+        queue: { values: ["(2,2)"] },
+        state: { entries: [{key:"fresh", value:0, matched:true}, {key:"return", value:4, matched:true}] } } },
+    { description: "Contrast — the -1 case [[2,1,1],[0,1,1],[1,0,1]]. Shown after the flood has finished: the rot travelled (0,0) → (0,1) → (1,1),(0,2) → (1,2) → (2,2), taking 5 minutes, but the orange at (2,0) is fenced in by the empty cells at (1,0) and (2,1). The queue drains with fresh still 1, so the answer is -1, not 5.",
+      panels: {
+        grid: { values: [[2,2,2],[0,2,2],[1,0,2]], highlight: ["2,0"], matched: ["0,0","0,1","0,2","1,1","1,2","2,2"] },
+        queue: { values: [] },
+        state: { entries: [{key:"fresh", value:1, matched:true}, {key:"minutes", value:5}, {key:"return", value:-1, matched:true}] } } },
+    { description: "Back to the featured grid: four BFS levels ran, so four minutes elapsed and every orange rotted. The answer is 4.",
+      panels: {
+        grid: { values: [[2,2,2],[2,2,0],[0,2,2]], matched: ["0,0","0,1","0,2","1,0","1,1","2,1","2,2"] },
+        queue: { values: [] },
+        state: { entries: [{key:"BFS levels", value:4}, {key:"answer", value:4, matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

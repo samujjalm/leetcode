@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>90. Number of Connected Components in an Undirected Graph — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "90. Number of Connected Components in an Undirected Graph",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "Given <code>n</code> nodes labelled 0 to n-1 and a list of undirected <code>edges</code>, count how many connected components the graph has. Two nodes belong to the same component if <em>any</em> path of edges links them, and a node with no edges at all is a component of size one. In other words, count the separate islands &mdash; and do it without ever traversing an island.",
+  constraints: [
+    "1 &le; n &le; 2000",
+    "0 &le; edges.length &le; 5000",
+    "edges[i].length == 2, and 0 &le; edges[i][0], edges[i][1] &lt; n",
+    "Edges are undirected, and the input may repeat an edge or list it in either order"
+  ],
+  examples: [
+    { input: "n = 5, edges = [[0,1],[1,2],[3,4]]", output: "2", note: "the chain 0-1-2 is one island and the pair 3-4 is another. All three edges merged two different components, so 5 - 3 = 2" },
+    { input: "n = 4, edges = []", output: "4", note: "no edges means no merges, so the initial <code>components = n</code> is already the answer &mdash; four singletons" },
+    { input: "n = 2, edges = [[0,1],[1,0]]", output: "1", note: "the second edge is the first one written backwards. Its endpoints already share a root, so the count is left alone; decrementing once per edge would give the impossible answer 0" },
+    { input: "n = 3, edges = [[0,1],[1,2],[0,2]]", output: "1", note: "three edges but only two of them merge anything. The third closes a triangle <em>inside</em> an existing component and changes nothing" }
+  ],
+  edgeCases: [
+    { case: "No edges at all", handling: "The <code>for</code> loop never runs, so the initial <code>components = n</code> is returned unchanged. That initialisation is not a placeholder to be overwritten &mdash; it is literally the answer for the edgeless graph, and every edge afterwards only ever corrects it downward." },
+    { case: "A redundant or duplicated edge (the real trap)", handling: "<code>components--</code> lives <em>inside</em> <code>if (rootA != rootB)</code> for a reason. Hoist it out so it runs once per edge, and <code>n = 2, edges = [[0,1],[1,0]]</code> reports 0 components for a graph that visibly has 1 &mdash; a count that is not merely wrong but impossible, since a graph with n &ge; 1 always has at least one component. Verified: the correct answer is 1. Any edge whose endpoints already share a root &mdash; a duplicate, a reversal, or an edge closing a cycle &mdash; must leave the count untouched." },
+    { case: "A self-loop such as [[2,2]]", handling: "<code>find(parent, 2)</code> is compared with itself, so the roots are trivially equal and the guard skips both the union and the decrement. The same conditional that handles duplicates handles this for free &mdash; no extra check, no <code>edge[0] == edge[1]</code> special case." },
+    { case: "Isolated nodes with no edges", handling: "A node no edge mentions is never visited by the loop, keeps <code>parent[i] == i</code>, and stays its own root. Because the count started at n it was already included, so there is no final sweep over <code>parent</code> tallying roots &mdash; the running count is correct at every moment, including before the loop begins." },
+    { case: "Edges arriving in a different order", handling: "Feed the same graph's edges in a different sequence and <code>parent</code> ends up a different shape: which node becomes the surviving root is an artefact of the order and of path compression. The returned count is unaffected, because it depends only on <em>how many times</em> two different roots were merged, and that total is always n minus the number of components no matter which node wins each merge." }
+  ],
+  keyInsight: "Counting components is easier backwards. Instead of discovering each island by traversing it, start from the most pessimistic answer possible &mdash; <code>components = n</code>, every node alone &mdash; and let the edges correct you. The one thing to be careful about is that an edge is not evidence of a merge: only an edge joining two <em>different</em> roots reduces the count, while an edge inside an existing component is pure noise. That is exactly why union-find answers this in a single pass with no adjacency list and no visited array: <code>find</code> tells you whether the merge is real <em>before</em> you commit to it.",
+  bruteForce: {
+    approach: "Build an adjacency list and keep a <code>visited</code> array, then loop over all nodes: whenever you meet an unvisited node, increment a counter and run a full DFS or BFS from it to mark its entire component visited.",
+    complexity: "O(V + E) time and O(V + E) space. Asymptotically fine and a perfectly respectable answer &mdash; but it needs the adjacency list, the visited array, and either a recursion stack or an explicit queue, where union-find gets away with one <code>int[n]</code> and never materialises the graph at all."
+  },
+  approach: "Use union-find (disjoint set union) over an <code>int[] parent</code> initialised so <code>parent[i] = i</code> &mdash; n independent single-node components &mdash; and set <code>components = n</code>. For each edge, resolve both endpoints to their component roots with <code>find</code>. If the roots differ, the edge really does bridge two islands, so point one root at the other (<code>parent[rootA] = rootB</code>) and decrement <code>components</code>; if they match, both endpoints already sat in the same island and the edge is redundant, so nothing changes at all. The invariant is that <em><code>components</code> always equals the number of distinct roots in <code>parent</code></em>, and it holds precisely because the decrement is guarded by the root comparison: a real merge destroys one root, a redundant edge destroys none. <code>find</code> applies path compression (<code>parent[node] = parent[parent[node]]</code>), flattening each chain as it walks it, which is what stops a long chain like 0-1-2-...-n from degrading every later lookup into a linear walk.",
+  complexity: {
+    time: "O(n + E &middot; &alpha;(n)) &asymp; O(n + E)",
+    space: "O(n)",
+    explanation: "Initialising <code>parent</code> is O(n); each edge then performs two path-compressed <code>find</code> calls at amortised inverse-Ackermann cost &alpha;(n), which is under 5 for any realistic n and therefore effectively constant. Space is a single <code>int[n]</code> &mdash; no adjacency list, no visited array, no recursion stack."
+  },
+  panels: [
+    { id: "graph", type: "graph", label: "the undirected graph — highlighted edges have been processed" },
+    { id: "parent", type: "array", label: "parent[i] — i's direct parent (i pointing at itself means root)" },
+    { id: "count", type: "map", label: "running component count" }
+  ],
+  steps: [
+    { description: "n=5, edges=[[0,1],[1,2],[3,4]]. Before reading a single edge, assume the worst: every node is its own component, so parent[i] = i and components = 5. Everything that follows can only ever lower that number.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:72,y:0},{id:2,val:2,x:144,y:0},{id:3,val:3,x:248,y:0},{id:4,val:4,x:320,y:0}], edges:[{from:0,to:1},{from:1,to:2},{from:3,to:4}] } },
+        parent: { values:[0,1,2,3,4] },
+        count: { entries:[{key:"components",value:"5"}] } } },
+    { description: "Edge [0,1]: find(0) = 0 and find(1) = 1. Different roots, so this edge genuinely merges two components. Union parent[0] = 1 and drop the count: components 5 → 4.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:72,y:0},{id:2,val:2,x:144,y:0},{id:3,val:3,x:248,y:0},{id:4,val:4,x:320,y:0}], edges:[{from:0,to:1,active:true},{from:1,to:2},{from:3,to:4}] }, highlight:[0,1] },
+        parent: { values:[1,1,2,3,4], highlight:[0], pointers:[{index:0,label:"parent[0] = 1"}] },
+        count: { entries:[{key:"components",value:"4",matched:true}] } } },
+    { description: "Edge [1,2]: find(1) = 1 (node 1 is still its own root) and find(2) = 2. Different again, so union parent[1] = 2 and components 4 → 3. The chain 0-1-2 is now one component rooted at node 2.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:72,y:0},{id:2,val:2,x:144,y:0},{id:3,val:3,x:248,y:0},{id:4,val:4,x:320,y:0}], edges:[{from:0,to:1,active:true},{from:1,to:2,active:true},{from:3,to:4}] }, highlight:[0,1,2] },
+        parent: { values:[1,2,2,3,4], highlight:[1], pointers:[{index:1,label:"parent[1] = 2"}] },
+        count: { entries:[{key:"components",value:"3",matched:true}] } } },
+    { description: "Edge [3,4]: find(3) = 3 and find(4) = 4. Different roots, so union parent[3] = 4 and components 3 → 2. parent is now [1,2,2,4,4] — two roots remain, node 2 and node 4.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:72,y:0},{id:2,val:2,x:144,y:0},{id:3,val:3,x:248,y:0},{id:4,val:4,x:320,y:0}], edges:[{from:0,to:1,active:true},{from:1,to:2,active:true},{from:3,to:4,active:true}] }, matched:[0,1,2], highlight:[3,4] },
+        parent: { values:[1,2,2,4,4], highlight:[3], pointers:[{index:3,label:"parent[3] = 4"}] },
+        count: { entries:[{key:"components",value:"2",matched:true}] } } },
+    { description: "Edges exhausted. Exactly two indices still satisfy parent[i] == i — node 2, root of {0,1,2}, and node 4, root of {3,4} — which is precisely what the running count says. The final answer is 2, returned without ever scanning parent for roots.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:72,y:0},{id:2,val:2,x:144,y:0},{id:3,val:3,x:248,y:0},{id:4,val:4,x:320,y:0}], edges:[{from:0,to:1,active:true},{from:1,to:2,active:true},{from:3,to:4,active:true}] }, matched:[0,1,2,3,4], pointers:[{index:2,label:"root"},{index:4,label:"root"}] },
+        parent: { values:[1,2,2,4,4], matched:[2,4], pointers:[{index:2,label:"root"},{index:4,label:"root"}] },
+        count: { entries:[{key:"components",value:"2",matched:true}] } } },
+    { description: "Contrast — the redundant-edge case n=2, edges=[[0,1],[1,0]]. The first edge behaves entirely normally: roots 0 and 1 differ, so parent[0] = 1 and components 2 → 1.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:110,y:0}], edges:[{from:0,to:1,active:true}] }, highlight:[0,1] },
+        parent: { values:[1,1], highlight:[0], pointers:[{index:0,label:"parent[0] = 1"}] },
+        count: { entries:[{key:"components",value:"1",matched:true}] } } },
+    { description: "The second edge [1,0] is the first one written backwards. find(1) = 1, and find(0) walks 0 → 1, so it is also root 1. Same root, so the if-guard skips BOTH the union and the decrement: components stays 1. Hoist that decrement outside the if and you would print 0 components for a two-node connected graph. Verified answer: 1.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:110,y:0}], edges:[{from:0,to:1,active:true}] }, matched:[0,1], pointers:[{index:0,label:"root 1"},{index:1,label:"root 1"}] },
+        parent: { values:[1,1], matched:[0,1] },
+        count: { entries:[{key:"components",value:"1 (unchanged)",matched:true}] } } },
+    { description: "Contrast — no edges at all: n=4, edges=[]. The loop body never executes, parent stays [0,1,2,3] with four roots, and the initialisation is already the answer. Final answers: 2 for the 5-node example, 1 for the duplicate-edge pair, and 4 here.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:0},{id:1,val:1,x:86,y:0},{id:2,val:2,x:172,y:0},{id:3,val:3,x:258,y:0}], edges:[] }, matched:[0,1,2,3] },
+        parent: { values:[0,1,2,3], matched:[0,1,2,3] },
+        count: { entries:[{key:"components",value:"4",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>
