@@ -58,6 +58,21 @@ import day4.SameTreeTest;
 import day4.SerializeDeserializeBTTest;
 import day4.SubtreeOfAnotherTreeTest;
 import day4.ValidateBSTTest;
+import day5.AddSearchWordsTest;
+import day5.CombinationSumIITest;
+import day5.CombinationSumTest;
+import day5.DesignTwitterTest;
+import day5.FindMedianDataStreamTest;
+import day5.ImplementTrieTest;
+import day5.KClosestPointsTest;
+import day5.KthLargestInArrayTest;
+import day5.KthLargestInStreamTest;
+import day5.LastStoneWeightTest;
+import day5.PermutationsTest;
+import day5.SubsetsIITest;
+import day5.SubsetsTest;
+import day5.TaskSchedulerTest;
+import day5.WordSearchIITest;
 
 public class AllTests {
     private static int failed = 0;
@@ -130,6 +145,23 @@ public class AllTests {
         run("ConstructBinaryTreeTest", ConstructBinaryTreeTest::main);
         run("BinaryTreeMaxPathSumTest", BinaryTreeMaxPathSumTest::main);
         run("SerializeDeserializeBTTest", SerializeDeserializeBTTest::main);
+
+        // Day 5
+        run("ImplementTrieTest", ImplementTrieTest::main);
+        run("AddSearchWordsTest", AddSearchWordsTest::main);
+        run("WordSearchIITest", WordSearchIITest::main);
+        run("KthLargestInStreamTest", KthLargestInStreamTest::main);
+        run("LastStoneWeightTest", LastStoneWeightTest::main);
+        run("KClosestPointsTest", KClosestPointsTest::main);
+        run("KthLargestInArrayTest", KthLargestInArrayTest::main);
+        run("TaskSchedulerTest", TaskSchedulerTest::main);
+        run("DesignTwitterTest", DesignTwitterTest::main);
+        run("FindMedianDataStreamTest", FindMedianDataStreamTest::main);
+        run("SubsetsTest", SubsetsTest::main);
+        run("CombinationSumTest", CombinationSumTest::main);
+        run("CombinationSumIITest", CombinationSumIITest::main);
+        run("PermutationsTest", PermutationsTest::main);
+        run("SubsetsIITest", SubsetsIITest::main);
 
         System.out.println(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
     }

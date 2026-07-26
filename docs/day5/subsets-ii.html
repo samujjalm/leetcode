@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>75. Subsets II — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "75. Subsets II",
+  category: "Backtracking",
+  difficulty: "Medium",
+  statement: "Given an integer array <code>nums</code> that <em>may contain duplicates</em>, return all possible subsets (the power set). The answer must not contain duplicate subsets, and may be returned in any order. In other words, this is Subsets with one guarantee removed &mdash; and because two equal values are still two separate elements, the naive 2<sup>n</sup> enumeration now produces the <em>same</em> subset more than once.",
+  constraints: [
+    "1 &le; nums.length &le; 10",
+    "-10 &le; nums[i] &le; 10",
+    "nums <em>may</em> contain repeated values",
+    "The solution sorts the input in place, so the caller's array is reordered"
+  ],
+  examples: [
+    { input: "nums = [1,2,2]", output: "[[], [1], [1,2], [1,2,2], [2], [2,2]]", note: "6, not 2<sup>3</sup> = 8. <code>[1,2,2]</code> and <code>[2,2]</code> are legitimate &mdash; they use both copies of 2, which are distinct elements. The two suppressed entries are a second <code>[1,2]</code> and a second <code>[2]</code>, which would have come from picking the <em>other</em> 2 at the same decision depth." },
+    { input: "nums = [3,3,3]", output: "[[], [3], [3,3], [3,3,3]]", note: "Exactly one subset per length, 0 through 3, instead of 2<sup>3</sup> = 8. All three 3s are interchangeable, so what remains is only \"how many 3s did you take\" &mdash; and the skip guard reduces the root's branching factor from 3 to 1." },
+    { input: "nums = [0]", output: "[[], [0]]", note: "With no repeats the guard never fires and the algorithm degenerates exactly into Subsets: the empty subset is recorded on entry, then <code>[0]</code>." }
+  ],
+  edgeCases: [
+    { case: "Forgetting <code>Arrays.sort(nums)</code>", handling: "The featured trap: the skip check compares <code>nums[i]</code> only with its <em>immediately preceding</em> neighbour, which only detects duplicates if equal values are adjacent. On unsorted <code>[2,1,2]</code> the two 2s are not neighbours, so the guard never fires and the verified output is <code>[[], [2], [2,1], [2,1,2], [2,2], [1], [1,2], [2]]</code> &mdash; all 8 raw subsets, with <code>[2]</code> appearing twice and <code>[2,1]</code>/<code>[1,2]</code> being the same subset written two ways. The failure is silent: the code runs, returns something plausible, and is simply wrong." },
+    { case: "Writing <code>i &gt; 0</code> instead of <code>i &gt; start</code>", handling: "This over-prunes. <code>i == start</code> is the first choice at a fresh depth, and a repeated value there is a genuinely <em>different element</em> being added on top of the path &mdash; that is how <code>[1,2,2]</code> and <code>[2,2]</code> come to exist. Verified on <code>[1,2,2]</code>, the <code>i &gt; 0</code> version returns <code>[[], [1], [1,2], [2]]</code>: both multi-2 subsets vanish. Skip <em>sibling</em> repeats, never <em>deeper</em> ones." },
+    { case: "Why the duplicate <code>[2]</code> really is suppressed", handling: "At the root, <code>start = 0</code>. Index 1 branches on the value 2 and explores every subset that begins with a 2. When the loop reaches index 2, <code>i &gt; start</code> holds and <code>nums[2] == nums[1]</code>, so branching there could only rebuild subsets index 1 already produced &mdash; a second <code>[2]</code> and a second <code>[2,2]</code>-prefixed family. <code>continue</code> skips it without touching <code>current</code>, so no undo is needed." },
+    { case: "Recording on entry rather than at leaves", handling: "As in plain Subsets, <code>result.add(new ArrayList&lt;&gt;(current))</code> is the first statement of the method, so every node of the decision tree contributes an answer and the empty subset needs no special case. It also has to be a <em>copy</em>: <code>result.add(current)</code> would store the same mutated list repeatedly and every entry would end up empty." },
+    { case: "All elements identical, or all distinct", handling: "Both extremes work without special handling. All identical (<code>[3,3,3]</code>) collapses every level's branching factor to 1, giving n+1 subsets &mdash; one per length. All distinct means <code>nums[i] == nums[i-1]</code> is never true, the guard is dead code, and the output is the full 2<sup>n</sup> power set, identical to Subsets." }
+  ],
+  keyInsight: "Duplicates in the input do not create a new problem so much as expose where the old algorithm double-counts: two equal values at two array positions, branched on at the <em>same</em> decision depth, produce byte-identical subsets. Crucially that is a <em>horizontal</em> issue about sibling branches, not a vertical one about what the path contains &mdash; taking a repeated value <em>deeper</em> in a path is a second distinct element and is entirely legitimate, which is why <code>[2,2]</code> must survive. So sort to make equal values adjacent, then allow only the first element of each equal run to branch at a given depth: <code>if (i &gt; start &amp;&amp; nums[i] == nums[i-1]) continue;</code>. The whole subtlety lives in <code>i &gt; start</code> rather than <code>i &gt; 0</code> &mdash; <code>i == start</code> marks the first choice of a fresh depth and must always be allowed.",
+  bruteForce: {
+    approach: "Run the plain Subsets backtracking untouched to produce all 2<sup>n</sup> raw subsets, then sort each one and push it into a <code>HashSet&lt;List&lt;Integer&gt;&gt;</code> (or a <code>Set</code> of the string forms) so identical subsets collapse, and finally copy the set back out into a list.",
+    complexity: "O(2<sup>n</sup> &times; n log n) time and O(2<sup>n</sup> &times; n) extra space for the set. It is correct, and for n &le; 10 it even passes &mdash; but it builds every duplicate before discarding it, and needs a hashable canonical form of each subset. The <code>i &gt; start</code> guard achieves the same result structurally: the duplicate branches are never walked, so nothing has to be thrown away and no auxiliary set is needed."
+  },
+  approach: "Sort first &mdash; that is what puts equal values next to each other so a duplicate can be detected by a single comparison with the previous element. <code>backtrack(nums, start, current, result)</code> then behaves exactly like plain Subsets: it records a copy of <code>current</code> on entry, because every partial selection is itself a valid subset (which is also how the empty subset falls out for free), and loops <code>i</code> from <code>start</code> with the add &rarr; recurse(<code>i + 1</code>) &rarr; undo rhythm so each element is used at most once and the index never moves backwards. The one addition is <code>if (i &gt; start &amp;&amp; nums[i] == nums[i-1]) continue;</code>, which lets only the first element of a run of equal values branch at this depth. Read it as two cases: when <code>i == start</code> the value is the first choice of a fresh depth and is always taken, so a repeat encountered <em>deeper</em> in a path is honoured (<code>[1,2,2]</code>, <code>[2,2]</code>); when <code>i &gt; start</code> an earlier sibling already branched on this exact value at this exact depth and explored everything it can produce, so continuing would only re-emit finished answers. The resulting invariant is that at every depth each <em>distinct value</em> is branched on exactly once, which makes every subset reachable by exactly one path &mdash; no de-duplication pass required.",
+  complexity: {
+    time: "O(2<sup>n</sup> &times; n)",
+    space: "O(n) working space, O(2<sup>n</sup> &times; n) for the output",
+    explanation: "The upper bound is the full power set with an O(n) copy per recorded subset, matching plain Subsets; duplicated input strictly reduces the tree, down to n+1 nodes when every value is identical. Working memory is the recursion stack plus <code>current</code>, both at most n deep. Sorting adds O(n log n) up front and is done in place, so it costs no extra space."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums (sorted) — green = in the current path, yellow = skipped duplicate" },
+    { id: "current", type: "array", label: "current — the partial subset being built (∅ = empty)" },
+    { id: "guard", type: "map", label: "the duplicate-skip guard at this iteration" },
+    { id: "result", type: "array", label: "result — subsets recorded so far (green = just recorded)" }
+  ],
+  steps: [
+    { description: "Arrays.sort makes equal values adjacent — here [1,2,2] is already sorted, but that adjacency is exactly what the guard depends on. backtrack(start=0) then records a copy of current on entry, so the empty subset is captured before any decision is made.",
+      panels: {
+        nums: { values: [1,2,2], pointers: [{index:0, label:"start=0"}] },
+        current: { values: ["∅"] },
+        guard: { entries: [{key:"sorted", value:"equal values adjacent → guard can work", matched:true}] },
+        result: { values: ["[]"], matched: [0] } } },
+    { description: "i=0: i is not greater than start, so the guard cannot fire. Append nums[0]=1 — current = [1] — and recurse with start = i+1 = 1, which immediately records [1].",
+      panels: {
+        nums: { values: [1,2,2], matched: [0], pointers: [{index:0, label:"i=0 taken"},{index:1, label:"start=1"}] },
+        current: { values: [1], matched: [0] },
+        guard: { entries: [{key:"i > start ?", value:"0 > 0 = false → take it"},{key:"nums[0] vs nums[-1]", value:"not even compared"}] },
+        result: { values: ["[]","[1]"], matched: [1] } } },
+    { description: "In the frame with start=1, the first iteration is i=1. i == start so the guard is false; append 2 — current = [1,2] — and recurse with start=2, recording [1,2].",
+      panels: {
+        nums: { values: [1,2,2], matched: [0,1], pointers: [{index:1, label:"i=1 == start"},{index:2, label:"start=2"}] },
+        current: { values: [1,2], matched: [1] },
+        guard: { entries: [{key:"i > start ?", value:"1 > 1 = false → take it", matched:true}] },
+        result: { values: ["[]","[1]","[1,2]"], matched: [2] } } },
+    { description: "THE LEGITIMATE REPEAT. In the frame with start=2 the loop's first iteration is i=2. nums[2]==nums[1]==2, but i > start is 2 > 2 = false, so it is NOT skipped: append the second 2, giving current = [1,2,2], recorded. Both copies of 2 are used — they are distinct elements, deeper in one path, not competing siblings. Written i > 0, this subset would be lost.",
+      panels: {
+        nums: { values: [1,2,2], matched: [0,1,2], pointers: [{index:2, label:"i=2 == start → allowed"}] },
+        current: { values: [1,2,2], matched: [2] },
+        guard: { entries: [{key:"nums[2] == nums[1]", value:"true (both 2)"},{key:"i > start ?", value:"2 > 2 = false → TAKE", matched:true},{key:"if it were i > 0", value:"skipped → [1,2,2] lost"}] },
+        result: { values: ["[]","[1]","[1,2]","[1,2,2]"], matched: [3] } } },
+    { description: "THE SUPPRESSED SIBLING. Unwind to current = [1] back in the frame with start=1, whose loop now advances to i=2. This time i > start is 2 > 1 = true and nums[2]==nums[1], so continue fires: index 1 already branched on the value 2 at this depth. Without the skip we would append 2 and record [1,2] a second time — an exact duplicate.",
+      panels: {
+        nums: { values: [1,2,2], matched: [0], highlight: [2], pointers: [{index:1, label:"start=1"},{index:2, label:"i>start → SKIP"}] },
+        current: { values: [1], matched: [0] },
+        guard: { entries: [{key:"nums[2] == nums[1]", value:"true"},{key:"i > start ?", value:"2 > 1 = true → SKIP", matched:true},{key:"would have produced", value:"[1,2] again — duplicate"}] },
+        result: { values: ["[]","[1]","[1,2]","[1,2,2]"] } } },
+    { description: "That frame is done, so remove the 1 — current is empty and we are back in the root frame (start=0). Its loop advances to i=1: i > start is 1 > 0 = true, but nums[1]=2 differs from nums[0]=1, so the guard needs BOTH conditions and does not fire. Append 2 and recurse with start=2, recording [2].",
+      panels: {
+        nums: { values: [1,2,2], matched: [1], highlight: [0], pointers: [{index:1, label:"i=1 taken"},{index:2, label:"start=2"}] },
+        current: { values: [2], matched: [0] },
+        guard: { entries: [{key:"i > start ?", value:"1 > 0 = true"},{key:"nums[1] == nums[0] ?", value:"2 == 1 = false → take it", matched:true}] },
+        result: { values: ["[]","[1]","[1,2]","[1,2,2]","[2]"], matched: [4] } } },
+    { description: "In that frame start=2 and the first iteration is i=2, so once again i == start and the repeat is allowed: append the second 2, giving current = [2,2], recorded. Same mechanism as step 4 — a repeat taken deeper in the path is a distinct element.",
+      panels: {
+        nums: { values: [1,2,2], matched: [1,2], highlight: [0], pointers: [{index:2, label:"i=2 == start → allowed"}] },
+        current: { values: [2,2], matched: [1] },
+        guard: { entries: [{key:"i > start ?", value:"2 > 2 = false → TAKE", matched:true},{key:"result", value:"[2,2] is a real subset"}] },
+        result: { values: ["[]","[1]","[1,2]","[1,2,2]","[2]","[2,2]"], matched: [5] } } },
+    { description: "Unwind to empty; the root loop's last iteration is i=2, where i > start is 2 > 0 = true and nums[2]==nums[1], so it is SKIPPED — otherwise a second, identical [2] branch would be built. Final answer: [[], [1], [1,2], [1,2,2], [2], [2,2]] — 6 subsets, the raw 8 minus the 2 duplicate sibling branches, produced without any de-duplication pass.",
+      panels: {
+        nums: { values: [1,2,2], highlight: [2], pointers: [{index:0, label:"start=0"},{index:2, label:"i>start → SKIP"}] },
+        current: { values: ["∅"] },
+        guard: { entries: [{key:"i > start ?", value:"2 > 0 = true → SKIP", matched:true},{key:"would have produced", value:"[2] and [2,2] again"},{key:"subsets found", value:"6 (of a raw 8)"}] },
+        result: { values: ["[]","[1]","[1,2]","[1,2,2]","[2]","[2,2]"], matched: [0,1,2,3,4,5] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

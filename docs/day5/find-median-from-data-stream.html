@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>70. Find Median from Data Stream — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "70. Find Median from Data Stream",
+  category: "Heap / Priority Queue",
+  difficulty: "Hard",
+  statement: "Design a structure that supports <code>addNum(int num)</code> to absorb numbers from a stream and <code>findMedian()</code> to return the median of everything added so far — the middle value when the count is odd, and the average of the two middle values when it is even. Numbers arrive in arbitrary order and there is no upper bound on how many arrive. In other words, you must keep the data <em>sorted enough</em> to name the middle at any moment, without ever actually sorting it.",
+  constraints: [
+    "-10<sup>5</sup> &le; num &le; 10<sup>5</sup>",
+    "findMedian is only called after at least one element has been added",
+    "At most 5 &times; 10<sup>4</sup> calls to addNum and findMedian combined",
+    "findMedian returns a double, so an even count yields a .5 value"
+  ],
+  examples: [
+    { input: "addNum(1); findMedian()", output: "1.0", note: "one element: small ends up holding it and large is empty, so findMedian returns small.peek() without ever touching large" },
+    { input: "addNum(2); findMedian()", output: "1.5", note: "two elements split evenly — small = {1}, large = {2} — so the answer is the average of the two peeks: (1 + 2) / 2.0" },
+    { input: "addNum(3); findMedian()", output: "2.0", note: "small = {1,2} with 2 on top, large = {3}; small is the bigger heap so its peek, 2, is the median outright" },
+    { input: "add 5, 4, 3, 2, 1 (descending); findMedian()", output: "3.0", note: "arrival order is irrelevant — the heaps end as small = {3,2,1} (root 3) and large = {4,5} (root 4), and the median of the five values is 3" }
+  ],
+  edgeCases: [
+    { case: "The very first number — <code>large</code> is empty", handling: "After <code>addNum(1)</code> the element is pushed to <code>small</code>, relayed into <code>large</code>, and then handed straight back by the rebalance, leaving <code>small = {1}</code> and <code>large</code> empty. <code>findMedian</code> survives only because it checks <code>small.size() > large.size()</code> <em>first</em> and returns <code>small.peek()</code> — the else-branch would unbox <code>large.peek()</code>'s <code>null</code> and throw <code>NullPointerException</code>. Calling <code>findMedian</code> on a completely empty stream still NPEs, which the constraints rule out." },
+    { case: "Pushing straight into whichever heap \"looks right\"", handling: "The real trap. It feels natural to write <code>if (num &lt;= small.peek()) small.offer(num); else large.offer(num);</code> — but that peek NPEs on the first call, and worse, a number sent to <code>large</code> that is actually smaller than something already in <code>small</code> silently breaks the ordering invariant, after which the peeks are no longer the middle elements and every later median is wrong. The two-line <code>small.offer(num); large.offer(small.poll());</code> dance is unconditional and cannot get this wrong: whatever lands in <code>large</code> is by construction the maximum of <code>small &cup; {num}</code>." },
+    { case: "Integer division in the even case", handling: "<code>(small.peek() + large.peek()) / 2.0</code> must divide by <code>2.0</code>, not <code>2</code>. With <code>2</code>, Java does integer division and 1.5 truncates to 1.0 before the widening to <code>double</code> — a bug that only shows up on even counts with an odd sum. Note the sum itself is still computed in <code>int</code> after unboxing, so with values near <code>Integer.MAX_VALUE</code> it would overflow before reaching the double; the &plusmn;10<sup>5</sup> constraint is what makes that safe here." },
+    { case: "Numbers arriving in descending order", handling: "Adding 5,4,3,2,1 gives medians 5.0, 4.5, 4.0, 3.5, 3.0 and ends with <code>small = {3,2,1}</code> and <code>large = {4,5}</code> — identical to what ascending input produces, because every <code>addNum</code> re-establishes the same two invariants regardless of what arrived before. Nothing in the code depends on arrival order." },
+    { case: "Duplicate values, including all-identical input", handling: "Adding 2,2,2 gives 2.0 every time. Duplicates are stored as separate entries and may straddle the split (some copies in <code>small</code>, some in <code>large</code>), which is fine — the invariant is <code>max(small) &le; min(large)</code>, and equal values satisfy it in either direction. No de-duplication is wanted: the median counts every copy." }
+  ],
+  keyInsight: "You never need the whole stream sorted — you only need the one or two values sitting at the middle. So split the data into a lower half and an upper half and keep each half in the heap that puts its <em>inner</em> edge on top: the lower half as a max-heap (its largest is the left middle) and the upper half as a min-heap (its smallest is the right middle). If the two halves are kept within one element of each other in size, the median is always readable from one or two peeks in O(1). Everything then reduces to maintaining two invariants on insert — every value in the lower half is &le; every value in the upper half, and the sizes differ by at most one — and the elegance of this implementation is that both are restored by three unconditional lines rather than a pile of comparisons.",
+  bruteForce: {
+    approach: "Keep an <code>ArrayList</code> and either sort it inside <code>findMedian</code>, or insert each number at its sorted position with a binary search so the list stays ordered and the median is a direct index lookup.",
+    complexity: "Sorting on every query is O(n log n) per <code>findMedian</code>; the sorted-insert variant is O(log n) to find the slot but O(n) to shift the array elements on every single <code>addNum</code>. With 5 &times; 10<sup>4</sup> interleaved calls both degrade quadratically, and both maintain a total order the question never asked for — only the middle matters."
+  },
+  approach: "Two heaps hold the two halves: <code>small</code> is a max-heap (<code>Collections.reverseOrder()</code>) containing the lower half with its largest value on top, and <code>large</code> is a plain min-heap containing the upper half with its smallest on top. Every <code>addNum</code> does the same three things unconditionally: push the number into <code>small</code>, immediately move <code>small.poll()</code> into <code>large</code>, then if <code>large</code> has grown bigger, move <code>large.poll()</code> back into <code>small</code>. The middle line is what enforces the ordering invariant — the value promoted into <code>large</code> is the maximum of <code>small</code> after the insertion, so nothing left behind in <code>small</code> can exceed anything in <code>large</code>, no matter where the new number belonged. The rebalance only ever fires in one direction because each call adds exactly one net element, so the reachable size states are <code>|small| == |large|</code> or <code>|small| == |large| + 1</code> — <code>small</code> is allowed at most one extra. <code>findMedian</code> then reads that invariant directly: if <code>small</code> is the larger heap the count is odd and its peek <em>is</em> the median; otherwise the count is even and the two peeks straddle the middle, so their average is the answer.",
+  complexity: {
+    time: "O(log n) per addNum, O(1) per findMedian",
+    space: "O(n)",
+    explanation: "Each <code>addNum</code> performs at most two offers and two polls on heaps of size ~n/2, so O(log n); <code>findMedian</code> only compares two sizes and reads one or two roots, which is constant time. Space is the n values themselves, split across the two heaps — nothing is duplicated."
+  },
+  panels: [
+    { id: "small", type: "array", label: "small — MAX-heap of the LOWER half; slot 0 (green) is peek = the largest of the low half" },
+    { id: "large", type: "array", label: "large — MIN-heap of the UPPER half; slot 0 (green) is peek = the smallest of the high half" },
+    { id: "log", type: "map", label: "medians reported so far" }
+  ],
+  steps: [
+    { description: "Both heaps start empty. Remember the orientation: small is reversed so its peek is the LARGEST of the low half, large is normal so its peek is the SMALLEST of the high half. Those two peeks are the values that straddle the median.",
+      panels: {
+        small: { values: [] },
+        large: { values: [] },
+        log: { entries: [{ key: "nothing added yet" }] } } },
+    { description: "addNum(1), line 1: push 1 into small. small = [1], large is still empty. At this instant the invariant is not yet restored — that is what the next two lines are for.",
+      panels: {
+        small: { values: [1], highlight: [0], pointers: [{ index: 0, label: "just pushed" }] },
+        large: { values: [] },
+        log: { entries: [{ key: "nothing reported yet" }] } } },
+    { description: "Line 2 relays small.poll() = 1 into large → small = [], large = [1]. Now large (1) is bigger than small (0), so line 3 fires and hands it back: small = [1], large = []. findMedian sees small.size() > large.size() and returns small.peek() = 1.0 — never touching large.peek(), which would have been null.",
+      panels: {
+        small: { values: [1], matched: [0], pointers: [{ index: 0, label: "peek → median" }] },
+        large: { values: [] },
+        log: { entries: [{ key: "median after 1", value: "1.0", matched: true }] } } },
+    { description: "addNum(2), line 1: push 2 into small. Java's internal array is now literally [2, 1] — root 2, because small is a max-heap. large is still empty.",
+      panels: {
+        small: { values: [2, 1], highlight: [0], pointers: [{ index: 0, label: "max of small" }] },
+        large: { values: [] },
+        log: { entries: [{ key: "median after 1", value: "1.0" }] } } },
+    { description: "Line 2 relays the max, 2, into large → small = [1], large = [2]. This is the whole trick: the element promoted is the largest of small, so max(small) ≤ min(large) is guaranteed. Sizes are now 1 and 1, so no rebalance. findMedian averages the two peeks: (1 + 2) / 2.0 = 1.5.",
+      panels: {
+        small: { values: [1], matched: [0], pointers: [{ index: 0, label: "left middle" }] },
+        large: { values: [2], matched: [0], pointers: [{ index: 0, label: "right middle" }] },
+        log: { entries: [{ key: "median after 1", value: "1.0" }, { key: "median after 2", value: "1.5", matched: true }] } } },
+    { description: "addNum(3), line 1: push 3 into small even though 3 clearly belongs to the upper half. small = [3, 1], large = [2]. Deliberately putting it in the wrong place is fine, because line 2 always evicts small's maximum.",
+      panels: {
+        small: { values: [3, 1], highlight: [0], pointers: [{ index: 0, label: "max of small" }] },
+        large: { values: [2], matched: [0] },
+        log: { entries: [{ key: "median after 2", value: "1.5" }] } } },
+    { description: "Line 2 relays 3 into large → small = [1], large = [2, 3]. Now large (2) outgrows small (1), so line 3 moves large.poll() = 2 back → small = [2, 1], large = [3]. Notice 2 crossed the split: the halves rebalanced themselves without any comparison being written.",
+      panels: {
+        small: { values: [2, 1], matched: [0], pointers: [{ index: 0, label: "peek = 2" }] },
+        large: { values: [3], matched: [0], pointers: [{ index: 0, label: "peek = 3" }] },
+        log: { entries: [{ key: "median after 2", value: "1.5" }, { key: "rebalanced", value: "2 moved small ← large", matched: true }] } } },
+    { description: "findMedian: small holds 2 elements and large holds 1, so the count is odd and small.peek() = 2.0 is the median of {1,2,3} — the ANSWER. Run the same code on 5,4,3,2,1 instead and it ends with small = [3,1,2] (root 3) and large = [4,5] (root 4), reporting 3.0: arrival order changes nothing.",
+      panels: {
+        small: { values: [2, 1], matched: [0, 1], pointers: [{ index: 0, label: "MEDIAN 2.0" }] },
+        large: { values: [3], matched: [0] },
+        log: { entries: [{ key: "median of {1,2,3}", value: "2.0", matched: true }, { key: "same code on 5,4,3,2,1", value: "3.0", matched: true }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

@@ -14,6 +14,12 @@
 
   function renderArray(container, state) {
     container.innerHTML = "";
+    // An empty collection is meaningful state (an empty heap, stack, or result
+    // list), so say so explicitly rather than rendering a blank box.
+    if (!state.values || state.values.length === 0) {
+      container.appendChild(el("div", { className: "map-empty", text: "(empty)" }));
+      return;
+    }
     var row = el("div", { className: "array-row" });
     (state.values || []).forEach(function (v, i) {
       var box = el("div", { className: "array-box" });
@@ -206,6 +212,10 @@
   // of each bar, rendered as a translucent "water" fill (for the two water problems).
   function renderBars(container, state) {
     container.innerHTML = "";
+    if (!state.values || state.values.length === 0) {
+      container.appendChild(el("div", { className: "map-empty", text: "(empty)" }));
+      return;
+    }
     var values = state.values || [];
     var nums = values.map(function (v) { return Number(v) || 0; });
     var waterLevels = state.waterLevels || [];

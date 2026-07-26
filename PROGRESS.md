@@ -94,21 +94,21 @@ Status values: `todo`, `java-done`, `html-done`, `done`.
 
 | # | Problem | Java | HTML | Status |
 |---|---|---|---|---|
-| 61 | Implement Trie (Prefix Tree) | `ImplementTrie.java` | `implement-trie-prefix-tree.html` | todo |
-| 62 | Design Add and Search Words Data Structure | `AddSearchWords.java` | `design-add-and-search-words-data-structure.html` | todo |
-| 63 | Word Search II | `WordSearchII.java` | `word-search-ii.html` | todo |
-| 64 | Kth Largest Element in a Stream | `KthLargestInStream.java` | `kth-largest-element-in-a-stream.html` | todo |
-| 65 | Last Stone Weight | `LastStoneWeight.java` | `last-stone-weight.html` | todo |
-| 66 | K Closest Points to Origin | `KClosestPoints.java` | `k-closest-points-to-origin.html` | todo |
-| 67 | Kth Largest Element in an Array | `KthLargestInArray.java` | `kth-largest-element-in-an-array.html` | todo |
-| 68 | Task Scheduler | `TaskScheduler.java` | `task-scheduler.html` | todo |
-| 69 | Design Twitter | `DesignTwitter.java` | `design-twitter.html` | todo |
-| 70 | Find Median from Data Stream | `FindMedianDataStream.java` | `find-median-from-data-stream.html` | todo |
-| 71 | Subsets | `Subsets.java` | `subsets.html` | todo |
-| 72 | Combination Sum | `CombinationSum.java` | `combination-sum.html` | todo |
-| 73 | Combination Sum II | `CombinationSumII.java` | `combination-sum-ii.html` | todo |
-| 74 | Permutations | `Permutations.java` | `permutations.html` | todo |
-| 75 | Subsets II | `SubsetsII.java` | `subsets-ii.html` | todo |
+| 61 | Implement Trie (Prefix Tree) | `ImplementTrie.java` | `implement-trie-prefix-tree.html` | done |
+| 62 | Design Add and Search Words Data Structure | `AddSearchWords.java` | `design-add-and-search-words-data-structure.html` | done |
+| 63 | Word Search II | `WordSearchII.java` | `word-search-ii.html` | done |
+| 64 | Kth Largest Element in a Stream | `KthLargestInStream.java` | `kth-largest-element-in-a-stream.html` | done |
+| 65 | Last Stone Weight | `LastStoneWeight.java` | `last-stone-weight.html` | done |
+| 66 | K Closest Points to Origin | `KClosestPoints.java` | `k-closest-points-to-origin.html` | done |
+| 67 | Kth Largest Element in an Array | `KthLargestInArray.java` | `kth-largest-element-in-an-array.html` | done |
+| 68 | Task Scheduler | `TaskScheduler.java` | `task-scheduler.html` | done |
+| 69 | Design Twitter | `DesignTwitter.java` | `design-twitter.html` | done |
+| 70 | Find Median from Data Stream | `FindMedianDataStream.java` | `find-median-from-data-stream.html` | done |
+| 71 | Subsets | `Subsets.java` | `subsets.html` | done |
+| 72 | Combination Sum | `CombinationSum.java` | `combination-sum.html` | done |
+| 73 | Combination Sum II | `CombinationSumII.java` | `combination-sum-ii.html` | done |
+| 74 | Permutations | `Permutations.java` | `permutations.html` | done |
+| 75 | Subsets II | `SubsetsII.java` | `subsets-ii.html` | done |
 
 ## Day 6 (src/day6/, docs/day6/)
 

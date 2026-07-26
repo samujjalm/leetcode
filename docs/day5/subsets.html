@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>71. Subsets — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "71. Subsets",
+  category: "Backtracking",
+  difficulty: "Medium",
+  statement: "Given an array <code>nums</code> of <em>distinct</em> integers, return <em>all</em> possible subsets (the power set). The answer may be in any order, but it must contain no duplicate subsets. In other words, for each of the <code>n</code> elements you make one independent yes/no decision — include it or skip it — and every one of the 2<sup>n</sup> resulting selections is an answer, including the empty selection and the whole array.",
+  constraints: [
+    "1 &le; nums.length &le; 10",
+    "-10 &le; nums[i] &le; 10",
+    "All the numbers in nums are unique",
+    "The output has exactly 2<sup>n</sup> subsets, so n is deliberately tiny"
+  ],
+  examples: [
+    { input: "nums = [1,2,3]", output: "[[], [1], [1,2], [1,2,3], [1,3], [2], [2,3], [3]]", note: "2<sup>3</sup> = 8 subsets. This is the exact order this implementation produces: it walks the decision tree depth-first, taking the leftmost untaken element first, and records a subset the moment it arrives at each node." },
+    { input: "nums = [0]", output: "[[], [0]]", note: "One element means one yes/no decision, so 2<sup>1</sup> = 2 subsets. The empty subset is always the very first thing recorded, before any loop iteration runs." },
+    { input: "nums = [1,2]", output: "[[], [1], [1,2], [2]]", note: "Note that <code>[2,1]</code> does not appear. A subset is unordered, so the <code>start</code> index &mdash; which forbids ever looking backwards &mdash; is what keeps each selection to exactly one representative ordering." }
+  ],
+  edgeCases: [
+    { case: "Adding <code>current</code> instead of a copy of it", handling: "The classic bug: writing <code>result.add(current)</code> instead of <code>result.add(new ArrayList&lt;&gt;(current))</code>. <code>current</code> is one single list that is mutated in place for the whole recursion, so storing the reference eight times stores <em>the same list</em> eight times. By the time the recursion finishes, every <code>current.remove(...)</code> has run and that shared list is empty &mdash; the real, verified output of the un-copied version on <code>[1,2,3]</code> is <code>[[], [], [], [], [], [], [], []]</code>. The snapshot must be taken at the moment of recording." },
+    { case: "Recursing with <code>start + 1</code> instead of <code>i + 1</code>", handling: "<code>start</code> does not move inside the loop &mdash; only <code>i</code> does. Passing <code>start + 1</code> would let a deeper frame re-pick an element the current frame has already moved past, producing duplicates like <code>[1,3]</code> and <code>[3,1]</code>. <code>i + 1</code> says \"continue strictly after the element I just took\", which is what makes each subset appear exactly once." },
+    { case: "Omitting the <code>current.remove(...)</code> undo", handling: "Without the undo, <code>current</code> keeps growing across sibling iterations: after exploring the branch that took <code>1</code> the list would still hold <code>1</code>, so the next iteration would record <code>[1,2]</code> where <code>[2]</code> belongs. The invariant the loop depends on is that <code>current</code> is byte-for-byte identical before and after each recursive call returns." },
+    { case: "The empty subset", handling: "It needs no special case at all. <code>result.add(new ArrayList&lt;&gt;(current))</code> is the <em>first</em> statement of <code>backtrack</code>, so the very first call &mdash; with <code>current</code> still empty &mdash; records <code>[]</code> before any element is ever chosen." },
+    { case: "<code>start == nums.length</code> (bottom of a branch)", handling: "No explicit base case exists, and none is needed: the <code>for</code> loop condition <code>i &lt; nums.length</code> is simply false, so the frame records its snapshot and returns immediately. That is why the recursion terminates without an <code>if (start == nums.length) return;</code> guard." }
+  ],
+  keyInsight: "A subset is not a thing you search for &mdash; it is a <em>path</em> through a binary decision tree, one level per element, where each level asks \"take it or leave it\". The aha is that every node of that tree is itself a valid answer, not just the leaves: recording <code>current</code> on <em>entry</em> to every recursive call is what harvests all 2<sup>n</sup> subsets, and it is also what makes the empty subset fall out for free. The second half of the insight is that a subset is unordered, so <code>{1,3}</code> and <code>{3,1}</code> are the same answer; forcing the index to only ever move forward (<code>i + 1</code>) picks one canonical ordering and eliminates the duplicates before they can be generated.",
+  bruteForce: {
+    approach: "Iterate a bitmask <code>mask</code> from <code>0</code> to <code>2^n - 1</code>; for each mask, loop over all <code>n</code> bits and include <code>nums[i]</code> whenever bit <code>i</code> is set. This is genuinely correct and often nicer in practice for this exact problem &mdash; but it is a trick that only works because \"choose a subset\" maps perfectly onto \"choose a binary number\".",
+    complexity: "O(2<sup>n</sup> &times; n) time, the same as backtracking. The reason to learn the recursive version anyway is that the bitmask trick does not generalise: the moment the choices are constrained (a target sum, no duplicates, a fixed length, permutation order), there is no bit pattern to enumerate, but the add &rarr; recurse &rarr; undo skeleton carries over unchanged."
+  },
+  approach: "<code>backtrack(nums, start, current, result)</code> means \"<code>current</code> is a committed partial subset; you may still extend it with any element at index <code>start</code> or later\". Its first act is to record a copy of <code>current</code>, because that partial selection is already a complete, legitimate subset in its own right. It then loops <code>i</code> from <code>start</code> to the end, and for each <code>i</code> performs the three-beat backtracking rhythm: append <code>nums[i]</code>, recurse with <code>i + 1</code> to build every subset that starts with this extended prefix, then remove <code>nums[i]</code> to restore <code>current</code> exactly as it was. That restore step is the invariant the whole method rests on &mdash; each iteration of the loop must begin from the identical state, otherwise sibling branches contaminate each other. Because <code>i + 1</code> is passed rather than <code>start + 1</code>, no element can ever be revisited, so each subset is generated along exactly one path and no de-duplication pass is required. Every node of the decision tree contributes exactly one subset, and the tree has exactly 2<sup>n</sup> nodes, so the algorithm does the minimum work possible.",
+  complexity: {
+    time: "O(2<sup>n</sup> &times; n)",
+    space: "O(n) working space, O(2<sup>n</sup> &times; n) for the output",
+    explanation: "There are 2<sup>n</sup> subsets and each one is copied into the result, which costs up to O(n) per copy &mdash; that copying, not the recursion, dominates the runtime. Working memory is just the recursion stack plus <code>current</code>, both at most n deep; the output itself is unavoidably exponential because the answer is."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums — green = currently in the path, labels show start / i" },
+    { id: "current", type: "array", label: "current — the partial subset being built (∅ = empty)" },
+    { id: "result", type: "array", label: "result — subsets recorded so far (green = just recorded)" }
+  ],
+  steps: [
+    { description: "backtrack(start=0) with current empty. The very first statement records a copy of current — so the empty subset is captured before any decision is made. This is the whole reason no special case for [] is needed.",
+      panels: {
+        nums: { values: [1,2,3], pointers: [{index:0, label:"start=0"}] },
+        current: { values: ["∅"] },
+        result: { values: ["[]"], matched: [0] } } },
+    { description: "i=0: append nums[0]=1, so current = [1]. Recurse with start = i+1 = 1. That frame immediately records its snapshot, so [1] joins the result.",
+      panels: {
+        nums: { values: [1,2,3], matched: [0], pointers: [{index:0, label:"i=0 taken"},{index:1, label:"start=1"}] },
+        current: { values: [1], matched: [0] },
+        result: { values: ["[]","[1]"], matched: [1] } } },
+    { description: "Inside that frame, i=1: append 2, so current = [1,2]. Recurse with start=2, which records [1,2]. Notice every single recursive entry produces an answer — nodes, not just leaves.",
+      panels: {
+        nums: { values: [1,2,3], matched: [0,1], pointers: [{index:1, label:"i=1 taken"},{index:2, label:"start=2"}] },
+        current: { values: [1,2], matched: [1] },
+        result: { values: ["[]","[1]","[1,2]"], matched: [2] } } },
+    { description: "i=2: append 3, giving current = [1,2,3]; recurse with start=3. Since 3 == nums.length the for-loop body never runs, so this frame just records [1,2,3] and returns. No base case was ever written — the loop condition is the base case.",
+      panels: {
+        nums: { values: [1,2,3], matched: [0,1,2], pointers: [{index:2, label:"i=2 taken"}] },
+        current: { values: [1,2,3], matched: [2] },
+        result: { values: ["[]","[1]","[1,2]","[1,2,3]"], matched: [3] } } },
+    { description: "Unwind: remove 3, then that frame's loop ends and it returns, so remove 2 too — current is back to [1], exactly as it was before iteration i=1 began. Now the loop advances to i=2: append 3, giving current = [1,3], which is recorded. The undo is what made this sibling branch possible.",
+      panels: {
+        nums: { values: [1,2,3], matched: [0,2], highlight: [1], pointers: [{index:2, label:"i=2 (sibling)"}] },
+        current: { values: [1,3], matched: [1] },
+        result: { values: ["[]","[1]","[1,2]","[1,2,3]","[1,3]"], matched: [4] } } },
+    { description: "Both branches under 1 are exhausted, so unwind all the way: remove 3, then remove 1 — current is empty again and we are back in the root frame. Its loop advances to i=1: append 2, current = [2], recorded. Because we recurse with start=2, the element 1 can never come back.",
+      panels: {
+        nums: { values: [1,2,3], matched: [1], highlight: [0], pointers: [{index:1, label:"i=1"},{index:2, label:"start=2"}] },
+        current: { values: [2], matched: [0] },
+        result: { values: ["[]","[1]","[1,2]","[1,2,3]","[1,3]","[2]"], matched: [5] } } },
+    { description: "i=2 inside that frame: append 3, current = [2,3], recorded. Note [2,1] and [3,2] never appear anywhere — passing i+1 means the index only marches forward, so each unordered subset is reached by exactly one path.",
+      panels: {
+        nums: { values: [1,2,3], matched: [1,2], highlight: [0], pointers: [{index:2, label:"i=2"}] },
+        current: { values: [2,3], matched: [1] },
+        result: { values: ["[]","[1]","[1,2]","[1,2,3]","[1,3]","[2]","[2,3]"], matched: [6] } } },
+    { description: "Unwind to empty once more; the root loop's last iteration i=2 appends 3, giving current = [3], recorded. The root loop is now finished. Final answer: [[], [1], [1,2], [1,2,3], [1,3], [2], [2,3], [3]] — all 2^3 = 8 subsets, one per node of the decision tree.",
+      panels: {
+        nums: { values: [1,2,3], matched: [2], highlight: [0,1], pointers: [{index:2, label:"i=2 (last)"}] },
+        current: { values: [3], matched: [0] },
+        result: { values: ["[]","[1]","[1,2]","[1,2,3]","[1,3]","[2]","[2,3]","[3]"], matched: [7] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

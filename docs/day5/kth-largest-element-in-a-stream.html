@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>64. Kth Largest Element in a Stream — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "64. Kth Largest Element in a Stream",
+  category: "Heap / Priority Queue",
+  difficulty: "Easy",
+  statement: "Design a class initialised with a number <code>k</code> and a starting array, whose <code>add(val)</code> appends a value to the stream and returns the <code>k</code>-th largest element seen <em>so far</em> (counting duplicates as separate elements). In other words, you are asked for one specific rank after every single insertion — so the real question is what to <em>throw away</em>, since anything outside the top <code>k</code> can never be the answer again.",
+  constraints: [
+    "1 &le; k &le; 10<sup>4</sup>",
+    "0 &le; nums.length &le; 10<sup>4</sup>",
+    "-10<sup>4</sup> &le; nums[i], val &le; 10<sup>4</sup>",
+    "At most 10<sup>4</sup> calls to add",
+    "It is guaranteed there are at least k elements when the k-th largest is requested"
+  ],
+  examples: [
+    { input: "new KthLargestInStream(3, [4,5,8,2]); add(3)", output: "4", note: "the stream is 4,5,8,2,3 → sorted descending 8,5,4,3,2 → the 3rd largest is 4; the pushed 3 was immediately evicted because it is too small to matter" },
+    { input: "add(5)", output: "5", note: "the stream now holds two 5s: descending 8,5,5,4,3,2 → the 3rd largest is 5. Duplicates each occupy their own rank" },
+    { input: "add(10); add(9)", output: "5, then 8", note: "10 pushes 4 out of the top three (8,5,5 → 10,8,5, answer 5); then 9 pushes the last 5 out (10,9,8, answer 8)" },
+    { input: "add(4)", output: "8", note: "4 is smaller than the current 3rd largest, so it goes in and comes straight back out — the answer is unchanged, exactly as it should be" }
+  ],
+  edgeCases: [
+    { case: "The real trap: <code>size() >= k</code> instead of <code>size() > k</code>", handling: "The check must be <code>if (minHeap.size() > k) minHeap.poll();</code>. Using <code>&gt;=</code> evicts one element too many, so the heap settles at size k-1 and <code>peek()</code> returns the (k-1)-th largest. With k = 3 the very first example would return 5 instead of 4 — an off-by-one that looks completely reasonable on the page and is invisible for k = 1." },
+    { case: "Duplicate values must occupy separate ranks", handling: "After <code>add(5)</code> the stream contains two 5s and the 3rd largest is 5, not 4. A <code>PriorityQueue</code> keeps both copies, and the verified internal array really does become <code>[5, 5, 8]</code>. Reaching for a <code>TreeSet</code> to get \"the k-th largest\" instead would silently collapse the two 5s and answer 4 — the classic wrong data structure for this problem." },
+    { case: "The constructor gets fewer than k numbers", handling: "<code>new KthLargestInStream(3, [])</code> leaves an empty heap, and the heap simply never reaches size k, so <code>peek()</code> returns the smallest of however many values exist rather than a true k-th largest. The code does not special-case this because the problem guarantees at least k elements exist by the time an answer is requested; note that <code>peek()</code> on a genuinely empty heap returns <code>null</code>, which would NullPointerException when unboxed to <code>int</code>." },
+    { case: "k == 1", handling: "The heap never exceeds one element: every <code>offer</code> is immediately followed by a <code>poll</code> that removes the smaller of the two, so the single survivor is the running maximum. Worth checking mentally, because it is the one value of k for which the <code>&gt;=</code>/<code>&gt;</code> bug above produces a correct-looking crash-free heap of size 0." },
+    { case: "Adding a value smaller than the current answer", handling: "<code>add(3)</code> and <code>add(4)</code> in the trace both push a value that is then popped straight back out, leaving the heap byte-for-byte as it was. That is two wasted O(log k) sift operations, and you could guard with <code>if (val &gt; minHeap.peek())</code>, but the unconditional version is shorter, still O(log k), and needs no null handling while the heap is filling up." }
+  ],
+  keyInsight: "You are never asked for the whole ordering, only for one rank — so the k-1 elements above it and the entire tail below it are both irrelevant, and only the identity of the top-k set matters. If you keep exactly the k largest values seen so far, the smallest member of that set <em>is</em> the k-th largest overall, by definition. A min-heap hands you precisely that value in O(1) at its root, and \"keep only the k largest\" is enforced by the single laziest rule imaginable: push everything, and if the size exceeds k, pop the root. The value you pop is always the one that could never be the answer again.",
+  bruteForce: {
+    approach: "Append every value to an <code>ArrayList</code> and, on each <code>add</code>, sort the list descending and return the element at index k-1.",
+    complexity: "O(n log n) per call and O(n) space, so O(n<sup>2</sup> log n) over 10<sup>4</sup> calls — and it re-derives the full ordering of every element ever seen just to read one position of it, while also keeping values that are provably too small to ever be reported."
+  },
+  approach: "Hold a <code>PriorityQueue&lt;Integer&gt;</code> with Java's default natural ordering, which makes it a <em>min</em>-heap — deliberately the opposite of what the word \"largest\" suggests. The invariant maintained after every operation is: the heap contains exactly the k largest values seen so far (or all of them, while fewer than k have arrived). <code>add</code> restores that invariant in two lines — <code>offer(val)</code> may push the size to k+1, and if it does, <code>poll()</code> removes the root, which is the smallest of those k+1 and therefore the one that cannot belong to the top k. Given the invariant, the root of the heap is the smallest of the k largest, which is exactly the k-th largest overall, so the answer is a single <code>peek()</code>. The constructor simply calls <code>add</code> for each seed value, which means the invariant is established by the same code that later maintains it — no separate initialisation logic to get wrong.",
+  complexity: {
+    time: "O(log k) per add; O(n log k) to construct from n seed values",
+    space: "O(k)",
+    explanation: "Each add does at most one sift-up and one sift-down over a heap of height log k, and the size is hard-capped at k, so the cost never grows with the length of the stream. Space is O(k) rather than O(n): the whole point is that values evicted from the heap are discarded forever, so a stream of ten million numbers with k = 3 still holds only three."
+  },
+  panels: [
+    { id: "afterOffer", type: "array", label: "min-heap immediately after offer(val) — real internal array order (index 0 = root = smallest)" },
+    { id: "afterEvict", type: "array", label: "min-heap after the size > k eviction — index 0 is the answer" },
+    { id: "log", type: "map", label: "add(val) → returned k-th largest" }
+  ],
+  steps: [
+    { description: "Constructor with k = 3 and nums = [4,5,8,2]. It just calls add for each value. After offering 4, 5 and 8 the internal array is [4,5,8] and the size is exactly 3 — not greater than k — so nothing is evicted yet. The root, 4, is already the 3rd largest of what has been seen.",
+      panels: {
+        afterOffer: { values:[4,5,8], pointers:[{index:0,label:"root"}] },
+        afterEvict: { values:[4,5,8], matched:[0], pointers:[{index:0,label:"3rd largest"}] },
+        log: { entries:[{key:"seed 4, 5, 8"},{key:"size == k, no eviction"}] } } },
+    { description: "The last seed value is 2. offer(2) sifts it to the root, giving the real internal array [2,4,8,5] — look closely: 8 sits at index 2 and 5 at index 3, so the array is heap-ordered, not sorted. Only index 0 is guaranteed to be the smallest. Size 4 > k, so poll() removes the root 2, and the heap is back to [4,5,8] holding the three largest.",
+      panels: {
+        afterOffer: { values:[2,4,8,5], highlight:[0], pointers:[{index:0,label:"root = smallest"}] },
+        afterEvict: { values:[4,5,8], matched:[0], pointers:[{index:0,label:"peek = 4"}] },
+        log: { entries:[{key:"seed 2"},{key:"evicted 2",matched:true},{key:"3rd largest of {4,5,8,2} = 4"}] } } },
+    { description: "add(3): offer makes the internal array [3,4,8,5] — 3 is the new smallest so it takes the root. Size 4 > 3, so poll() evicts exactly the value just inserted, and the heap returns to [4,5,8]. peek() returns 4. A value below the current answer does one push and one pop and changes nothing.",
+      panels: {
+        afterOffer: { values:[3,4,8,5], highlight:[0], pointers:[{index:0,label:"3 sifted to root"}] },
+        afterEvict: { values:[4,5,8], matched:[0], pointers:[{index:0,label:"returns 4"}] },
+        log: { entries:[{key:"add(3)",value:"4",matched:true}] } } },
+    { description: "add(5): offer gives [4,5,8,5] — the root is still 4, the smallest of the four. Size 4 > 3, so poll() evicts 4 and the internal array becomes [5,5,8]. peek() returns 5. The stream is now 4,5,8,2,3,5, i.e. descending 8,5,5,4,3,2, whose 3rd largest is indeed 5 — the two 5s are counted separately.",
+      panels: {
+        afterOffer: { values:[4,5,8,5], highlight:[0], pointers:[{index:0,label:"root = 4"}] },
+        afterEvict: { values:[5,5,8], matched:[0], pointers:[{index:0,label:"returns 5"}] },
+        log: { entries:[{key:"add(3)",value:"4"},{key:"add(5)",value:"5",matched:true}] } } },
+    { description: "add(10): offer gives [5,5,8,10] and the root is 5. Size 4 > 3, so poll() evicts a 5 and the internal array becomes [5,10,8] — index 1 holds 10 while index 2 holds 8, which is a heap but is emphatically not sorted. peek() returns 5, and descending the stream reads 10,8,5,5,4,3,2, so the 3rd largest is 5. Correct.",
+      panels: {
+        afterOffer: { values:[5,5,8,10], highlight:[0], pointers:[{index:0,label:"root = 5"}] },
+        afterEvict: { values:[5,10,8], matched:[0], pointers:[{index:0,label:"returns 5"}] },
+        log: { entries:[{key:"add(5)",value:"5"},{key:"add(10)",value:"5",matched:true}] } } },
+    { description: "add(9): offer gives [5,9,8,10] (9 goes in at index 3 and swaps up past 10). Size 4 > 3, so poll() evicts the root 5 and the internal array becomes [8,9,10]. peek() returns 8, matching the stream's descending order 10,9,8,5,5,4,3,2.",
+      panels: {
+        afterOffer: { values:[5,9,8,10], highlight:[0], pointers:[{index:0,label:"root = 5"}] },
+        afterEvict: { values:[8,9,10], matched:[0], pointers:[{index:0,label:"returns 8"}] },
+        log: { entries:[{key:"add(10)",value:"5"},{key:"add(9)",value:"8",matched:true}] } } },
+    { description: "add(4): offer gives [4,8,10,9] — 4 sifts all the way to the root past 9 and 8. Size 4 > 3, so poll() evicts 4 immediately and the heap is [8,9,10] again, unchanged. peek() returns 8. Final answers for the five add calls: 4, 5, 5, 8, 8 — each one a single O(1) read of the root of a heap that never held more than four numbers.",
+      panels: {
+        afterOffer: { values:[4,8,10,9], highlight:[0], pointers:[{index:0,label:"4 sifted to root"}] },
+        afterEvict: { values:[8,9,10], matched:[0], pointers:[{index:0,label:"returns 8"}] },
+        log: { entries:[{key:"add(3)",value:"4"},{key:"add(5)",value:"5"},{key:"add(10)",value:"5"},{key:"add(9)",value:"8"},{key:"add(4)",value:"8",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

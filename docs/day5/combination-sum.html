@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>72. Combination Sum — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "72. Combination Sum",
+  category: "Backtracking",
+  difficulty: "Medium",
+  statement: "Given an array of <em>distinct</em> positive integers <code>candidates</code> and a positive <code>target</code>, return every unique combination of candidates that sums to exactly <code>target</code>. The same candidate may be reused an <em>unlimited</em> number of times. In other words, two answers are considered the same if they use the same numbers the same number of times, so <code>[2,2,3]</code> and <code>[3,2,2]</code> count as one combination, not two.",
+  constraints: [
+    "1 &le; candidates.length &le; 30",
+    "2 &le; candidates[i] &le; 40",
+    "All elements of candidates are <em>distinct</em>",
+    "1 &le; target &le; 40",
+    "Fewer than 150 combinations exist for any valid input"
+  ],
+  examples: [
+    { input: "candidates = [2,3,6,7], target = 7", output: "[[2,2,3], [7]]", note: "<code>2+2+3 = 7</code> reuses the 2 twice, which is allowed. <code>7</code> alone also works. Nothing else sums to 7 &mdash; e.g. <code>2+2+2 = 6</code> then any further pick overshoots, and <code>3+3 = 6</code> has the same problem." },
+    { input: "candidates = [2,3,5], target = 8", output: "[[2,2,2,2], [2,3,3], [3,5]]", note: "Reuse can go arbitrarily deep &mdash; the recursion is bounded by the target shrinking, not by the array length. <code>[3,2,3]</code> is absent because the index never moves backwards." },
+    { input: "candidates = [2], target = 1", output: "[]", note: "Every branch immediately drives <code>remaining</code> to <code>-1</code>, and the <code>remaining &lt; 0</code> guard abandons it. An empty result is a legitimate answer, not an error case." }
+  ],
+  edgeCases: [
+    { case: "Recursing with <code>i + 1</code> instead of <code>i</code>", handling: "The featured trap. <code>i + 1</code> is the reflex you carry over from Subsets, and it compiles and runs fine &mdash; it just silently forbids reuse. Verified on <code>[2,3,6,7], target = 7</code>, the <code>i + 1</code> version returns only <code>[[7]]</code>: <code>[2,2,3]</code> is gone, because after taking the 2 at index 0 the recursion is no longer allowed to look at index 0 again. Passing <code>i</code> keeps the current candidate in play for the deeper frames." },
+    { case: "Why <code>i</code> still does not create duplicate orderings", handling: "Passing <code>i</code> permits <em>reuse</em> but still never goes <em>backwards</em>. Once the loop has advanced past index 0, no descendant can return to it, so a combination is only ever emitted in non-decreasing index order: <code>[2,2,3]</code> is generated, <code>[3,2,2]</code> is structurally unreachable. That is the difference between \"reuse the same element\" and \"revisit an earlier element\"." },
+    { case: "Overshooting the target", handling: "The <code>if (remaining &lt; 0) return;</code> guard is what terminates the recursion at all &mdash; there is no length limit on a combination, so the shrinking <code>remaining</code> is the only thing bounding depth. Because every candidate is &ge; 2, each level strictly decreases <code>remaining</code>, guaranteeing the branch eventually hits 0 or goes negative." },
+    { case: "Checking <code>remaining == 0</code> after <code>remaining &lt; 0</code>", handling: "Order matters here. The zero check must come first and <code>return</code> immediately: if you fell through into the loop after recording a hit, you would keep appending candidates to an already-complete combination and then rely on the negative guard to unwind &mdash; wasted work at best, and a wrong answer if any candidate were allowed to be 0." },
+    { case: "Candidates are distinct, so no duplicate-skipping logic is needed", handling: "This solution has no <code>if (candidates[i] == candidates[i-1]) continue;</code> line, and no <code>Arrays.sort</code> either &mdash; both are unnecessary because the input has no repeated values and unlimited reuse means order within the array does not affect which combinations exist. Combination Sum II drops both of those guarantees and therefore needs both mechanisms." }
+  ],
+  keyInsight: "Rather than tracking the running sum and comparing it to the target, count <em>down</em>: pass <code>remaining = target - chosen</code> and the goal becomes the single constant condition <code>remaining == 0</code>, with <code>remaining &lt; 0</code> as the prune. The real aha, though, is that \"unlimited reuse\" and \"no duplicate combinations\" are controlled by the <em>same</em> one-token decision &mdash; whether you recurse with <code>i</code> or <code>i + 1</code>. Recursing with <code>i</code> leaves the current candidate available to deeper frames (so <code>[2,2,3]</code> exists) while the loop's forward-only march still forbids ever stepping back to an earlier index (so <code>[3,2,2]</code> can never be built). Reuse and de-duplication are not two separate problems; they are two readings of one line.",
+  bruteForce: {
+    approach: "Note that a combination can hold at most <code>target / min(candidates)</code> elements, then enumerate every sequence of candidates up to that length &mdash; a nested loop or an unconstrained recursion that considers all <code>n</code> candidates at every position &mdash; keep the ones summing to <code>target</code>, and finally de-duplicate by sorting each survivor and dropping repeats via a <code>HashSet</code>.",
+    complexity: "O(n<sup>target/min</sup>) time. It generates every ordering of every multiset &mdash; <code>[2,2,3]</code>, <code>[2,3,2]</code> and <code>[3,2,2]</code> are all built and then two of the three are thrown away &mdash; and it explores branches long after they have already blown past the target. The <code>remaining &lt; 0</code> prune and the forward-only index remove exactly those two sources of waste."
+  },
+  approach: "<code>backtrack(candidates, start, remaining, current, result)</code> means \"<code>current</code> is committed, you still owe <code>remaining</code>, and you may only use candidates from index <code>start</code> onward\". Two guards come first: <code>remaining == 0</code> records a copy of <code>current</code> and returns, while <code>remaining &lt; 0</code> abandons the branch &mdash; that prune is what makes the search finite, since nothing else bounds how long a combination can get. The loop then runs <code>i</code> from <code>start</code> upward and applies the add &rarr; recurse &rarr; undo rhythm: append <code>candidates[i]</code>, recurse with the same <code>i</code> and <code>remaining - candidates[i]</code>, then remove it so the next sibling iteration starts from an identical <code>current</code>. Passing <code>i</code> rather than <code>i + 1</code> is the entire reuse mechanism, and the invariant that <code>start</code> never decreases is the entire de-duplication mechanism: every combination is emitted exactly once, in non-decreasing index order. Because all candidates are &ge; 2, each level strictly reduces <code>remaining</code>, so the recursion depth is at most <code>target / 2</code>.",
+  complexity: {
+    time: "O(n<sup>target/min</sup>)",
+    space: "O(target / min) working space",
+    explanation: "The recursion tree has branching factor at most n and depth at most target divided by the smallest candidate, since every level subtracts at least that much from remaining. The <code>remaining &lt; 0</code> prune cuts the practical size far below that bound. Working memory is the recursion stack plus <code>current</code>, both bounded by the depth; the result list is separate and sized by the answer."
+  },
+  panels: [
+    { id: "cand", type: "array", label: "candidates — green = used in the current path, labels show start / i" },
+    { id: "current", type: "array", label: "current — the partial combination (∅ = empty)" },
+    { id: "state", type: "map", label: "state at this frame" },
+    { id: "result", type: "array", label: "result — combinations that hit the target (green = just recorded)" }
+  ],
+  steps: [
+    { description: "backtrack(start=0, remaining=7) with current empty. Neither guard fires: remaining is neither 0 nor negative, so the loop begins at i=0.",
+      panels: {
+        cand: { values: [2,3,6,7], pointers: [{index:0, label:"start=0"}] },
+        current: { values: ["∅"] },
+        state: { entries: [{key:"remaining", value:"7"},{key:"start", value:"0"}] },
+        result: { values: ["(none yet)"] } } },
+    { description: "i=0: append 2, so current = [2] and remaining drops to 5. Recurse with start = i = 0 — NOT i+1. The 2 at index 0 stays available to every deeper frame, which is exactly what unlimited reuse means.",
+      panels: {
+        cand: { values: [2,3,6,7], matched: [0], pointers: [{index:0, label:"i=0 → reuse start=0"}] },
+        current: { values: [2], matched: [0] },
+        state: { entries: [{key:"remaining", value:"5"},{key:"start", value:"0 (i, not i+1)", matched:true}] },
+        result: { values: ["(none yet)"] } } },
+    { description: "The new frame's loop also starts at i=0, so it appends 2 again: current = [2,2], remaining = 3. This is the payoff of passing i — the same candidate has now been taken twice.",
+      panels: {
+        cand: { values: [2,3,6,7], matched: [0], pointers: [{index:0, label:"i=0 again"}] },
+        current: { values: [2,2], matched: [1] },
+        state: { entries: [{key:"remaining", value:"3"},{key:"start", value:"0"}] },
+        result: { values: ["(none yet)"] } } },
+    { description: "Take 2 a third time: current = [2,2,2], remaining = 1. Now every choice overshoots — adding 2 gives remaining -1, adding 3 gives -2, 6 gives -5, 7 gives -6. The remaining < 0 guard abandons all four children, and this frame is undone back to [2,2].",
+      panels: {
+        cand: { values: [2,3,6,7], matched: [0], highlight: [1,2,3], pointers: [{index:0, label:"all overshoot"}] },
+        current: { values: [2,2,2,2], highlight: [3] },
+        state: { entries: [{key:"remaining", value:"-1 → prune", matched:true},{key:"tried", value:"2, 3, 6, 7 — all < 0"}] },
+        result: { values: ["(none yet)"] } } },
+    { description: "Back at current = [2,2] with remaining 3, the loop advances to i=1: append 3, remaining becomes 0. The recursive call hits the remaining == 0 guard and records a copy of current — the first answer, [2,2,3].",
+      panels: {
+        cand: { values: [2,3,6,7], matched: [0,1], pointers: [{index:1, label:"i=1 → 3"}] },
+        current: { values: [2,2,3], matched: [2] },
+        state: { entries: [{key:"remaining", value:"0 → record!", matched:true}] },
+        result: { values: ["[2,2,3]"], matched: [0] } } },
+    { description: "That frame's remaining iterations (6 and 7) both overshoot, so unwind to current = [2] with remaining 5, where the loop moves to i=1: current = [2,3], remaining 2. From start=1 the smallest available candidate is 3, so 3, 6 and 7 all overshoot — a dead end, undone back to [2].",
+      panels: {
+        cand: { values: [2,3,6,7], matched: [0,1], highlight: [2,3], pointers: [{index:1, label:"start=1 → min is 3 > 2"}] },
+        current: { values: [2,3], highlight: [1] },
+        state: { entries: [{key:"remaining", value:"2"},{key:"verdict", value:"every candidate ≥ 3 → dead end", matched:true}] },
+        result: { values: ["[2,2,3]"] } } },
+    { description: "Unwind to empty and continue the root loop. i=1 gives [3] with remaining 4, which explores [3,3] (remaining 1, all children overshoot) and then dies; i=2 gives [6] with remaining 1, also dead. Note that [3,2,2] is never even attempted — those frames start at index 1, so index 0 is permanently out of reach.",
+      panels: {
+        cand: { values: [2,3,6,7], highlight: [1,2], pointers: [{index:1, label:"i=1 → [3]…"},{index:2, label:"i=2 → [6]…"}] },
+        current: { values: [3,3], highlight: [0,1] },
+        state: { entries: [{key:"branch [3,3]", value:"remaining 1 → all overshoot"},{key:"branch [6]", value:"remaining 1 → all overshoot"},{key:"[3,2,2]", value:"unreachable: start=1 blocks index 0", matched:true}] },
+        result: { values: ["[2,2,3]"] } } },
+    { description: "Last root iteration, i=3: append 7, remaining becomes 0, so [7] is recorded. The root loop is finished. Final answer: [[2,2,3], [7]] — reuse produced the first, and the forward-only index guaranteed neither was reported twice.",
+      panels: {
+        cand: { values: [2,3,6,7], matched: [3], pointers: [{index:3, label:"i=3 → 7"}] },
+        current: { values: [7], matched: [0] },
+        state: { entries: [{key:"remaining", value:"0 → record!", matched:true},{key:"combinations found", value:"2"}] },
+        result: { values: ["[2,2,3]","[7]"], matched: [1] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

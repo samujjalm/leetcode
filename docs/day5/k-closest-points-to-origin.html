@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>66. K Closest Points to Origin — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "66. K Closest Points to Origin",
+  category: "Heap / Priority Queue",
+  difficulty: "Medium",
+  statement: "Given an array of points on a plane and an integer <code>k</code>, return the <code>k</code> points closest to the origin, measured by Euclidean distance. The answer may be returned in <em>any</em> order. In other words, you need a <code>k</code>-sized selection rather than a full ordering — and you never actually need the distances themselves, only their relative order.",
+  constraints: [
+    "1 &le; k &le; points.length &le; 10<sup>4</sup>",
+    "-10<sup>4</sup> &lt; x<sub>i</sub>, y<sub>i</sub> &lt; 10<sup>4</sup>",
+    "The answer may be returned in any order",
+    "The answer is guaranteed to be unique except for the order it is in"
+  ],
+  examples: [
+    { input: "points = [[3,3],[5,-1],[-2,4]], k = 2", output: "[[-2,4],[3,3]]", note: "squared distances are 18, 26 and 20, so (5,-1) is the odd one out; the pair comes back farthest-first because draining a max-heap yields its largest element first" },
+    { input: "points = [[1,3],[-2,2]], k = 1", output: "[[-2,2]]", note: "8 &lt; 10, so (1,3) is evicted the moment the heap exceeds size 1 and (-2,2) is the sole survivor" },
+    { input: "comparing (3,3) with (5,-1)", output: "18 vs 26 — no sqrt taken", note: "&radic;18 &lt; &radic;26 exactly when 18 &lt; 26, because sqrt is strictly increasing on non-negative numbers, so the square root can be skipped entirely" },
+    { input: "k = points.length", output: "every point, farthest-first", note: "the size never exceeds k, so poll() is never called inside the loop and nothing is ever evicted — the drain simply orders the whole input" }
+  ],
+  edgeCases: [
+    { case: "The real trap: subtraction inside the comparator", handling: "<code>(a, b) -&gt; dist(b) - dist(a)</code> is only safe because of the constraints here: with |x|, |y| &lt; 10<sup>4</sup> the largest d&sup2; is just under 2 &times; 10<sup>8</sup>, so the biggest possible difference is well inside <code>int</code>. Change the coordinate bound to 10<sup>5</sup> and d&sup2; reaches 2 &times; 10<sup>10</sup>, which overflows <code>int</code> before the subtraction even happens; more generally, subtracting two values that straddle zero can wrap around and silently invert the comparator, corrupting the heap. <code>Integer.compare(dist(b), dist(a))</code> is the form that never breaks." },
+    { case: "The result comes back farthest-first, not closest-first", handling: "<code>result[i] = maxHeap.poll()</code> drains a <em>max</em>-heap, so <code>result[0]</code> is the farthest of the k kept points: for the worked example it is (-2,4) with d&sup2; = 20, followed by (3,3) with d&sup2; = 18. The problem statement permits any order, but a hand-written assertion that expects the closest point first will fail — the repository's own test documents this explicitly." },
+    { case: "Taking the actual square root", handling: "Calling <code>Math.sqrt</code> costs a floating-point operation per comparison and replaces exact <code>int</code> arithmetic with <code>double</code> comparison, which invites the usual near-equality problems. Because sqrt is monotonically increasing on non-negative inputs, the ordering induced by x&sup2; + y&sup2; is identical to the one induced by &radic;(x&sup2; + y&sup2;), so the sqrt buys nothing and can simply be dropped." },
+    { case: "k equal to the number of points, or larger", handling: "When k == points.length the condition <code>maxHeap.size() &gt; k</code> is never true, so no eviction happens and the drain returns every point. If k were somehow larger, <code>new int[k][2]</code> would allocate more rows than the heap has elements and <code>poll()</code> would return null for the surplus, so the code leans on the guarantee <code>k &le; points.length</code> rather than checking it." },
+    { case: "Ties in distance", handling: "(1,0) and (0,1) both have d&sup2; = 1, and <code>PriorityQueue</code> makes no promise about the relative order of equal elements — its heap-ordering is not stable. So which of two equidistant points is kept and which is evicted is arbitrary, and any test involving ties must accept either. The problem sidesteps this by guaranteeing the answer is unique up to order." }
+  ],
+  keyInsight: "Two independent simplifications combine here. First, the comparison never needs the real distance: sqrt is strictly increasing, so ranking by x&sup2; + y&sup2; gives exactly the same order as ranking by the distance itself, and it stays in exact integer arithmetic. Second, a full sort computes far more than the question asks — you only need to know <em>which</em> k points win, not how the remaining n-k are arranged among themselves. Keeping a max-heap of size k inverts the intuition in a useful way: the worst of the current best k sits at the root, so a newcomer can be judged, and the loser discarded, in O(log k) without ever looking at the rest.",
+  bruteForce: {
+    approach: "Compute every squared distance, sort the whole array of points by it, and return the first k rows.",
+    complexity: "O(n log n) time and O(n) working space. It is correct and often perfectly acceptable, but it fully orders all 10<sup>4</sup> points to answer a question about k of them; the heap does it in O(n log k), which is a real win when k is small. Quickselect is the third option, O(n) on average, at the cost of a partition routine and a worst case of O(n<sup>2</sup>)."
+  },
+  approach: "Build a <code>PriorityQueue&lt;int[]&gt;</code> whose comparator is <code>(a, b) -&gt; dist(b) - dist(a)</code>, reversing the natural order so the point with the <em>largest</em> squared distance sits at the root — a max-heap. Then stream the points in: offer each one, and whenever the size exceeds k, <code>poll()</code> the root. That root is by construction the farthest of the k+1 candidates currently held, and the farthest of k+1 can never belong to the closest k, so evicting it is always safe. The invariant after each iteration is therefore that the heap holds exactly the k closest points among those seen so far, which makes the whole thing a single pass with no lookahead. Once the input is exhausted the heap <em>is</em> the answer, so the last loop just drains it into the result array — and because polling a max-heap returns the largest first, the output happens to be ordered farthest-to-closest, which the problem explicitly allows.",
+  complexity: {
+    time: "O(n log k)",
+    space: "O(k)",
+    explanation: "Each of the n points causes one offer and at most one poll, both O(log k) because the heap size never exceeds k+1. Computing d&sup2; is O(1) and needs no extra storage, since the comparator recomputes it on demand from the point itself. The heap holds at most k+1 elements, and the result array is O(k) output — so with k = 10 and n = 10<sup>4</sup> the working set stays at eleven points."
+  },
+  panels: [
+    { id: "dists", type: "map", label: "squared distance d² = x² + y² (never square-rooted)" },
+    { id: "heap", type: "array", label: "max-heap contents — real internal array order (index 0 = root = farthest of the kept points)" },
+    { id: "result", type: "array", label: "result[] — new int[k][2], so unfilled rows start as (0,0)" }
+  ],
+  steps: [
+    { description: "points = [[3,3],[5,-1],[-2,4]] with k = 2. First note what the comparator will actually use: d² = x² + y² gives 18, 26 and 20. No square root is taken anywhere, because sqrt is strictly increasing and therefore preserves the ordering — 18 < 20 < 26 already tells you everything about which point is closest.",
+      panels: {
+        dists: { entries:[{key:"(3,3)",value:"9+9 = 18"},{key:"(5,-1)",value:"25+1 = 26"},{key:"(-2,4)",value:"4+16 = 20"}] },
+        heap: { values:[] },
+        result: { values:["(0,0)","(0,0)"] } } },
+    { description: "offer (3,3), d² = 18. It is the only element, so it is trivially the root. Size is 1, which is not greater than k = 2, so nothing is evicted.",
+      panels: {
+        dists: { entries:[{key:"(3,3)",value:"18",matched:true},{key:"(5,-1)",value:"26"},{key:"(-2,4)",value:"20"}] },
+        heap: { values:["(3,3) d²=18"], matched:[0], pointers:[{index:0,label:"root"}] },
+        result: { values:["(0,0)","(0,0)"] } } },
+    { description: "offer (5,-1), d² = 26. Because the comparator is reversed, the larger distance wins the root, so (5,-1) sifts to index 0 and the internal array becomes [(5,-1), (3,3)]. Size is 2, still not greater than k, so both stay.",
+      panels: {
+        dists: { entries:[{key:"(3,3)",value:"18"},{key:"(5,-1)",value:"26",matched:true},{key:"(-2,4)",value:"20"}] },
+        heap: { values:["(5,-1) d²=26","(3,3) d²=18"], matched:[1], pointers:[{index:0,label:"root = farthest"}] },
+        result: { values:["(0,0)","(0,0)"] } } },
+    { description: "offer (-2,4), d² = 20. It lands at index 2 and stays there, since 20 < 26 means it does not outrank the root. The verified internal array is [(5,-1), (3,3), (-2,4)] — heap-ordered but plainly not sorted, since index 1 holds 18 and index 2 holds 20. Size is now 3, which is greater than k, so the root is about to go.",
+      panels: {
+        dists: { entries:[{key:"(3,3)",value:"18"},{key:"(5,-1)",value:"26"},{key:"(-2,4)",value:"20",matched:true}] },
+        heap: { values:["(5,-1) d²=26","(3,3) d²=18","(-2,4) d²=20"], highlight:[0], matched:[2], pointers:[{index:0,label:"size 3 > k, evict me"}] },
+        result: { values:["(0,0)","(0,0)"] } } },
+    { description: "poll() removes the root, (5,-1) at d² = 26. This is the whole argument for a max-heap: the farthest of the three candidates cannot possibly be among the two closest, so discarding it is always safe and needs no comparison against anything else. The internal array becomes [(-2,4), (3,3)] with (-2,4) as the new root.",
+      panels: {
+        dists: { entries:[{key:"(3,3)",value:"18"},{key:"(5,-1)",value:"26 — EVICTED",matched:true},{key:"(-2,4)",value:"20"}] },
+        heap: { values:["(-2,4) d²=20","(3,3) d²=18"], pointers:[{index:0,label:"new root = 20"}] },
+        result: { values:["(0,0)","(0,0)"] } } },
+    { description: "The input is exhausted, so the heap already holds exactly the k = 2 closest points. Notice that its root is the FARTHEST of the two kept (20 beats 18), not the closest — a max-heap capped at k always keeps the worst survivor on top. Draining therefore starts with that one: result[0] = poll() = (-2,4).",
+      panels: {
+        dists: { entries:[{key:"(3,3)",value:"18"},{key:"(-2,4)",value:"20"},{key:"kept = the 2 closest"}] },
+        heap: { values:["(3,3) d²=18"], pointers:[{index:0,label:"root"}] },
+        result: { values:["(-2,4) d²=20","(0,0)"], matched:[0] } } },
+    { description: "result[1] = poll() = (3,3), d² = 18, and the heap is empty. Final answer: [[-2,4],[3,3]] — the two closest points, listed farthest-of-the-kept first because draining a max-heap always yields its largest element first. The problem accepts any order, so this is correct as it stands. The k = 1 case behaves the same way: on [[1,3],[-2,2]], (1,3) at d² = 10 is evicted by (-2,2) at d² = 8, giving [[-2,2]].",
+      panels: {
+        dists: { entries:[{key:"(-2,4)",value:"20"},{key:"(3,3)",value:"18"},{key:"answer = both, any order",matched:true}] },
+        heap: { values:[] },
+        result: { values:["(-2,4) d²=20","(3,3) d²=18"], matched:[0,1] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

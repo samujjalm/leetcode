@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>61. Implement Trie (Prefix Tree) — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "61. Implement Trie (Prefix Tree)",
+  category: "Tries",
+  difficulty: "Medium",
+  statement: "Implement a trie (prefix tree) supporting three operations: <code>insert(word)</code> adds a word, <code>search(word)</code> returns true only if that exact word was inserted, and <code>startsWith(prefix)</code> returns true if any inserted word begins with that prefix. In other words, the structure must distinguish \"this is a complete word\" from \"this is merely the beginning of one\".",
+  constraints: [
+    "1 &le; word.length, prefix.length &le; 2000",
+    "word and prefix consist only of lowercase English letters",
+    "At most 3 &times; 10<sup>4</sup> calls total"
+  ],
+  examples: [
+    { input: 'insert("apple"); search("apple")', output: "true", note: "exact word that was inserted" },
+    { input: 'search("app")', output: "false", note: '"app" exists as a path in the trie, but was never marked as a complete word' },
+    { input: 'startsWith("app")', output: "true", note: 'the path a→p→p exists, because "apple" runs through it' },
+    { input: 'insert("app"); search("app")', output: "true", note: "now that node is flagged as a word too" }
+  ],
+  edgeCases: [
+    { case: "A prefix of an inserted word is not itself a word", handling: "This is the entire reason the <code>isWord</code> boolean exists. After inserting only \"apple\", the path for \"app\" exists but its final node has <code>isWord == false</code>, so <code>search(\"app\")</code> correctly returns false while <code>startsWith(\"app\")</code> returns true." },
+    { case: "Confusing <code>search</code> with <code>startsWith</code>", handling: "The real trap: both walk the trie identically via the shared <code>find</code> helper, and both succeed when the path exists. The <em>only</em> difference is that <code>search</code> additionally requires <code>node.isWord</code>. Forget that check and <code>search</code> silently degrades into <code>startsWith</code>." },
+    { case: "Searching a word longer than anything inserted", handling: "<code>find</code> walks until <code>node.children[c - 'a']</code> is null, then returns null immediately rather than continuing — so both <code>search</code> and <code>startsWith</code> return false without ever reading past the end of the existing path." },
+    { case: "Inserting the same word twice", handling: "The second insert simply re-walks the existing nodes, creating nothing new, and re-sets <code>isWord = true</code> on the same terminal node. Harmless and idempotent — no duplicate branches are created." },
+    { case: "Inserting a word that is a prefix of an existing one", handling: "Inserting \"app\" after \"apple\" allocates no new nodes at all; it just flips <code>isWord</code> on the already-existing second 'p' node. One node can simultaneously terminate one word and continue another." }
+  ],
+  keyInsight: "Words that share a prefix should share the <em>same physical path</em> in the structure — that's what makes prefix queries cheap, and it's the whole idea behind a trie. Each node stores no letter of its own; instead, the letter is encoded in <em>which slot of the parent's children array</em> you came through. The one piece of information a node genuinely needs is a single boolean: does a word end here? Without it a trie can only answer \"does this path exist\", which is prefix matching, not word matching.",
+  bruteForce: {
+    approach: "Store every inserted word in a <code>HashSet</code>. <code>search</code> is then an O(1) set lookup, but <code>startsWith</code> has to iterate every stored word and test <code>word.startsWith(prefix)</code>, since a hash set has no notion of shared prefixes.",
+    complexity: "O(1) search but O(N &times; L) for startsWith, where N is the number of stored words and L the average length — the prefix query degrades to a full scan, which is exactly the operation a trie is built to make fast."
+  },
+  approach: "Every node holds a 26-slot children array (one per lowercase letter) plus an <code>isWord</code> flag. <code>insert</code> walks the word character by character from the root, creating a child node whenever the needed slot is empty, and finally sets <code>isWord = true</code> on the node it lands on — that flag is what separates a real word from an intermediate path. Both <code>search</code> and <code>startsWith</code> delegate to a shared <code>find</code> helper that walks the same way but creates nothing, returning the node the path ends at or null the moment the path breaks. <code>startsWith</code> just needs that node to be non-null (the path exists), whereas <code>search</code> additionally requires <code>node.isWord</code> to be true. Because the path length is the word length and each step is a single array index, every operation costs O(L) regardless of how many words the trie holds.",
+  complexity: {
+    time: "O(L) per operation",
+    space: "O(total characters inserted &times; 26)",
+    explanation: "L is the length of the word or prefix; each step is one O(1) array index, so no operation ever depends on how many words are stored. Each node allocates a fixed 26-pointer array, and nodes are shared across common prefixes."
+  },
+  panels: [
+    { id: "trie", type: "tree", label: "trie — green = isWord (a word ends here), yellow = node being visited" },
+    { id: "ops", type: "map", label: "operations performed so far" }
+  ],
+  steps: [
+    { description: "Start with just an empty root node. It holds no letter itself — letters live in the slots you traverse through.",
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:0}], edges:[] }, highlight:[0] },
+        ops: { entries:[{key:"(empty trie)"}] } } },
+    { description: 'insert("apple"): walk a→p→p→l→e, creating each node because every slot is empty. Mark the final \'e\' node as isWord.',
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:0},{id:1,val:"a",x:62,y:0},{id:2,val:"p",x:124,y:0},{id:3,val:"p",x:186,y:0},{id:4,val:"l",x:248,y:0},{id:5,val:"e",x:310,y:0}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:3,to:4},{from:4,to:5}] },
+                matched:[5] },
+        ops: { entries:[{key:'insert("apple")',value:"done"}] } } },
+    { description: 'search("apple"): walk the same path to the \'e\' node. It exists AND isWord is true → return true.',
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:0},{id:1,val:"a",x:62,y:0},{id:2,val:"p",x:124,y:0},{id:3,val:"p",x:186,y:0},{id:4,val:"l",x:248,y:0},{id:5,val:"e",x:310,y:0}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:3,to:4},{from:4,to:5}] },
+                highlight:[1,2,3,4], matched:[5], pointers:[{index:5,label:"isWord ✓"}] },
+        ops: { entries:[{key:'insert("apple")',value:"done"},{key:'search("apple")',value:"true",matched:true}] } } },
+    { description: 'search("app"): the path a→p→p exists, but that second \'p\' node has isWord = false — it is only an intermediate step toward "apple". Return false.',
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:0},{id:1,val:"a",x:62,y:0},{id:2,val:"p",x:124,y:0},{id:3,val:"p",x:186,y:0},{id:4,val:"l",x:248,y:0},{id:5,val:"e",x:310,y:0}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:3,to:4},{from:4,to:5}] },
+                highlight:[1,2,3], matched:[5], pointers:[{index:3,label:"isWord ✗"}] },
+        ops: { entries:[{key:'search("apple")',value:"true"},{key:'search("app")',value:"false",matched:true}] } } },
+    { description: 'startsWith("app"): exactly the same walk, but this time only the existence of the path matters — no isWord check. Return true.',
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:0},{id:1,val:"a",x:62,y:0},{id:2,val:"p",x:124,y:0},{id:3,val:"p",x:186,y:0},{id:4,val:"l",x:248,y:0},{id:5,val:"e",x:310,y:0}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:3,to:4},{from:4,to:5}] },
+                highlight:[1,2,3], matched:[5], pointers:[{index:3,label:"path ✓"}] },
+        ops: { entries:[{key:'search("app")',value:"false"},{key:'startsWith("app")',value:"true",matched:true}] } } },
+    { description: 'insert("app"): no new nodes are allocated — the path already exists. It simply flips isWord on that second \'p\'. One node now both ends "app" and continues toward "apple".',
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:0},{id:1,val:"a",x:62,y:0},{id:2,val:"p",x:124,y:0},{id:3,val:"p",x:186,y:0},{id:4,val:"l",x:248,y:0},{id:5,val:"e",x:310,y:0}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:3,to:4},{from:4,to:5}] },
+                matched:[3,5], pointers:[{index:3,label:"now isWord"}] },
+        ops: { entries:[{key:'startsWith("app")',value:"true"},{key:'insert("app")',value:"done",matched:true}] } } },
+    { description: 'search("app") again: the path is unchanged, but isWord is now true → return true. Both words coexist on one shared path, which is exactly the space saving a trie buys.',
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:0},{id:1,val:"a",x:62,y:0},{id:2,val:"p",x:124,y:0},{id:3,val:"p",x:186,y:0},{id:4,val:"l",x:248,y:0},{id:5,val:"e",x:310,y:0}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:3,to:4},{from:4,to:5}] },
+                highlight:[1,2], matched:[3,5], pointers:[{index:3,label:"isWord ✓"}] },
+        ops: { entries:[{key:'insert("app")',value:"done"},{key:'search("app")',value:"true",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

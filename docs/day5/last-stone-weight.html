@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>65. Last Stone Weight — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "65. Last Stone Weight",
+  category: "Heap / Priority Queue",
+  difficulty: "Easy",
+  statement: "Repeatedly take the two <em>heaviest</em> stones and smash them together: if they weigh the same both are destroyed, otherwise the heavier one is replaced by the difference of the two weights. Return the weight of the last remaining stone, or <code>0</code> if none is left. In other words, you need repeated access to the current maximum of a collection that changes after every single step — which is exactly a heap's job description.",
+  constraints: [
+    "1 &le; stones.length &le; 30",
+    "1 &le; stones[i] &le; 1000",
+    "Every smash removes two stones and puts back at most one",
+    "The process always terminates with either one stone or none"
+  ],
+  examples: [
+    { input: "stones = [2,7,4,1,8,1]", output: "1", note: "8 and 7 leave 1 → {4,2,1,1,1}; 4 and 2 leave 2 → {2,1,1,1}; 2 and 1 leave 1 → {1,1,1}; the last two 1s destroy each other → {1}" },
+    { input: "stones = [5,5]", output: "0", note: "equal stones annihilate completely, so nothing is pushed back and the heap ends up empty — this is the case the isEmpty() check exists for" },
+    { input: "stones = [3]", output: "3", note: "the while (size > 1) loop body never runs at all, and peek() returns the untouched stone" },
+    { input: "stones = [1,1,1]", output: "1", note: "the first smash destroys two stones, dropping the size straight from 3 to 1 and ending the loop with a single survivor" }
+  ],
+  edgeCases: [
+    { case: "The real trap: <code>return maxHeap.peek()</code> with no empty check", handling: "With <code>[5,5]</code> the single smash destroys both stones and pushes nothing, so the loop exits with size 0. <code>PriorityQueue.peek()</code> on an empty queue returns <code>null</code>, and because the method's return type is <code>int</code> that null is auto-unboxed — throwing a NullPointerException on a two-element input. The <code>maxHeap.isEmpty() ? 0 : maxHeap.peek()</code> guard is not defensive padding; it is the answer for a real test case." },
+    { case: "A single stone", handling: "<code>[3]</code> starts with size 1, so <code>while (maxHeap.size() > 1)</code> is false immediately and no smash ever happens. Writing the loop as <code>while (!maxHeap.isEmpty())</code> or as a counted <code>for (int i = 0; i &lt; n - 1; i++)</code> would either poll from an empty heap or perform a smash that does not exist." },
+    { case: "Forgetting <code>Collections.reverseOrder()</code>", handling: "A bare <code>new PriorityQueue&lt;&gt;()</code> is a <em>min</em>-heap, so you would smash the two <em>lightest</em> stones every round. The code still runs, terminates and returns a number — it just solves a different problem. On <code>[2,7,4,1,8,1]</code> it would start by smashing 1 and 1 instead of 8 and 7." },
+    { case: "The order of the two polls", handling: "<code>int heaviest = maxHeap.poll(); int second = maxHeap.poll();</code> relies on the first poll returning the larger value, which makes <code>heaviest - second</code> always non-negative. Swap the two lines and you push a negative weight; a max-heap will happily store it, it will sink below every real stone, and every later comparison is then working with a stone that cannot physically exist." },
+    { case: "Is <code>if (heaviest != second)</code> actually required for correctness?", handling: "Surprisingly, no. Pushing <code>heaviest - second</code> unconditionally also produces the right answer — a 0-weight stone annihilates with whatever it meets and leaves it unchanged, and if only zeros survive the answer is 0. Fuzzing both variants over 200,000 random inputs gives identical results. What the guard really buys is that the heap <em>can</em> reach size 0, which is precisely why the <code>isEmpty()</code> branch is needed; the unconditional version always shrinks 2 → 1 and so never empties." }
+  ],
+  keyInsight: "The only thing each round needs is the two current maxima, and after a smash the collection changes — so any structure that pre-sorts once is immediately stale. A max-heap gives the maximum in O(1), removal in O(log n), and reinsertion of the debris in O(log n), which matches the operation mix exactly. The second realisation is that the debris is just another stone with no special status: pushing <code>heaviest - second</code> back in makes the next round structurally identical to this one, so the whole solution is one loop with no bookkeeping. And because equal stones push nothing back, the collection can shrink by two in a single round — which is the only reason it can ever end up empty.",
+  bruteForce: {
+    approach: "Keep the stones in an array. Each round, sort it descending (or scan twice for the two largest), remove those two, compute the difference and insert it back, repeating until fewer than two stones remain.",
+    complexity: "O(n<sup>2</sup> log n) with a re-sort each round, or O(n<sup>2</sup>) with a twice-per-round linear scan plus shifting. For n &le; 30 this genuinely passes — the reason to reach for a heap is not the constraint but that \"repeatedly extract the maximum from a mutating collection\" is the canonical heap signature, and the heap version is shorter as well as faster."
+  },
+  approach: "Push every stone into a <code>PriorityQueue</code> built with <code>Collections.reverseOrder()</code>, turning Java's default min-heap into a max-heap. The loop runs while at least two stones remain, polling twice to get the heaviest and the second heaviest in that order — which guarantees <code>heaviest - second &gt;= 0</code>. When the two weights are equal both stones are simply dropped and nothing is pushed back, so the heap shrinks by two; otherwise the difference is offered as a brand new stone that competes on equal terms in every later round. The invariant is that the heap always holds exactly the current multiset of stones, so the loop condition <code>size() > 1</code> is a literal reading of the problem's stopping rule. Because each round removes two stones and adds at most one, the heap strictly shrinks, so the loop runs at most n-1 times and termination is automatic. Finally, since annihilation can empty the heap completely, the answer is <code>isEmpty() ? 0 : peek()</code>.",
+  complexity: {
+    time: "O(n log n)",
+    space: "O(n)",
+    explanation: "Building the heap with n individual <code>offer</code> calls costs O(n log n) (the heapify constructor would be O(n), but with n &le; 30 it makes no difference). Each round does at most two polls and one offer, all O(log n), and there are at most n-1 rounds because every round removes at least one stone. Space is the heap itself, O(n)."
+  },
+  panels: [
+    { id: "stones", type: "bars", label: "stones remaining — drawn heaviest → lightest for readability; the heap itself is only partially ordered, only its root is guaranteed heaviest" },
+    { id: "log", type: "map", label: "smash log" }
+  ],
+  steps: [
+    { description: "The input array [2,7,4,1,8,1] in its original order. Nothing about this order is useful — what matters is repeated access to the maximum, so all six stones go into a max-heap.",
+      panels: {
+        stones: { values:[2,7,4,1,8,1] },
+        log: { entries:[{key:"input = [2,7,4,1,8,1]"}] } } },
+    { description: "After six offer calls the max-heap holds {8,7,4,2,1,1}. Java's actual internal array here is [8,7,4,1,2,1] — index 0 is the root and is guaranteed to be the largest, but the rest is merely heap-ordered, which is why 1 sits at index 3 ahead of 2 at index 4. The panel shows the same six stones sorted purely so the picture is readable.",
+      panels: {
+        stones: { values:[8,7,4,2,1,1], pointers:[{index:0,label:"root = heaviest"}] },
+        log: { entries:[{key:"heap built"},{key:"root = 8"}] } } },
+    { description: "Size 6 > 1, so poll twice: heaviest = 8, second = 7. They differ, so 8 - 7 = 1 is offered back as a new stone. Two stones left the heap and one entered, so the multiset is now {4,2,1,1,1}.",
+      panels: {
+        stones: { values:[8,7,4,2,1,1], highlight:[0,1], pointers:[{index:0,label:"heaviest"},{index:1,label:"second"}] },
+        log: { entries:[{key:"8 vs 7",value:"push 1",matched:true},{key:"remaining {4,2,1,1,1}"}] } } },
+    { description: "Round two on {4,2,1,1,1}. The debris stone from the last smash (marked green) is now just an ordinary 1 with no special status. Poll gives heaviest = 4 and second = 2; they differ, so 4 - 2 = 2 goes back in, leaving {2,1,1,1}.",
+      panels: {
+        stones: { values:[4,2,1,1,1], highlight:[0,1], matched:[4], pointers:[{index:0,label:"heaviest"},{index:1,label:"second"}] },
+        log: { entries:[{key:"8 vs 7",value:"push 1"},{key:"4 vs 2",value:"push 2",matched:true},{key:"remaining {2,1,1,1}"}] } } },
+    { description: "Round three on {2,1,1,1}. The 2 at the root is itself the debris of the 4-vs-2 smash, and it is now the heaviest stone in the pile — debris really does compete on equal terms. Poll 2 and 1; they differ, so 2 - 1 = 1 is pushed back, leaving {1,1,1}.",
+      panels: {
+        stones: { values:[2,1,1,1], highlight:[0,1], pointers:[{index:0,label:"heaviest"},{index:1,label:"second"}] },
+        log: { entries:[{key:"4 vs 2",value:"push 2"},{key:"2 vs 1",value:"push 1",matched:true},{key:"remaining {1,1,1}"}] } } },
+    { description: "Round four on {1,1,1}. Poll gives 1 and 1 — equal, so the if body is skipped and nothing at all is pushed back: both stones are simply gone. This is the only kind of round that shrinks the heap by two, taking the size from 3 straight to 1 and skipping 2 entirely. On the input [5,5] this same round takes the size from 2 to 0 and leaves the heap empty.",
+      panels: {
+        stones: { values:[1,1,1], highlight:[0,1], pointers:[{index:0,label:"heaviest"},{index:1,label:"second"}] },
+        log: { entries:[{key:"2 vs 1",value:"push 1"},{key:"1 vs 1",value:"both destroyed",matched:true},{key:"remaining {1}"}] } } },
+    { description: "Size is now 1, so while (size > 1) is false and the loop exits. The heap is not empty, so the answer is peek() = 1. Final answer: 1. For comparison, [5,5] exits the loop with an empty heap and the isEmpty() branch returns 0, while [3] never enters the loop and returns 3 directly.",
+      panels: {
+        stones: { values:[1], matched:[0], pointers:[{index:0,label:"answer"}] },
+        log: { entries:[{key:"loop exits, size == 1"},{key:"isEmpty() == false → peek()"},{key:"answer = 1",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

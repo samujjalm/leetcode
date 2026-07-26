@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>62. Design Add and Search Words Data Structure — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "62. Design Add and Search Words Data Structure",
+  category: "Tries",
+  difficulty: "Medium",
+  statement: "Design a dictionary supporting <code>addWord(word)</code> and <code>search(word)</code>, where the searched word may contain the wildcard <code>'.'</code> — a character that matches <em>any one</em> letter. In other words, this is a trie with one twist: at a <code>'.'</code> you do not know which branch to take, so you must try every branch that exists and succeed if <em>any</em> of them leads to a complete word of exactly the right length.",
+  constraints: [
+    "1 &le; word.length &le; 25",
+    "word in addWord consists only of lowercase English letters",
+    "word in search consists of lowercase English letters and <code>'.'</code>",
+    "At most 10<sup>4</sup> calls to addWord and search"
+  ],
+  examples: [
+    { input: 'addWord("bad"); addWord("dad"); addWord("mad"); search("pad")', output: "false", note: 'the root has no \'p\' child at all, so the walk dies on the very first character' },
+    { input: 'search("bad")', output: "true", note: "no wildcard, so this is an ordinary trie walk that lands on a node with isWord = true" },
+    { input: 'search(".ad")', output: "true", note: "the wildcard tries the root's children in a-z order; 'b' is the first non-null one and b→a→d already succeeds, so 'd' and 'm' are never even tried" },
+    { input: 'search("....")', output: "false", note: 'four wildcards need four letters; after consuming b→a→d there is no fourth child to descend into, so every branch dies — a \'.\' can never match zero characters' }
+  ],
+  edgeCases: [
+    { case: "A <code>'.'</code> matches exactly one letter — never zero, never many", handling: "Against a dictionary holding only \"bad\", <code>search(\"....\")</code> is false (it runs out of trie nodes at depth 3 and there is no fourth child), <code>search(\"..\")</code> is false (it stops at the \"ba\" node, which is a real node but has <code>isWord == false</code>), and only <code>search(\"...\")</code> is true. Pattern length must equal word length exactly, because each pattern character consumes exactly one trie edge." },
+    { case: "The real trap: aborting the wildcard loop after the first child", handling: "The loop body must be <code>if (child != null &amp;&amp; search(word, index + 1, child)) return true;</code> — it may only return early on <em>success</em>. Writing <code>return search(word, index + 1, child);</code> inside the loop commits to whichever branch happens to come first alphabetically and never backtracks. With {bad, dad, mad}, <code>\".ad\"</code> still passes by luck because 'b' is first and 'b' works; with {cat, bad} the pattern <code>\".at\"</code> would descend into 'b', fail, and wrongly return false." },
+    { case: "The path dies in the middle of the pattern", handling: "<code>search(word, index + 1, node.children[c - 'a'])</code> happily passes <code>null</code> down one level, so the <code>node == null</code> check must be the <em>first</em> thing the recursive method does. Reverse the two base cases and a pattern whose length equals the depth of a dead path — e.g. <code>\"pad\"</code> when nothing starts with 'p' — would reach <code>node.isWord</code> on a null reference and throw a NullPointerException." },
+    { case: "The pattern lands on a real node that is not a word", handling: 'A wildcard walk that survives is not the same as a match. <code>search("..")</code> reaches the "ba", "da" and "ma" nodes — all three genuinely exist — so any check of the form "did the walk survive?" returns true. Only the <code>index == word.length()</code> base case returning <code>node.isWord</code> gives the correct false.' },
+    { case: "An all-wildcard pattern is the worst case, not an O(L) walk", handling: "A leading <code>'.'</code> fans out over every non-null child, and each of those fans out again. <code>search(\"....\")</code> against {bad, dad, mad} visits all nine non-root nodes before returning false. So the cost is not O(L) like <code>addWord</code>; it is O(26<sup>L</sup>) in the abstract and bounded in practice by the number of trie nodes reachable within L levels." }
+  ],
+  keyInsight: "A concrete letter tells you exactly which of the 26 child slots to take, so an ordinary trie walk is a <em>loop</em>. A <code>'.'</code> destroys that certainty: any existing child could be the right one, and you cannot know which without looking ahead. The moment one step has several possible continuations and failure must be undone, iteration is not enough and you need recursion with backtracking. Crucially, the wildcard still consumes one trie edge — that single fact is what makes the pattern length and the word length have to agree.",
+  bruteForce: {
+    approach: "Keep every added word in an <code>ArrayList</code>. For <code>search</code>, scan the list, skip anything whose length differs, then compare character by character treating <code>'.'</code> as an automatic match.",
+    complexity: "O(N &times; L) per search, where N is the number of stored words — every query rescans the entire dictionary, and with 10<sup>4</sup> calls over 10<sup>4</sup> words that is 10<sup>8</sup> character comparisons. A trie shares prefix work across all words so one walk rules out thousands of candidates at once."
+  },
+  approach: "Storage is an ordinary trie: <code>addWord</code> walks the 26-slot children arrays, creating nodes as needed, and sets <code>isWord = true</code> on the terminal node. <code>search</code> becomes a recursive function over (pattern index, current node) with two base cases: a null node means this branch is dead, and reaching the end of the pattern means the answer is exactly <code>node.isWord</code>. For a concrete letter there is one possible move, so the recursion is a straight tail call into that single child; for a <code>'.'</code> the method loops over all 26 slots and returns true the instant <em>any</em> non-null child leads to a match, falling through to <code>return false</code> only when every child has been tried and failed. The invariant is that a call <code>search(word, index, node)</code> answers exactly one question — \"is some word in the subtree rooted at <code>node</code> matched by <code>word[index..]</code>?\" — which is what makes the recursion compose. Because every pattern character, wildcard or not, descends exactly one level, the pattern can only match words of identical length.",
+  complexity: {
+    time: "O(L) per addWord; O(L) per wildcard-free search, up to O(26<sup>L</sup>) with wildcards",
+    space: "O(total characters added &times; 26) for the trie, plus O(L) recursion depth",
+    explanation: "L is the pattern length. A concrete letter is one array index, so a dot-free search costs one step per character. Each <code>'.'</code> multiplies the number of live branches by up to 26, though in practice the branching is capped by the nodes that actually exist — the search can never visit more nodes than the trie contains. Recursion depth never exceeds L."
+  },
+  panels: [
+    { id: "trie", type: "tree", label: "trie after adding bad, dad, mad — green = isWord, yellow = node currently visited" },
+    { id: "ops", type: "map", label: "operations performed so far" }
+  ],
+  steps: [
+    { description: "addWord(\"bad\"), addWord(\"dad\"), addWord(\"mad\"). Three separate branches leave the root, because the words share no first letter. Only the three terminal 'd' nodes carry isWord = true.",
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:66},{id:1,val:"b",x:62,y:0},{id:2,val:"a",x:124,y:0},{id:3,val:"d",x:186,y:0},{id:4,val:"d",x:62,y:66},{id:5,val:"a",x:124,y:66},{id:6,val:"d",x:186,y:66},{id:7,val:"m",x:62,y:132},{id:8,val:"a",x:124,y:132},{id:9,val:"d",x:186,y:132}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:0,to:4},{from:4,to:5},{from:5,to:6},{from:0,to:7},{from:7,to:8},{from:8,to:9}] },
+                matched:[3,6,9] },
+        ops: { entries:[{key:'addWord("bad")'},{key:'addWord("dad")'},{key:'addWord("mad")'}] } } },
+    { description: "search(\"bad\"): no wildcard anywhere, so each character picks exactly one child. Walk b→a→d, arrive with index == 3 == word.length(), and the base case returns node.isWord, which is true.",
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:66},{id:1,val:"b",x:62,y:0},{id:2,val:"a",x:124,y:0},{id:3,val:"d",x:186,y:0},{id:4,val:"d",x:62,y:66},{id:5,val:"a",x:124,y:66},{id:6,val:"d",x:186,y:66},{id:7,val:"m",x:62,y:132},{id:8,val:"a",x:124,y:132},{id:9,val:"d",x:186,y:132}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:0,to:4},{from:4,to:5},{from:5,to:6},{from:0,to:7},{from:7,to:8},{from:8,to:9}] },
+                highlight:[1,2], matched:[3,6,9], pointers:[{index:3,label:"isWord ✓"}] },
+        ops: { entries:[{key:'search("bad")',value:"true",matched:true}] } } },
+    { description: "search(\"pad\"): the root's 'p' slot is null, and that null is passed straight into the recursive call. The very first thing the method checks is node == null, so it returns false after a single step — no NullPointerException, no wasted work.",
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:66},{id:1,val:"b",x:62,y:0},{id:2,val:"a",x:124,y:0},{id:3,val:"d",x:186,y:0},{id:4,val:"d",x:62,y:66},{id:5,val:"a",x:124,y:66},{id:6,val:"d",x:186,y:66},{id:7,val:"m",x:62,y:132},{id:8,val:"a",x:124,y:132},{id:9,val:"d",x:186,y:132}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:0,to:4},{from:4,to:5},{from:5,to:6},{from:0,to:7},{from:7,to:8},{from:8,to:9}] },
+                highlight:[0], matched:[3,6,9], pointers:[{index:0,label:"children['p'] = null"}] },
+        ops: { entries:[{key:'search("bad")',value:"true"},{key:'search("pad")',value:"false",matched:true}] } } },
+    { description: "search(\".ad\"): the first character is a wildcard, so the loop tries all 26 slots in a-z order. Slot 'a' is empty; slot 'b' is the first non-null child, and b→a→d immediately reaches an isWord node, so the loop returns true on its first real attempt. The 'd' and 'm' branches are never visited at all.",
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:66},{id:1,val:"b",x:62,y:0},{id:2,val:"a",x:124,y:0},{id:3,val:"d",x:186,y:0},{id:4,val:"d",x:62,y:66},{id:5,val:"a",x:124,y:66},{id:6,val:"d",x:186,y:66},{id:7,val:"m",x:62,y:132},{id:8,val:"a",x:124,y:132},{id:9,val:"d",x:186,y:132}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:0,to:4},{from:4,to:5},{from:5,to:6},{from:0,to:7},{from:7,to:8},{from:8,to:9}] },
+                highlight:[0,1,2], matched:[3,6,9], pointers:[{index:1,label:"first non-null child"},{index:3,label:"isWord ✓"}] },
+        ops: { entries:[{key:'search("pad")',value:"false"},{key:'search(".ad")',value:"true",matched:true}] } } },
+    { description: "search(\"b..\"): 'b' is concrete, so one step down the 'b' branch. Then a wildcard at the 'b' node, whose only non-null child is 'a'. Then a wildcard again, whose only non-null child is 'd'. Index reaches 3 on an isWord node, so true. Note how the fan-out is limited by what actually exists, not by 26.",
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:66},{id:1,val:"b",x:62,y:0},{id:2,val:"a",x:124,y:0},{id:3,val:"d",x:186,y:0},{id:4,val:"d",x:62,y:66},{id:5,val:"a",x:124,y:66},{id:6,val:"d",x:186,y:66},{id:7,val:"m",x:62,y:132},{id:8,val:"a",x:124,y:132},{id:9,val:"d",x:186,y:132}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:0,to:4},{from:4,to:5},{from:5,to:6},{from:0,to:7},{from:7,to:8},{from:8,to:9}] },
+                highlight:[1,2], matched:[3,6,9], pointers:[{index:2,label:"only child: 'a'"},{index:3,label:"only child: 'd'"}] },
+        ops: { entries:[{key:'search(".ad")',value:"true"},{key:'search("b..")',value:"true",matched:true}] } } },
+    { description: "search(\"....\") against a dictionary holding just \"bad\" (the same shape as the 'b' branch here): four wildcards descend b→a→d and arrive at the terminal 'd' with index 3, not 4. The pattern still has one character left, so the code loops over that node's children — and it has none. Every branch is exhausted, so the fan-out at the root tries 'd' and 'm' too, both dying the same way at depth 3.",
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:66},{id:1,val:"b",x:62,y:0},{id:2,val:"a",x:124,y:0},{id:3,val:"d",x:186,y:0},{id:4,val:"d",x:62,y:66},{id:5,val:"a",x:124,y:66},{id:6,val:"d",x:186,y:66},{id:7,val:"m",x:62,y:132},{id:8,val:"a",x:124,y:132},{id:9,val:"d",x:186,y:132}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:0,to:4},{from:4,to:5},{from:5,to:6},{from:0,to:7},{from:7,to:8},{from:8,to:9}] },
+                highlight:[0,1,2,3,4,5,6,7,8,9], pointers:[{index:3,label:"no 4th child"},{index:6,label:"no 4th child"},{index:9,label:"no 4th child"}] },
+        ops: { entries:[{key:'search("b..")',value:"true"},{key:'search("....")',value:"false",matched:true}] } } },
+    { description: "search(\"..\"): two wildcards land on the \"ba\", \"da\" and \"ma\" nodes. All three are genuine nodes, so a naive \"did the walk survive?\" test would say true — but index == 2 == word.length() and each of those nodes has isWord = false, so all three return false. Final answer: with only 3-letter words stored, \"....\" and \"..\" both return false while \"...\" returns true, because a '.' consumes exactly one letter and the lengths must match exactly.",
+      panels: {
+        trie: { tree: { nodes:[{id:0,val:"•",x:0,y:66},{id:1,val:"b",x:62,y:0},{id:2,val:"a",x:124,y:0},{id:3,val:"d",x:186,y:0},{id:4,val:"d",x:62,y:66},{id:5,val:"a",x:124,y:66},{id:6,val:"d",x:186,y:66},{id:7,val:"m",x:62,y:132},{id:8,val:"a",x:124,y:132},{id:9,val:"d",x:186,y:132}],
+                        edges:[{from:0,to:1},{from:1,to:2},{from:2,to:3},{from:0,to:4},{from:4,to:5},{from:5,to:6},{from:0,to:7},{from:7,to:8},{from:8,to:9}] },
+                highlight:[2,5,8], matched:[3,6,9], pointers:[{index:2,label:"isWord ✗"},{index:5,label:"isWord ✗"},{index:8,label:"isWord ✗"}] },
+        ops: { entries:[{key:'search("....")',value:"false"},{key:'search("..")',value:"false",matched:true},{key:'search("...")',value:"true"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

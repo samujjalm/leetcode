@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>63. Word Search II — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "63. Word Search II",
+  category: "Tries",
+  difficulty: "Hard",
+  statement: "Given an <code>m &times; n</code> board of letters and a list of words, return every word that can be spelled by walking from cell to adjacent cell (up, down, left, right), never reusing a cell within one word. In other words, it is Word Search run for thousands of words at once — and the whole trick is to search the board <em>once</em> while letting a trie of all the words tell you the instant a path can no longer become any word.",
+  constraints: [
+    "1 &le; m, n &le; 12",
+    "board[i][j] is a lowercase English letter",
+    "1 &le; words.length &le; 3 &times; 10<sup>4</sup>",
+    "1 &le; words[i].length &le; 10, lowercase English letters, all words distinct"
+  ],
+  examples: [
+    { input: 'board = [[o,a,a,n],[e,t,a,e],[i,h,k,r],[i,f,l,v]], words = ["oath","pea","eat","rain"]', output: '["oath","eat"]', note: '"oath" runs (0,0)→(0,1)→(1,1)→(2,1) and "eat" runs (1,3)→(1,2)→(1,1); the order is discovery order, which follows the row-major scan of starting cells' },
+    { input: 'the word "pea"', output: "never found", note: 'the board contains no \'p\' at all, so the root has a \'p\' child but no cell ever matches it — the DFS never even starts down that branch' },
+    { input: 'the word "rain"', output: "never found", note: 'the only \'r\' is at (2,3); its neighbours are \'v\', \'e\' and \'k\', none of which is \'a\', so the branch is pruned after one character' },
+    { input: 'board = [[a,b],[c,d]], words = ["xyz"]', output: "[]", note: "no cell matches even the first letter, so all four starting calls return immediately and the result stays empty" }
+  ],
+  edgeCases: [
+    { case: "The real trap: forgetting to restore the cell after the four recursive calls", handling: "<code>board[r][c] = '#'</code> is only correct because <code>board[r][c] = ch</code> on the last line puts the letter back as the recursion unwinds. Drop that line and the '#' is permanent: after the \"oath\" branch finishes, cells (0,0), (0,1), (1,1) and (2,1) stay poisoned, and the later start at (1,3) can no longer reach (1,1) to spell \"eat\" — you silently lose words, with no crash to tell you." },
+    { case: "The same cell being reused inside one word", handling: "The <code>if (ch == '#') return;</code> check is what forbids it. In the trace, the DFS sitting on 'h' at (2,1) tries to walk back up to (1,1), which is the 't' it just came from — that cell reads '#', so the call returns instead of spelling \"oatt\". Note this is per-path, not global: (1,1) is free again once the \"oath\" branch unwinds, which is exactly how \"eat\" can later use it." },
+    { case: "Reporting the same word twice", handling: "<code>next.word = null</code> right after <code>result.add(next.word)</code> is the de-duplication. Without it, a board like <code>[[a,a]]</code> with <code>words = [\"a\"]</code> reports \"a\" from the start at (0,0) and again from the start at (0,1). Nulling the field turns the terminal node back into an ordinary path node, so the word can never be collected again." },
+    { case: "A word being found must not stop the DFS", handling: "After recording a hit the code keeps recursing into all four neighbours, because a longer word may continue through this node — with <code>words = [\"eat\", \"eats\"]</code>, returning early at \"eat\" would lose \"eats\". This is also why the terminal marker is <code>String word</code> rather than a boolean: the node can report its word and still be an interior node of a longer one." },
+    { case: "Words whose letters are absent, or absent in the right adjacency", handling: 'Both failure modes cost almost nothing. "pea" fails because no cell is \'p\', so <code>node.children[ch - \'a\']</code> is null at every one of the 16 starting calls. "rain" fails one level deeper: \'r\' exists at (2,3), the branch is entered, and then all three in-bounds neighbours prune. Either way the answer is simply an empty contribution, not a special case in the code.' }
+  ],
+  keyInsight: "Running plain Word Search once per word re-explores the same board over and over, and worse, it explores paths that were doomed from the second character. Flip the roles: put the <em>words</em> in a trie and let the board drive the search, so the position in the trie tells you what every remaining word needs next. Then <code>node.children[ch - 'a'] == null</code> becomes an instant, absolute proof that <em>no word in the entire dictionary</em> starts with the prefix you have built — so you abandon the branch on the spot instead of pushing on to the word's full length. That single null check is the entire optimisation; the DFS itself is unchanged.",
+  bruteForce: {
+    approach: "Loop over the words and run an independent backtracking Word Search for each one: from every cell, try to spell that word character by character, marking visited cells and undoing on failure.",
+    complexity: "O(W &times; M &times; N &times; 4<sup>L</sup>) where W is the number of words. With up to 3 &times; 10<sup>4</sup> words on a 12 &times; 12 board this repeats essentially the same exploration tens of thousands of times, and every doomed path is still walked to the word's full length because a single word gives you no way to know that nothing else could match either."
+  },
+  approach: "First insert every word into a trie, storing the full string on its terminal node (<code>node.word = word</code>) so a hit needs no path reconstruction. Then run one DFS from every cell, carrying a trie node alongside the board position — the invariant is that the trie node always corresponds exactly to the prefix spelled by the current path. Each call reads <code>next = node.children[ch - 'a']</code>; if that is null the prefix is not shared by any word and the branch dies immediately, which is the pruning that makes the whole thing tractable. If <code>next.word != null</code> the word is collected and the field is nulled so it can never be reported twice, but the recursion continues anyway because a longer word may pass through. Cell reuse within a path is prevented by writing <code>'#'</code> into the board before recursing and restoring the original letter afterwards, which needs no extra visited array. Because the trie is shared by all words, the cost no longer depends on how many words there are — only on how much of the board is actually reachable as some word's prefix.",
+  complexity: {
+    time: "O(M &times; N &times; 4 &times; 3<sup>L-1</sup>) for the search, plus O(&Sigma; word lengths) to build the trie",
+    space: "O(&Sigma; word lengths) for the trie, plus O(L) recursion depth",
+    explanation: "L is the longest word length. Each of the M &times; N starting cells begins a DFS that branches four ways on the first move and three ways afterwards (one neighbour is always the '#' you came from), bounded by L levels deep. That is the worst case; in practice the trie prunes almost all of it, as the trace shows — on this 4 &times; 4 board only 4 of the 16 starting cells enter the trie at all. Marking with '#' means no separate visited array, so the only real space cost is the trie itself."
+  },
+  panels: [
+    { id: "board", type: "grid", label: "board — # = cell on the current DFS path, yellow = cell being tested right now" },
+    { id: "log", type: "map", label: "trie prefix reached / pruning / words found" }
+  ],
+  steps: [
+    { description: "First build a trie from all four words: oath, pea, eat, rain. The root ends up with exactly four children — o, p, e, r — so only cells holding one of those letters can ever start a match. Each word's last node stores the full string in its word field.",
+      panels: {
+        board: { values: [["o","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]] },
+        log: { entries: [{key:"trie built from oath, pea, eat, rain"},{key:"root children: o, p, e, r"},{key:"found so far: (none)"}] } } },
+    { description: "The outer scan begins at (0,0), which holds 'o'. The root has an 'o' child, so the branch is alive: the code writes '#' into (0,0) to mark it as part of the current path, then recurses into its four neighbours.",
+      panels: {
+        board: { values: [["#","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]], matched:["0,0"] },
+        log: { entries: [{key:'prefix "o"',matched:true},{key:"found so far: (none)"}] } } },
+    { description: "First neighbour tried is (1,0), holding 'e'. The 'o' node's children array has only one non-null slot — 'a' — so children['e'] is null and the call returns instantly. This is the pruning: the trie has just proved that no word in the dictionary starts with \"oe\", without looking at a single further cell.",
+      panels: {
+        board: { values: [["#","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]], matched:["0,0"], highlight:["1,0"] },
+        log: { entries: [{key:'prefix "o"'},{key:'"oe" → children[e] == null → PRUNE',matched:true},{key:"found so far: (none)"}] } } },
+    { description: "Upward is out of bounds, so the next neighbour is (0,1) = 'a'. \"oa\" exists in the trie, so (0,1) is marked and the walk continues to (1,1) = 't', giving \"oat\" — still a live prefix of \"oath\". Three cells are now on the path.",
+      panels: {
+        board: { values: [["#","#","a","n"],["e","#","a","e"],["i","h","k","r"],["i","f","l","v"]], matched:["0,0","0,1","1,1"] },
+        log: { entries: [{key:'prefix "oa"'},{key:'prefix "oat"',matched:true},{key:"found so far: (none)"}] } } },
+    { description: "From (1,1) the DFS steps down to (2,1) = 'h'. That trie node has word == \"oath\", so \"oath\" is added to the result — and then next.word is set to null, so if any other path ever spells \"oath\" again it will be treated as an ordinary prefix and not reported twice.",
+      panels: {
+        board: { values: [["#","#","a","n"],["e","#","a","e"],["i","#","k","r"],["i","f","l","v"]], matched:["0,0","0,1","1,1","2,1"] },
+        log: { entries: [{key:'prefix "oath"'},{key:"FOUND: oath",matched:true},{key:"next.word set to null (no duplicates)"}] } } },
+    { description: "The search does not stop at the hit — it keeps going in case a longer word continues. All four neighbours of (2,1) fail: (3,1)='f', (2,2)='k' and (2,0)='i' have no matching trie child, and (1,1) reads '#' because it is already on this path, which is what stops the letter being reused. The recursion then unwinds, and board[r][c] = ch on the way out restores every '#' to its original letter — the board is pristine again.",
+      panels: {
+        board: { values: [["o","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]], highlight:["3,1","2,2","2,0"] },
+        log: { entries: [{key:'"oathf" PRUNE'},{key:'"oathk" PRUNE'},{key:'"oathi" PRUNE'},{key:"(1,1) is '#' → cannot reuse"},{key:"found so far: oath"}] } } },
+    { description: "The outer scan continues over the rest of the board. (0,1), (0,2) and (0,3) hold 'a', 'a', 'n' — the root has no such children, so those starts return before touching anything. (1,0) = 'e' does enter the trie, but its three neighbours 'i', 'o' and 't' all prune: \"eat\" needs an 'a' next, and no 'a' is adjacent to that 'e'.",
+      panels: {
+        board: { values: [["o","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]], highlight:["0,1","0,2","0,3","1,0"] },
+        log: { entries: [{key:"starts a, a, n → no root child"},{key:'"ei" "eo" "et" all PRUNE'},{key:"found so far: oath"}] } } },
+    { description: "The start at (1,3) = 'e' works out: left to (1,2) = 'a' gives \"ea\", left again to (1,1) = 't' gives \"eat\", whose node carries word = \"eat\" — collected. Note (1,1) is available again because step 6 restored it. The only other start that enters the trie is (2,3) = 'r' (toward \"rain\"), and its neighbours 'v', 'e', 'k' all prune. Final answer: [oath, eat] — \"pea\" never starts because the board has no 'p', and \"rain\" dies one letter in.",
+      panels: {
+        board: { values: [["o","a","a","n"],["e","#","#","#"],["i","h","k","r"],["i","f","l","v"]], matched:["1,1","1,2","1,3"] },
+        log: { entries: [{key:'prefix "ea"'},{key:"FOUND: eat",matched:true},{key:'"rv" "re" "rk" PRUNE → rain impossible'},{key:"result = [oath, eat]",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

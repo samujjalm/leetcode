@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>67. Kth Largest Element in an Array — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "67. Kth Largest Element in an Array",
+  category: "Heap / Priority Queue",
+  difficulty: "Medium",
+  statement: "Given an unsorted integer array <code>nums</code> and an integer <code>k</code>, return the <em>k</em>-th largest element. Ranking is done on the sorted-descending order of the array <em>with duplicates kept</em>, not on distinct values. In other words, if you sorted the array from largest to smallest and counted off <code>k</code> positions — never skipping a repeated value — the number you land on is the answer.",
+  constraints: [
+    "1 &le; k &le; nums.length &le; 10<sup>5</sup>",
+    "-10<sup>4</sup> &le; nums[i] &le; 10<sup>4</sup>",
+    "k is always a valid position, so an answer always exists",
+    "Duplicates are allowed and each copy occupies its own rank"
+  ],
+  examples: [
+    { input: "nums = [3,2,1,5,6,4], k = 2", output: "5", note: "sorted descending that is 6,5,4,3,2,1 — the 2nd entry is 5" },
+    { input: "nums = [3,2,3,1,2,4,5,5,6], k = 4", output: "4", note: "sorted descending: 6,<strong>5,5</strong>,4,3,3,2,2,1. The two 5s take ranks 2 <em>and</em> 3, so rank 4 is 4 — not the 4th <em>distinct</em> value, which would be 3" },
+    { input: "nums = [3,2,1,5,6,4], k = 1", output: "6", note: "k = 1 is just the maximum; the heap is capped at size 1 so its root is the largest value seen" },
+    { input: "nums = [7], k = 1", output: "7", note: "a single element is simultaneously the 1st largest and the minimum of the heap" }
+  ],
+  edgeCases: [
+    { case: "Duplicates do <em>not</em> collapse into one rank", handling: "The most common misreading of this problem. In <code>[3,2,3,1,2,4,5,5,6]</code> with k = 4, both 5s count separately, so the answer is 4 rather than the 4th distinct value (3). The heap needs no special handling for this — it stores every copy, so <code>[4,5,5,6]</code> survives and its root, 4, is correct by construction." },
+    { case: "Using <code>size() >= k</code> instead of <code>size() > k</code>", handling: "The real trap. With <code>>=</code> you poll as soon as the heap reaches k elements, so it settles at k-1 elements and <code>peek()</code> returns the (k-1)-th largest — off by one, and silently correct-looking for k = 1 only when the array happens to be sorted. The heap must be allowed to <em>hold</em> exactly k items; only the (k+1)-th arrival triggers an eviction." },
+    { case: "Reaching for a max-heap because the word is \"largest\"", handling: "A max-heap capped at k is actively wrong: <code>poll()</code> would remove the biggest element, i.e. exactly the ones you are trying to keep. The counter-intuitive move is that finding the k <em>largest</em> requires a <em>min</em>-heap, because the thing you want to throw away cheaply is the smallest survivor." },
+    { case: "k equals nums.length", handling: "The heap never exceeds k, so no element is ever evicted and it ends up holding the whole array. Its root is then the global minimum — which is indeed the n-th largest. The code needs no branch for this; the cap simply never fires." },
+    { case: "Empty array, or k larger than the array", handling: "Both are excluded by the constraints, and the code relies on that: <code>minHeap.peek()</code> returns <code>null</code> on an empty heap, and the <code>int</code> return type forces an unboxing that throws <code>NullPointerException</code> rather than returning a sentinel. If you ever loosen the input contract, this line is where it breaks." }
+  ],
+  keyInsight: "You do not need to know the order of the whole array — you only need to know which <em>k</em> values are the biggest, and among those, which is the smallest. That reframing is the whole solution: maintain a bag of exactly the k largest values seen so far, and the answer is that bag's minimum. A min-heap is precisely a bag whose minimum is free to read and cheap to evict, so every new number is compared against the weakest current survivor and either displaces it or is discarded. Nothing outside those k values ever needs to be remembered, which is why this works in a single pass and in O(k) memory.",
+  bruteForce: {
+    approach: "Sort the array descending (or ascending and index from the end) and return <code>nums[k - 1]</code>. It is two lines and always correct, but it computes the full ordering of all n elements when the question only asks about one position — and it destroys the input order or needs a copy.",
+    complexity: "O(n log n) time, O(1)&ndash;O(n) space depending on the sort. Fine for small inputs, but it does far more work than asked: n log n comparisons to answer a question that only depends on the top k, and it cannot handle a streaming input where n is unknown."
+  },
+  approach: "Keep a min-heap that is never allowed to grow past k elements. Offer each number; if the size reaches k+1, poll the root — and because the root is the smallest thing in the heap, the element removed is provably not among the k largest of everything seen so far. That gives the invariant that after processing any prefix of the array, the heap contains exactly the k largest values of that prefix (all k of them, duplicates included). When the loop ends, that invariant applies to the whole array, so the heap holds the top k and its root — the smallest of the top k — is by definition the k-th largest. Each <code>offer</code>/<code>poll</code> costs O(log k) rather than O(log n) because the heap never holds more than k items, which also means the algorithm works unchanged on a stream where n is never known.",
+  complexity: {
+    time: "O(n log k)",
+    space: "O(k)",
+    explanation: "Each of the n elements triggers at most one offer and one poll, each O(log k) since the heap is capped at k entries. Memory is the heap itself: k boxed integers, independent of n — which is what makes this preferable to sorting when k is small or the input is a stream."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums — yellow = the element being offered" },
+    { id: "heap", type: "array", label: "min-heap (cap = k) — real internal array order; only slot 0 (the root) is guaranteed to be the smallest" },
+    { id: "log", type: "map", label: "k-th largest among everything seen so far (= heap root)" }
+  ],
+  steps: [
+    { description: "nums = [3,2,1,5,6,4], k = 2. Offer 3. The heap holds 1 element, which is not more than k, so nothing is evicted. Its root is 3.",
+      panels: {
+        nums: { values: [3,2,1,5,6,4], highlight: [0] },
+        heap: { values: [3], matched: [0], pointers: [{ index: 0, label: "root" }] },
+        log: { entries: [{ key: "after 3", value: "(only 1 seen)", matched: true }] } } },
+    { description: "Offer 2. The heap becomes [2,3] — size 2, exactly k, still no eviction. The root is now 2, which really is the 2nd largest of {3,2}.",
+      panels: {
+        nums: { values: [3,2,1,5,6,4], highlight: [1] },
+        heap: { values: [2,3], matched: [0], pointers: [{ index: 0, label: "root" }] },
+        log: { entries: [{ key: "after 3", value: "—" }, { key: "after 2", value: "2", matched: true }] } } },
+    { description: "Offer 1. The heap momentarily becomes [1,3,2] with size 3 > k, so poll the root: 1 leaves. That is safe — 1 is the smallest of the three values seen, so it cannot possibly be one of the 2 largest. The heap settles back to [2,3].",
+      panels: {
+        nums: { values: [3,2,1,5,6,4], highlight: [2] },
+        heap: { values: [2,3], matched: [0], pointers: [{ index: 0, label: "root — evicted 1" }] },
+        log: { entries: [{ key: "after 2", value: "2" }, { key: "after 1", value: "2", matched: true }] } } },
+    { description: "Offer 5. Internally the heap becomes [2,3,5]; size 3 > k, so poll the root 2 and the heap becomes [3,5]. The weakest survivor was displaced by a bigger number — exactly the trade the cap is there to make.",
+      panels: {
+        nums: { values: [3,2,1,5,6,4], highlight: [3] },
+        heap: { values: [3,5], matched: [0], pointers: [{ index: 0, label: "root — evicted 2" }] },
+        log: { entries: [{ key: "after 1", value: "2" }, { key: "after 5", value: "3", matched: true }] } } },
+    { description: "Offer 6. The heap becomes [3,5,6], then polling the root removes 3, leaving [5,6]. The root, 5, is the 2nd largest of {3,2,1,5,6} — check it by hand: 6 then 5.",
+      panels: {
+        nums: { values: [3,2,1,5,6,4], highlight: [4] },
+        heap: { values: [5,6], matched: [0], pointers: [{ index: 0, label: "root" }] },
+        log: { entries: [{ key: "after 5", value: "3" }, { key: "after 6", value: "5", matched: true }] } } },
+    { description: "Offer 4. Java's internal array is now literally [4,6,5] — note it is NOT sorted; a heap only promises that slot 0 beats its children. Size 3 > k, so poll the root 4: the new arrival was itself the weakest, so it is thrown straight back out and the heap returns to [5,6].",
+      panels: {
+        nums: { values: [3,2,1,5,6,4], highlight: [5] },
+        heap: { values: [4,6,5], highlight: [1,2], matched: [0], pointers: [{ index: 0, label: "root → evict" }] },
+        log: { entries: [{ key: "after 6", value: "5" }, { key: "after 4", value: "5", matched: true }] } } },
+    { description: "The array is exhausted. The heap holds exactly the k = 2 largest values, {5,6}, and its root is the smaller of the two. Return peek() = 5 — the 2nd largest element.",
+      panels: {
+        nums: { values: [3,2,1,5,6,4], matched: [3,4] },
+        heap: { values: [5,6], matched: [0,1], pointers: [{ index: 0, label: "ANSWER 5" }] },
+        log: { entries: [{ key: "final heap", value: "{5,6}" }, { key: "2nd largest", value: "5", matched: true }] } } },
+    { description: "Now the duplicate case: nums = [3,2,3,1,2,4,5,5,6], k = 4. Running the same loop leaves the heap holding [4,5,5,6] — both 5s survive as separate entries. peek() = 4, so the answer is 4. It is NOT the 4th distinct value (that would be 3), because ranks 2 and 3 are taken by the two 5s.",
+      panels: {
+        nums: { values: [3,2,3,1,2,4,5,5,6], matched: [5,6,7,8] },
+        heap: { values: [4,5,5,6], matched: [0,1,2,3], pointers: [{ index: 0, label: "ANSWER 4" }] },
+        log: { entries: [{ key: "sorted desc", value: "6,5,5,4,3,3,2,2,1" }, { key: "rank 4", value: "4", matched: true }, { key: "4th distinct (wrong)", value: "3" }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

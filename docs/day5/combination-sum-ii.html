@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>73. Combination Sum II — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "73. Combination Sum II",
+  category: "Backtracking",
+  difficulty: "Medium",
+  statement: "Given a collection of candidate numbers that <em>may contain duplicates</em> and a <code>target</code>, find all unique combinations summing to <code>target</code>, where each <em>element of the array</em> may be used at most once. In other words, two copies of the value 1 in the input are two different elements and may both appear in one combination, but the answer list itself must not contain the same combination twice.",
+  constraints: [
+    "1 &le; candidates.length &le; 100",
+    "1 &le; candidates[i] &le; 50",
+    "1 &le; target &le; 30",
+    "candidates <em>may</em> contain repeated values",
+    "The solution mutates the input by sorting it in place"
+  ],
+  examples: [
+    { input: "candidates = [10,1,2,7,6,1,5], target = 8", output: "[[1,1,6], [1,2,5], [1,7], [2,6]]", note: "Sorted internally to <code>[1,1,2,5,6,7,10]</code>. <code>[1,1,6]</code> uses <em>both</em> copies of 1 &mdash; legal, because they are distinct elements. But only one <code>[1,7]</code> appears, even though either copy of 1 could have formed it." },
+    { input: "candidates = [2,5,2,1,2], target = 5", output: "[[1,2,2], [5]]", note: "Sorted to <code>[1,2,2,2,5]</code>. <code>[1,2,2]</code> consumes two of the three 2s. The third 2 would produce an identical combination, so the duplicate-skip at that depth suppresses it &mdash; and <code>[2,2,1]</code> never arises since the index only moves forward." },
+    { input: "candidates = [1,1], target = 1", output: "[[1]]", note: "The smallest illustration of the dedup rule. Index 0 forms <code>[1]</code>; when the root loop reaches index 1 the guard fires (<code>i &gt; start</code> and equal to its predecessor), so the second, identical <code>[1]</code> is never emitted." }
+  ],
+  edgeCases: [
+    { case: "Writing <code>i &gt; 0</code> instead of <code>i &gt; start</code>", handling: "The featured trap, and the single hardest line in the problem. <code>i &gt; 0</code> skips a repeated value <em>everywhere</em>, including when it is the very first choice of a deeper frame &mdash; which is precisely the legitimate case of using both 1s in one combination. Verified on <code>[10,1,2,7,6,1,5], target = 8</code>, the <code>i &gt; 0</code> version returns <code>[[1,2,5], [1,7], [2,6]]</code>: <code>[1,1,6]</code> silently disappears. <code>i &gt; start</code> restricts the skip to <em>sibling</em> branches at one decision depth, where a repeat really would duplicate an answer." },
+    { case: "Reading the guard correctly", handling: "<code>i == start</code> means \"this is the first choice being made at this depth\", so taking the value is always allowed no matter what precedes it in the array &mdash; that is how the second 1 gets picked up after the first. <code>i &gt; start</code> means \"an earlier sibling already branched on this exact value at this exact depth\", and that earlier sibling already explored every combination this value can produce here, so repeating it can only re-emit answers." },
+    { case: "Recursing with <code>i</code> instead of <code>i + 1</code>", handling: "That is Combination Sum I's rule, and here it would let a single element be reused without limit &mdash; <code>[1,1,1,1,1,1,1,1]</code> would be reported for target 8 from a single 1. <code>i + 1</code> is what enforces \"each element at most once\". Note that <code>i + 1</code> alone is not enough for correctness: it stops an element being reused but does nothing about two <em>different</em> elements holding the same value, which is what the skip guard handles." },
+    { case: "Forgetting <code>Arrays.sort</code>", handling: "Sorting is load-bearing twice over. The skip guard only compares against the <em>immediately preceding</em> element, so equal values must be adjacent or duplicates slip through; and the <code>break</code> assumes every later candidate is at least as large as this one. On unsorted input the method still runs and still returns something &mdash; it just returns duplicates and prunes wrongly, which is the worst kind of failure." },
+    { case: "<code>break</code> versus <code>continue</code> when a candidate overshoots", handling: "<code>if (candidates[i] &gt; remaining) break;</code> is valid <em>only</em> because the array is sorted: if this candidate is too big, so is every candidate after it, and abandoning the rest of the loop is safe. Note also that this <code>break</code> is why the method needs no <code>remaining &lt; 0</code> guard at all &mdash; the recursive call only ever fires when <code>candidates[i] &le; remaining</code>, so <code>remaining</code> can never go negative." }
+  ],
+  keyInsight: "The duplicates in the input create a specific failure mode: two <em>different</em> array positions holding the <em>same</em> value, chosen at the <em>same</em> decision depth, generate byte-identical combinations. That is the only way a duplicate answer can arise &mdash; and the aha is that it is a purely <em>horizontal</em> problem, about sibling branches, not a vertical one about the path's contents. So the fix must be scoped to one depth: sort so equal values sit next to each other, then let only the first element of each equal run branch at a given depth, which is exactly what <code>i &gt; start &amp;&amp; candidates[i] == candidates[i-1]</code> expresses. Going <em>deeper</em> into a repeated value is always fine, because there the repeat is a second distinct element rather than a second attempt at the same choice.",
+  bruteForce: {
+    approach: "Generate every subset of the array with the plain Subsets skeleton, keep the ones that sum to <code>target</code>, then de-duplicate by sorting each surviving list and inserting it into a <code>HashSet&lt;List&lt;Integer&gt;&gt;</code> so identical combinations collapse.",
+    complexity: "O(2<sup>n</sup> &times; n log n) time and O(2<sup>n</sup>) extra space for the set. It is correct but does all the work first and repairs the answer afterwards: with 100 candidates it never finishes, and it must materialise the duplicates before it can discard them. Skipping duplicate siblings and breaking on the sorted overshoot prevent those branches from ever being walked."
+  },
+  approach: "Sort first, so equal values are adjacent and the array is non-decreasing &mdash; both mechanisms below depend on it. <code>backtrack(candidates, start, remaining, current, result)</code> records a copy of <code>current</code> when <code>remaining</code> hits exactly 0, then loops <code>i</code> from <code>start</code> with two filters before the add &rarr; recurse &rarr; undo rhythm. The first is <code>if (candidates[i] &gt; remaining) break;</code>: on a sorted array an overshoot means every later candidate overshoots too, so the whole rest of the loop can be abandoned &mdash; and because the recursion therefore only descends when <code>candidates[i] &le; remaining</code>, <code>remaining</code> never goes negative and no such guard is needed. The second is <code>if (i &gt; start &amp;&amp; candidates[i] == candidates[i-1]) continue;</code>, which lets only the first element of a run of equal values branch at this depth; the crucial detail is <code>i &gt; start</code> rather than <code>i &gt; 0</code>, since <code>i == start</code> marks the first choice of a fresh depth and must stay allowed &mdash; that is what keeps <code>[1,1,6]</code> reachable. The recursion then uses <code>i + 1</code>, so each element is consumed at most once. Together the invariant is: at every depth, each <em>distinct value</em> is branched on exactly once, and each <em>element</em> is used at most once along a path.",
+  complexity: {
+    time: "O(2<sup>n</sup> &times; n) worst case",
+    space: "O(n) working space",
+    explanation: "In the worst case (all values distinct and small relative to the target) the search still explores subsets, and each recorded combination costs O(n) to copy. In practice the sorted <code>break</code> and the duplicate skip cut the tree dramatically &mdash; heavily duplicated input shrinks the branching factor to the number of distinct values. Working memory is the recursion stack plus <code>current</code>, both at most n deep; sorting adds O(n log n) up front and is done in place."
+  },
+  panels: [
+    { id: "cand", type: "array", label: "candidates (sorted) — green = in the current path, yellow = skipped or cut off" },
+    { id: "current", type: "array", label: "current — the partial combination (∅ = empty)" },
+    { id: "state", type: "map", label: "state at this frame" },
+    { id: "result", type: "array", label: "result — combinations that hit the target (green = just recorded)" }
+  ],
+  steps: [
+    { description: "Arrays.sort turns [10,1,2,7,6,1,5] into [1,1,2,5,6,7,10]. That single line enables both later mechanisms: equal values are now adjacent (so the dedup check can compare with the previous element) and the array is non-decreasing (so break is safe). Start at backtrack(start=0, remaining=8).",
+      panels: {
+        cand: { values: [1,1,2,5,6,7,10], pointers: [{index:0, label:"start=0"}] },
+        current: { values: ["∅"] },
+        state: { entries: [{key:"remaining", value:"8"},{key:"start", value:"0"},{key:"sorted", value:"equal values now adjacent", matched:true}] },
+        result: { values: ["(none yet)"] } } },
+    { description: "i=0: 1 ≤ 8, and i is not > start so no dedup check applies. Append it — current = [1], remaining = 7 — and recurse with start = i + 1 = 1. Passing i+1 (not i) is what enforces 'each element at most once'.",
+      panels: {
+        cand: { values: [1,1,2,5,6,7,10], matched: [0], pointers: [{index:0, label:"i=0 taken"},{index:1, label:"start=1"}] },
+        current: { values: [1], matched: [0] },
+        state: { entries: [{key:"remaining", value:"7"},{key:"start", value:"1 (i+1: no reuse)", matched:true}] },
+        result: { values: ["(none yet)"] } } },
+    { description: "THE CRUCIAL STEP. In this frame start=1 and the loop's first iteration is i=1. candidates[1]==candidates[0]==1, but the guard reads i > start — and 1 > 1 is false — so the second 1 is NOT skipped. Append it: current = [1,1], remaining = 6. Had the guard been written i > 0, this branch would die here and [1,1,6] would be lost.",
+      panels: {
+        cand: { values: [1,1,2,5,6,7,10], matched: [0,1], pointers: [{index:1, label:"i=1 == start → allowed"}] },
+        current: { values: [1,1], matched: [1] },
+        state: { entries: [{key:"remaining", value:"6"},{key:"i > start ?", value:"1 > 1 = false → take it", matched:true},{key:"if it were i > 0", value:"skipped → [1,1,6] lost"}] },
+        result: { values: ["(none yet)"] } } },
+    { description: "From [1,1] with remaining 6 and start=2, two branches die on the sorted break. i=2 gives [1,1,2] with remaining 4, but the next frame starts at index 3 where 5 > 4 → break. Undo. i=3 gives [1,1,5] with remaining 1, and 6 > 1 → break. Undo. Back to [1,1].",
+      panels: {
+        cand: { values: [1,1,2,5,6,7,10], matched: [0,1], highlight: [2,3], pointers: [{index:3, label:"5 > 4 → break"},{index:4, label:"6 > 1 → break"}] },
+        current: { values: [1,1,5], highlight: [2] },
+        state: { entries: [{key:"[1,1,2]", value:"remaining 4, next is 5 → break"},{key:"[1,1,5]", value:"remaining 1, next is 6 → break"},{key:"break is safe", value:"only because sorted", matched:true}] },
+        result: { values: ["(none yet)"] } } },
+    { description: "Still at [1,1] with remaining 6: i=4 appends 6, remaining becomes exactly 0 → record [1,1,6]. First answer, and it exists only because of the i > start reading. Undo the 6; the loop then sees candidates[5]=7 > 6 → break, so this frame is finished.",
+      panels: {
+        cand: { values: [1,1,2,5,6,7,10], matched: [0,1,4], highlight: [5], pointers: [{index:4, label:"i=4 → 6"},{index:5, label:"7 > 6 → break"}] },
+        current: { values: [1,1,6], matched: [2] },
+        state: { entries: [{key:"remaining", value:"0 → record!", matched:true},{key:"uses", value:"both copies of 1 — distinct elements"}] },
+        result: { values: ["[1,1,6]"], matched: [0] } } },
+    { description: "Undo the second 1 — current = [1], remaining 7 — and the frame with start=1 advances to i=2: append 2, giving [1,2] with remaining 5. Then i=3 appends 5, remaining hits 0 → record [1,2,5]. Undo; candidates[4]=6 > 5 → break.",
+      panels: {
+        cand: { values: [1,1,2,5,6,7,10], matched: [0,2,3], highlight: [4], pointers: [{index:3, label:"i=3 → 5"},{index:4, label:"6 > 5 → break"}] },
+        current: { values: [1,2,5], matched: [2] },
+        state: { entries: [{key:"remaining", value:"0 → record!", matched:true},{key:"start was", value:"1, so index 0's 1 stays in current"}] },
+        result: { values: ["[1,1,6]","[1,2,5]"], matched: [1] } } },
+    { description: "Continuing that frame: i=3 gives [1,5] (remaining 2, 6 > 2 → break) and i=4 gives [1,6] (remaining 1, 7 > 1 → break), both dead. i=5 appends 7: remaining 0 → record [1,7]. Then candidates[6]=10 > 7 → break, and the leading 1 is undone, leaving current empty.",
+      panels: {
+        cand: { values: [1,1,2,5,6,7,10], matched: [0,5], highlight: [3,4,6], pointers: [{index:5, label:"i=5 → 7"},{index:6, label:"10 > 7 → break"}] },
+        current: { values: [1,7], matched: [1] },
+        state: { entries: [{key:"[1,5]", value:"dead"},{key:"[1,6]", value:"dead"},{key:"[1,7]", value:"remaining 0 → record!", matched:true}] },
+        result: { values: ["[1,1,6]","[1,2,5]","[1,7]"], matched: [2] } } },
+    { description: "Back at the root (start=0). i=1: candidates[1]==candidates[0] AND 1 > 0, so the guard fires and this sibling is SKIPPED — index 0 already explored every combination starting with 1, so repeating it would only re-emit [1,7], [1,2,5] and friends. i=2 then gives [2] → [2,6] with remaining 0 → record. Roots 5, 6 and 7 all break immediately, and 10 > 8 ends the loop. Final answer: [[1,1,6], [1,2,5], [1,7], [2,6]].",
+      panels: {
+        cand: { values: [1,1,2,5,6,7,10], matched: [2,4], highlight: [1,3,5,6], pointers: [{index:1, label:"i>start → SKIP"},{index:4, label:"i=4 → 6"}] },
+        current: { values: [2,6], matched: [1] },
+        state: { entries: [{key:"i=1 at root", value:"1 > 0 → skip duplicate sibling", matched:true},{key:"[2,6]", value:"remaining 0 → record!"},{key:"combinations found", value:"4"}] },
+        result: { values: ["[1,1,6]","[1,2,5]","[1,7]","[2,6]"], matched: [3] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

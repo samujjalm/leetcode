@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>74. Permutations — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "74. Permutations",
+  category: "Backtracking",
+  difficulty: "Medium",
+  statement: "Given an array <code>nums</code> of <em>distinct</em> integers, return all possible permutations &mdash; every ordering of all the elements &mdash; in any order. In other words, unlike Subsets and Combination Sum, <em>order is part of the answer</em> here: <code>[1,2,3]</code> and <code>[3,2,1]</code> are two different results, and every answer has the full length <code>n</code>.",
+  constraints: [
+    "1 &le; nums.length &le; 6",
+    "-10 &le; nums[i] &le; 10",
+    "All the integers of nums are <em>unique</em>",
+    "The output has exactly n! permutations &mdash; 6! = 720, which is why n is capped at 6"
+  ],
+  examples: [
+    { input: "nums = [1,2,3]", output: "[[1,2,3], [1,3,2], [2,1,3], [2,3,1], [3,1,2], [3,2,1]]", note: "3! = 6 results. This is the exact order this implementation produces: it always scans <code>i</code> from 0 and takes the first <em>unused</em> element, so the answers come out in the array's own lexicographic order." },
+    { input: "nums = [0,1]", output: "[[0,1], [1,0]]", note: "2! = 2. Both elements appear in both answers &mdash; only the order differs. This is the clearest contrast with Subsets, where <code>[0,1]</code> and <code>[1,0]</code> would be the <em>same</em> answer." },
+    { input: "nums = [1]", output: "[[1]]", note: "The base case fires on the very first call after one append: <code>current.size() == nums.length</code>, so <code>[1]</code> is recorded and the recursion returns. 1! = 1." }
+  ],
+  edgeCases: [
+    { case: "Forgetting <code>used[i] = false</code> on the way out", handling: "The featured trap, and a brutal one because the code still compiles, still terminates, and still returns plausible-looking output. Without the reset, an element consumed anywhere in the tree stays consumed forever, so once the first full permutation is built nothing is ever free again. Verified on <code>[1,2,3]</code>, the un-reset version returns exactly <code>[[1,2,3]]</code> &mdash; one result instead of six. <code>used[i] = false</code> must be undone in lock-step with <code>current.remove(...)</code>." },
+    { case: "Undoing only one of the two pieces of state", handling: "This algorithm carries <em>two</em> mutable structures, <code>current</code> and <code>used</code>, and both must be restored before the next sibling iteration. Removing from <code>current</code> but leaving <code>used[i] = true</code> loses permutations (see above); clearing <code>used[i]</code> but forgetting <code>current.remove(...)</code> lets the path grow unboundedly and the size check never lines up. The invariant is that both are byte-for-byte identical before and after each recursive call." },
+    { case: "Reaching for a <code>start</code> index out of habit", handling: "Subsets, Combination Sum and Combination Sum II all pass a <code>start</code> to forbid looking backwards, because for them order is irrelevant and going backwards only creates duplicates. Here order <em>is</em> the answer, so the loop must begin at <code>i = 0</code> every single time; a <code>start</code> index would emit only <code>[1,2,3]</code> and collapse the problem back into Subsets." },
+    { case: "Recording at the wrong moment", handling: "Subsets records on <em>entry</em> to every call, because every partial path is a valid subset. Here only the full-length arrangements count, so the record happens inside <code>if (current.size() == nums.length)</code> followed by <code>return</code>. Move that line to the top of the method without the size test and you get every partial prefix &mdash; a mixture of subsets and permutations." },
+    { case: "Duplicate values in the input", handling: "This solution assumes the constraint that all elements are distinct, and it does <em>not</em> deduplicate: given <code>[1,1]</code> it would happily return <code>[[1,1], [1,1]]</code>, since <code>used</code> distinguishes positions, not values. Handling repeats (LeetCode's Permutations II) needs the sort-plus-skip machinery from Combination Sum II bolted on top." }
+  ],
+  keyInsight: "Once order matters, the \"only look forward\" trick that powers subsets and combinations becomes actively wrong &mdash; <code>[2,1,3]</code> requires picking index 1 before index 0, so the loop must consider <em>every</em> position at <em>every</em> depth. That reframes the constraint: it is no longer \"which indices are still ahead of me\" (a single integer) but \"which elements have I already spent\" (a set), and with <code>n &le; 6</code> the cheapest set is a <code>boolean[] used</code> parallel to <code>nums</code>. The final piece is that a permutation is only an answer when it is <em>complete</em>, so the record fires on <code>current.size() == nums.length</code> rather than on every node &mdash; results come from leaves only, and there are exactly n! of them: n choices at the first level, n-1 at the next, and so on.",
+  bruteForce: {
+    approach: "Generate all n<sup>n</sup> sequences of length <code>n</code> by allowing every position to hold any element independently (n nested loops, or an unconstrained recursion with no <code>used</code> array), then keep only the sequences in which no element repeats &mdash; checking each candidate with a <code>HashSet</code> pass.",
+    complexity: "O(n<sup>n</sup> &times; n) time. For n = 6 that is 46,656 sequences generated to keep 720 &mdash; over 98% of the work is thrown away, and each rejection is only discovered after the whole sequence has been built. The <code>used</code> array makes the same constraint a filter applied <em>before</em> descending, so no invalid sequence is ever constructed."
+  },
+  approach: "<code>backtrack(nums, used, current, result)</code> means \"<code>current</code> is a committed prefix of a permutation and <code>used</code> marks which elements it has consumed\". The base case is <code>current.size() == nums.length</code>: the arrangement is complete, so record a copy and return &mdash; only leaves produce answers, in contrast to Subsets. Otherwise the loop runs <code>i</code> from 0 to n-1 with no <code>start</code> parameter anywhere, because a later position may need an earlier element; <code>if (used[i]) continue;</code> is the only filter, and it prunes before descending rather than validating afterwards. For each free element the rhythm is four beats instead of three: set <code>used[i] = true</code>, append <code>nums[i]</code>, recurse, then remove from <code>current</code> <em>and</em> clear <code>used[i]</code>. Both undos are mandatory and must mirror both do-steps &mdash; that paired restoration is the invariant the sibling iterations depend on. Since level <code>k</code> of the tree finds exactly <code>n - k</code> free elements, the tree has exactly n! leaves and generates each permutation once, with no de-duplication pass required.",
+  complexity: {
+    time: "O(n! &times; n)",
+    space: "O(n) working space, O(n! &times; n) for the output",
+    explanation: "There are n! permutations and copying each into the result costs O(n), which dominates. The internal nodes add only a lower-order term, and the <code>used[i]</code> check makes each level scan n slots to find its n-k free ones &mdash; cheap relative to the copying. Working memory is the recursion stack, <code>current</code>, and the n-slot <code>used</code> array; the output is unavoidably factorial."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums — green = used, labels show the element being taken" },
+    { id: "current", type: "array", label: "current — the permutation being built (∅ = empty)" },
+    { id: "used", type: "map", label: "used[] flags — the replacement for a start index" },
+    { id: "result", type: "array", label: "result — complete permutations (green = just recorded)" }
+  ],
+  steps: [
+    { description: "Start with current empty and every used[] flag false. Note what is missing: there is no start parameter. The loop will begin at i=0 on every call, because a later position may still need an earlier element — that is what order-sensitivity costs.",
+      panels: {
+        nums: { values: [1,2,3] },
+        current: { values: ["∅"] },
+        used: { entries: [{key:"nums[0]=1", value:"free"},{key:"nums[1]=2", value:"free"},{key:"nums[2]=3", value:"free"}] },
+        result: { values: ["(none yet)"] } } },
+    { description: "i=0: used[0] is false, so set used[0]=true and append 1 — current = [1]. Size 1 is less than 3, so recurse to fill position 2.",
+      panels: {
+        nums: { values: [1,2,3], matched: [0], pointers: [{index:0, label:"i=0 taken"}] },
+        current: { values: [1], matched: [0] },
+        used: { entries: [{key:"nums[0]=1", value:"USED", matched:true},{key:"nums[1]=2", value:"free"},{key:"nums[2]=3", value:"free"}] },
+        result: { values: ["(none yet)"] } } },
+    { description: "The new frame's loop also starts at i=0, but used[0] is true so it is skipped. i=1 is free: mark it and append 2 — current = [1,2]. Still short of length 3, so recurse again.",
+      panels: {
+        nums: { values: [1,2,3], matched: [0,1], pointers: [{index:0, label:"skip: used"},{index:1, label:"i=1 taken"}] },
+        current: { values: [1,2], matched: [1] },
+        used: { entries: [{key:"nums[0]=1", value:"USED", matched:true},{key:"nums[1]=2", value:"USED", matched:true},{key:"nums[2]=3", value:"free"}] },
+        result: { values: ["(none yet)"] } } },
+    { description: "Only i=2 is free: append 3, giving current = [1,2,3]. Now current.size() == nums.length, so the base case records a copy and returns. Only complete arrangements are recorded — unlike Subsets, the intermediate [1] and [1,2] were never answers.",
+      panels: {
+        nums: { values: [1,2,3], matched: [0,1,2], pointers: [{index:2, label:"i=2 taken"}] },
+        current: { values: [1,2,3], matched: [2] },
+        used: { entries: [{key:"nums[0]=1", value:"USED", matched:true},{key:"nums[1]=2", value:"USED", matched:true},{key:"nums[2]=3", value:"USED", matched:true}] },
+        result: { values: ["[1,2,3]"], matched: [0] } } },
+    { description: "Unwind two levels, undoing BOTH pieces of state each time: remove 3 and clear used[2]; that frame's loop is done, so remove 2 and clear used[1]. current is [1] with only element 1 spent. Now the loop advances to i=2: take 3, giving current = [1,3]. Freeing used[1] is what leaves 2 available for the next level.",
+      panels: {
+        nums: { values: [1,2,3], matched: [0,2], highlight: [1], pointers: [{index:1, label:"freed again"},{index:2, label:"i=2 taken"}] },
+        current: { values: [1,3], matched: [1] },
+        used: { entries: [{key:"nums[0]=1", value:"USED", matched:true},{key:"nums[1]=2", value:"free ← was reset"},{key:"nums[2]=3", value:"USED", matched:true}] },
+        result: { values: ["[1,2,3]"] } } },
+    { description: "In the next frame the only free element is at i=1, so 2 is appended AFTER 3 — current = [1,3,2], length 3, recorded. This is exactly what a start index would have made impossible: index 1 is being chosen after index 2.",
+      panels: {
+        nums: { values: [1,2,3], matched: [0,1,2], pointers: [{index:1, label:"i=1 after i=2!"}] },
+        current: { values: [1,3,2], matched: [2] },
+        used: { entries: [{key:"nums[0]=1", value:"USED", matched:true},{key:"nums[1]=2", value:"USED", matched:true},{key:"nums[2]=3", value:"USED", matched:true}] },
+        result: { values: ["[1,2,3]","[1,3,2]"], matched: [1] } } },
+    { description: "Unwind all the way: every used[] flag is false again and current is empty — the root frame is in exactly its starting state. Its loop moves to i=1, giving [2], and from there [2,1] → [2,1,3] is recorded, then after undoing back to [2] the branch [2,3] → [2,3,1] is recorded. Four permutations so far.",
+      panels: {
+        nums: { values: [1,2,3], matched: [0,1,2], pointers: [{index:1, label:"root i=1"}] },
+        current: { values: [2,3,1], matched: [2] },
+        used: { entries: [{key:"nums[0]=1", value:"USED", matched:true},{key:"nums[1]=2", value:"USED", matched:true},{key:"nums[2]=3", value:"USED", matched:true}] },
+        result: { values: ["[1,2,3]","[1,3,2]","[2,1,3]","[2,3,1]"], matched: [2,3] } } },
+    { description: "Last root iteration, i=2: take 3 first, which yields [3,1,2] and then [3,2,1]. Final answer: [[1,2,3], [1,3,2], [2,1,3], [2,3,1], [3,1,2], [3,2,1]] — all 3! = 6 permutations, each from one leaf, generated once, with no de-duplication pass anywhere.",
+      panels: {
+        nums: { values: [1,2,3], matched: [0,1,2], pointers: [{index:2, label:"root i=2 (last)"}] },
+        current: { values: [3,2,1], matched: [2] },
+        used: { entries: [{key:"nums[0]=1", value:"USED", matched:true},{key:"nums[1]=2", value:"USED", matched:true},{key:"nums[2]=3", value:"USED", matched:true},{key:"leaves reached", value:"6 = 3!", matched:true}] },
+        result: { values: ["[1,2,3]","[1,3,2]","[2,1,3]","[2,3,1]","[3,1,2]","[3,2,1]"], matched: [4,5] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

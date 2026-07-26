@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>69. Design Twitter — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "69. Design Twitter",
+  category: "Heap / Priority Queue",
+  difficulty: "Medium",
+  statement: "Design a simplified Twitter supporting four operations: <code>postTweet(userId, tweetId)</code>, <code>getNewsFeed(userId)</code> returning the 10 most recent tweet ids from the user and everyone they follow (newest first), plus <code>follow</code> and <code>unfollow</code>. In other words, the hard part is not storing tweets — it is <em>ordering tweets that were written by different users</em> and then cutting that merged stream off at 10.",
+  constraints: [
+    "1 &le; userId, tweetId &le; 500",
+    "At most 3 &times; 10<sup>4</sup> calls in total across all four methods",
+    "getNewsFeed returns at most 10 ids, ordered most recent first",
+    "A user implicitly sees their own tweets without following themselves"
+  ],
+  examples: [
+    { input: "postTweet(1, 5); getNewsFeed(1)", output: "[5]", note: "user 1 always sees their own tweets, so no follow relationship is needed" },
+    { input: "follow(1, 2); postTweet(2, 6); getNewsFeed(1)", output: "[6, 5]", note: "tweet 6 was written later, and because both tweets took their timestamp from the same global counter (t0 and t1) they are directly comparable across users" },
+    { input: "unfollow(1, 2); getNewsFeed(1)", output: "[5]", note: "tweet 6 is still stored under user 2 — it simply stops being one of user 1's sources" },
+    { input: "user 1 posts tweets 1…12, then getNewsFeed(1)", output: "[12,11,10,9,8,7,6,5,4,3]", note: "the heap caps at 10, so the two oldest (tweets 1 and 2) get evicted; exactly 10 ids come back, newest first" }
+  ],
+  edgeCases: [
+    { case: "Forgetting <code>Collections.reverse</code> at the end", handling: "The real trap. Draining a min-heap yields the <em>oldest</em> tweet first, so the list you build is chronological — the exact opposite of a news feed. Every id is correct and the size is correct, so tests that only check membership pass; only an order-sensitive assertion catches it. The reverse is what converts \"the 10 newest, in the heap's eviction order\" into \"newest first\"." },
+    { case: "Unfollowing someone you never followed", handling: "<code>following.get(followerId)</code> returns <code>null</code> for a user who has never followed anybody, so the code checks <code>if (followees != null)</code> before removing. Drop that guard and <code>unfollow</code> throws <code>NullPointerException</code> — and note it deliberately does <em>not</em> use <code>computeIfAbsent</code> here, because creating an empty set just to remove nothing from it would allocate for free." },
+    { case: "<code>follow(x, x)</code> — following yourself", handling: "Ignored by an early return, because <code>getNewsFeed</code> already does <code>sources.add(userId)</code> unconditionally. Storing it would be harmless here only because <code>sources</code> is a <code>HashSet</code> that de-duplicates; if <code>sources</code> were a list, a self-follow would feed every one of your own tweets into the heap twice and duplicate them in the output." },
+    { case: "A user with no tweets and no followees", handling: "<code>following.getOrDefault(userId, Set.of())</code> and <code>tweets.getOrDefault(source, List.of())</code> both fall back to empty immutable collections, so the heap stays empty and the method returns an empty list rather than null or an exception. No branch for \"new user\" is needed anywhere." },
+    { case: "More than 10 tweets among the sources", handling: "Counter-intuitively you want a <em>min</em>-heap even though the feed is the newest tweets: capping at 10 means every overflow evicts the root, and for a min-heap keyed on timestamp the root is the oldest — precisely the tweet that should fall off the feed. A max-heap capped the same way would throw away the newest tweets, which is the opposite of the requirement." }
+  ],
+  keyInsight: "Tweets written by different users still need a single total order, and real clock time is unavailable — so the design invents one: a single ever-increasing <code>timeCounter</code> owned by the whole system, stamped onto every tweet as it is posted. Once every tweet carries a globally comparable integer, \"merge k users' timelines and take the newest 10\" becomes an ordinary top-k problem, and top-k with a cap of 10 is exactly what a size-capped heap does. The second realisation is which direction that heap should face: because you only ever discard, you want the item you discard to be free to find, which makes it a min-heap on timestamp whose root is the oldest survivor — and that means the final drain comes out backwards and must be reversed.",
+  bruteForce: {
+    approach: "On every <code>getNewsFeed</code>, concatenate the full tweet lists of the user and all their followees into one list, sort it by timestamp descending, and take the first 10. Simple and obviously correct.",
+    complexity: "O(T log T) per feed request where T is the total number of tweets across all sources — and T grows without bound as the app is used. You sort thousands of tweets to publish ten of them; the heap version keeps the per-tweet work at O(log 10), which is effectively constant."
+  },
+  approach: "Two maps hold the state: <code>tweets</code> maps a user to their list of <code>[timestamp, tweetId]</code> pairs (append-only, so already in chronological order), and <code>following</code> maps a user to a set of followees. <code>postTweet</code> stamps the tweet with <code>timeCounter++</code>, which is what makes tweets from different users comparable at all. <code>getNewsFeed</code> builds the source set — the followees plus the user themselves — and streams every source's tweets through a min-heap ordered by timestamp, polling whenever the size exceeds 10; the invariant is that the heap always holds the 10 newest tweets seen so far, because the only thing ever evicted is the oldest of eleven. Draining the heap then yields those 10 in oldest-first order, so <code>Collections.reverse</code> flips them into newest-first. <code>follow</code> ignores self-follows since the user is added as a source unconditionally, and <code>unfollow</code> null-checks before removing because a user who never followed anyone has no entry at all.",
+  complexity: {
+    time: "O(1) post/follow/unfollow, O(T log 10) per feed",
+    space: "O(total tweets + total follow edges)",
+    explanation: "Posting is an amortised O(1) list append; follow and unfollow are hash-set operations. A feed request touches every tweet of every source (T of them) but each heap operation is O(log 10) — a constant — so the cost is linear in T with a tiny factor, and the output list is always at most 10 entries."
+  },
+  panels: [
+    { id: "tweets", type: "map", label: "tweets store — user @timestamp → tweet id (green = in the heap / feed)" },
+    { id: "follows", type: "map", label: "following sets" },
+    { id: "feed", type: "array", label: "getNewsFeed result (newest first)" }
+  ],
+  steps: [
+    { description: "Fresh system: no tweets, nobody follows anybody, and the global timeCounter sits at 0. That counter is shared by every user — it is the only reason tweets from different people can be ordered.",
+      panels: {
+        tweets: { entries: [] },
+        follows: { entries: [] },
+        feed: { values: [] } } },
+    { description: "postTweet(1, 5): user 1's list gets the pair [time 0, tweet 5], and timeCounter advances to 1. Because tweets are appended, each user's own list is already sorted oldest-to-newest for free.",
+      panels: {
+        tweets: { entries: [{ key: "u1 @t0", value: "tweet 5", matched: true }] },
+        follows: { entries: [] },
+        feed: { values: [] } } },
+    { description: "getNewsFeed(1): the source set starts as user 1's followees (empty) and then always adds user 1 themselves → sources = {1}. Its single tweet goes into the min-heap; size 1 is not over 10, so nothing is evicted. Draining gives [5], reversing leaves [5].",
+      panels: {
+        tweets: { entries: [{ key: "u1 @t0", value: "tweet 5", matched: true }] },
+        follows: { entries: [{ key: "sources for u1", value: "{1}" }] },
+        feed: { values: [5], matched: [0], pointers: [{ index: 0, label: "newest" }] } } },
+    { description: "follow(1, 2): user 1's followee set becomes {2}. Nothing about the stored tweets changes — following only affects which lists getNewsFeed will read.",
+      panels: {
+        tweets: { entries: [{ key: "u1 @t0", value: "tweet 5" }] },
+        follows: { entries: [{ key: "u1 follows", value: "{2}", matched: true }] },
+        feed: { values: [5] } } },
+    { description: "postTweet(2, 6): user 2's tweet takes the next value from the SAME global counter, so it is stamped t1. That is the whole trick — t1 > t0 tells us tweet 6 is newer than tweet 5 even though they live in different users' lists.",
+      panels: {
+        tweets: { entries: [{ key: "u1 @t0", value: "tweet 5" }, { key: "u2 @t1", value: "tweet 6", matched: true }] },
+        follows: { entries: [{ key: "u1 follows", value: "{2}" }] },
+        feed: { values: [5] } } },
+    { description: "getNewsFeed(1): sources = {1, 2}. Both tweets enter the min-heap keyed on timestamp. Polling it repeatedly gives oldest-first — [5, 6] — so Collections.reverse flips it to [6, 5], newest first. Without that reverse the feed would be exactly backwards.",
+      panels: {
+        tweets: { entries: [{ key: "u1 @t0", value: "tweet 5", matched: true }, { key: "u2 @t1", value: "tweet 6", matched: true }] },
+        follows: { entries: [{ key: "sources for u1", value: "{1, 2}" }] },
+        feed: { values: [6, 5], matched: [0, 1], pointers: [{ index: 0, label: "newest (t1)" }] } } },
+    { description: "unfollow(1, 2): the followee set becomes empty. Tweet 6 is still stored under user 2, untouched — it just is not a source for user 1 anymore, so the feed drops back to [5].",
+      panels: {
+        tweets: { entries: [{ key: "u1 @t0", value: "tweet 5", matched: true }, { key: "u2 @t1", value: "tweet 6" }] },
+        follows: { entries: [{ key: "u1 follows", value: "{ }", matched: true }] },
+        feed: { values: [5], matched: [0] } } },
+    { description: "Now the cap. On a fresh timeline user 1 posts tweets 1…12 (stamps t0…t11). While streaming them the heap hits size 11 twice, and each time it polls its root — the oldest survivor — so t0 (tweet 1) and t1 (tweet 2) are evicted. Draining yields 3,4,…,12 oldest-first; reversing gives the answer [12,11,10,9,8,7,6,5,4,3]: exactly 10 ids, newest first.",
+      panels: {
+        tweets: { entries: [
+          { key: "u1 @t0", value: "tweet 1" }, { key: "u1 @t1", value: "tweet 2" },
+          { key: "u1 @t2", value: "tweet 3", matched: true }, { key: "u1 @t3", value: "tweet 4", matched: true },
+          { key: "u1 @t4", value: "tweet 5", matched: true }, { key: "u1 @t5", value: "tweet 6", matched: true },
+          { key: "u1 @t6", value: "tweet 7", matched: true }, { key: "u1 @t7", value: "tweet 8", matched: true },
+          { key: "u1 @t8", value: "tweet 9", matched: true }, { key: "u1 @t9", value: "tweet 10", matched: true },
+          { key: "u1 @t10", value: "tweet 11", matched: true }, { key: "u1 @t11", value: "tweet 12", matched: true }] },
+        follows: { entries: [{ key: "evicted", value: "t0, t1 (oldest two)" }, { key: "heap size", value: "capped at 10" }] },
+        feed: { values: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3], matched: [0,1,2,3,4,5,6,7,8,9], pointers: [{ index: 0, label: "newest" }, { index: 9, label: "oldest kept" }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

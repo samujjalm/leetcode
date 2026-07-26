@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Day 5 — Tries, Heap / Priority Queue &amp; Backtracking | NeetCode 150</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card-bg: #ffffff;
+    --fg: #1a1a1a;
+    --muted: #6b7280;
+    --border: #e2e5ea;
+    --shadow: rgba(15, 23, 42, 0.08);
+    --shadow-hover: rgba(99, 102, 241, 0.22);
+    --num: #8b5cf6;
+    --easy-bg: #d1fae5;
+    --easy-fg: #065f46;
+    --med-bg: #fef3c7;
+    --med-fg: #92400e;
+    --hard-bg: #fee2e2;
+    --hard-fg: #991b1b;
+    --group-fg: #4b5563;
+    --group-rule: #d8dce3;
+    --chip-bg: #eef0f4;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161b;
+      --card-bg: #1c1f26;
+      --fg: #e8e8e8;
+      --muted: #9aa0a6;
+      --border: #2e333d;
+      --shadow: rgba(0, 0, 0, 0.4);
+      --shadow-hover: rgba(167, 139, 250, 0.28);
+      --num: #a78bfa;
+      --easy-bg: #14532d;
+      --easy-fg: #86efac;
+      --med-bg: #422006;
+      --med-fg: #fcd34d;
+      --hard-bg: #4c1111;
+      --hard-fg: #fca5a5;
+      --group-fg: #c8cdd6;
+      --group-rule: #333944;
+      --chip-bg: #262b34;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    margin: 0;
+    padding: 2rem 1rem 4rem;
+    line-height: 1.6;
+  }
+
+  .wrap { max-width: 960px; margin: 0 auto; }
+
+  header.hero {
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 1.6rem 1.75rem;
+    margin-bottom: 1.6rem;
+    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.25);
+  }
+
+  header.hero h1 { margin: 0 0 0.35rem; font-size: 1.85rem; line-height: 1.2; }
+  header.hero p { margin: 0; font-size: 0.95rem; opacity: 0.92; }
+
+  .counts { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.9rem; }
+  .counts span {
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  h2.group {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    font-size: 0.86rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--group-fg);
+    margin: 1.9rem 0 0.85rem;
+  }
+
+  h2.group::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--group-rule);
+  }
+
+  h2.group .tally {
+    background: var(--chip-bg);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 1px 10px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: none;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 0.85rem;
+  }
+
+  a.card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 0.9rem 1rem;
+    text-decoration: none;
+    color: inherit;
+    box-shadow: 0 1px 3px var(--shadow);
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+  }
+
+  a.card:hover,
+  a.card:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--num);
+    box-shadow: 0 8px 20px var(--shadow-hover);
+    outline: none;
+  }
+
+  .num {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--num);
+    min-width: 1.8rem;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .body { min-width: 0; }
+  .name { font-weight: 650; font-size: 0.97rem; line-height: 1.35; }
+
+  .meta { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.4rem; }
+
+  .diff {
+    display: inline-block;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .diff.easy { background: var(--easy-bg); color: var(--easy-fg); }
+  .diff.medium { background: var(--med-bg); color: var(--med-fg); }
+  .diff.hard { background: var(--hard-bg); color: var(--hard-fg); }
+
+  .cat {
+    display: inline-block;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: var(--chip-bg);
+    color: var(--muted);
+  }
+
+  footer {
+    margin-top: 2.4rem;
+    color: var(--muted);
+    font-size: 0.83rem;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>Day 5 &mdash; Tries, Heap / Priority Queue &amp; Backtracking</h1>
+    <p>NeetCode 150, problems 61&ndash;75: prefix trees that share paths between words, heaps that keep only the k things worth keeping, and backtracking that builds every candidate by choosing, recursing, and undoing.</p>
+    <div class="counts">
+      <span>15 problems</span>
+      <span>2 Easy</span>
+      <span>11 Medium</span>
+      <span>2 Hard</span>
+      <span>3 categories</span>
+    </div>
+  </header>
+
+  <h2 class="group">Tries <span class="tally">61&ndash;63</span></h2>
+  <div class="grid">
+    <a class="card" href="implement-trie-prefix-tree.html">
+      <div class="num">61</div>
+      <div class="body">
+        <div class="name">Implement Trie (Prefix Tree)</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Tries</span></div>
+      </div>
+    </a>
+    <a class="card" href="design-add-and-search-words-data-structure.html">
+      <div class="num">62</div>
+      <div class="body">
+        <div class="name">Design Add and Search Words Data Structure</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Tries</span></div>
+      </div>
+    </a>
+    <a class="card" href="word-search-ii.html">
+      <div class="num">63</div>
+      <div class="body">
+        <div class="name">Word Search II</div>
+        <div class="meta"><span class="diff hard">Hard</span><span class="cat">Tries</span></div>
+      </div>
+    </a>
+  </div>
+
+  <h2 class="group">Heap / Priority Queue <span class="tally">64&ndash;70</span></h2>
+  <div class="grid">
+    <a class="card" href="kth-largest-element-in-a-stream.html">
+      <div class="num">64</div>
+      <div class="body">
+        <div class="name">Kth Largest Element in a Stream</div>
+        <div class="meta"><span class="diff easy">Easy</span><span class="cat">Heap</span></div>
+      </div>
+    </a>
+    <a class="card" href="last-stone-weight.html">
+      <div class="num">65</div>
+      <div class="body">
+        <div class="name">Last Stone Weight</div>
+        <div class="meta"><span class="diff easy">Easy</span><span class="cat">Heap</span></div>
+      </div>
+    </a>
+    <a class="card" href="k-closest-points-to-origin.html">
+      <div class="num">66</div>
+      <div class="body">
+        <div class="name">K Closest Points to Origin</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Heap</span></div>
+      </div>
+    </a>
+    <a class="card" href="kth-largest-element-in-an-array.html">
+      <div class="num">67</div>
+      <div class="body">
+        <div class="name">Kth Largest Element in an Array</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Heap</span></div>
+      </div>
+    </a>
+    <a class="card" href="task-scheduler.html">
+      <div class="num">68</div>
+      <div class="body">
+        <div class="name">Task Scheduler</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Heap</span></div>
+      </div>
+    </a>
+    <a class="card" href="design-twitter.html">
+      <div class="num">69</div>
+      <div class="body">
+        <div class="name">Design Twitter</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Heap</span></div>
+      </div>
+    </a>
+    <a class="card" href="find-median-from-data-stream.html">
+      <div class="num">70</div>
+      <div class="body">
+        <div class="name">Find Median from Data Stream</div>
+        <div class="meta"><span class="diff hard">Hard</span><span class="cat">Heap</span></div>
+      </div>
+    </a>
+  </div>
+
+  <h2 class="group">Backtracking <span class="tally">71&ndash;75</span></h2>
+  <div class="grid">
+    <a class="card" href="subsets.html">
+      <div class="num">71</div>
+      <div class="body">
+        <div class="name">Subsets</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Backtracking</span></div>
+      </div>
+    </a>
+    <a class="card" href="combination-sum.html">
+      <div class="num">72</div>
+      <div class="body">
+        <div class="name">Combination Sum</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Backtracking</span></div>
+      </div>
+    </a>
+    <a class="card" href="combination-sum-ii.html">
+      <div class="num">73</div>
+      <div class="body">
+        <div class="name">Combination Sum II</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Backtracking</span></div>
+      </div>
+    </a>
+    <a class="card" href="permutations.html">
+      <div class="num">74</div>
+      <div class="body">
+        <div class="name">Permutations</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Backtracking</span></div>
+      </div>
+    </a>
+    <a class="card" href="subsets-ii.html">
+      <div class="num">75</div>
+      <div class="body">
+        <div class="name">Subsets II</div>
+        <div class="meta"><span class="diff medium">Medium</span><span class="cat">Backtracking</span></div>
+      </div>
+    </a>
+  </div>
+
+  <footer>Each page has a step-by-step visual walkthrough &mdash; use the &larr;/&rarr; arrow keys once you're on one.</footer>
+</div>
+</body>
+</html>
