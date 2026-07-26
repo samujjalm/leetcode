@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>41. Linked List Cycle — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "41. Linked List Cycle",
+  category: "Linked List",
+  difficulty: "Easy",
+  statement: "Given the head of a linked list, determine if it has a cycle in it — i.e. whether following <code>next</code> pointers repeatedly eventually loops back to a node already visited, rather than reaching null.",
+  constraints: [
+    "The number of nodes is in the range [0, 10<sup>4</sup>]"
+  ],
+  examples: [
+    { input: "a list where the tail's next points back into an earlier node", output: "true" },
+    { input: "a normal list ending in null", output: "false" }
+  ],
+  keyInsight: "Two pointers moving at different speeds around the same loop must eventually meet — this is the same reason two runners on a circular track, one faster than the other, will eventually lap each other. If there's no cycle, the faster pointer simply reaches the end (null) first and the race just ends normally; if there IS a cycle, the faster pointer can never 'escape' past the slower one without first colliding with it, since both are trapped in the same finite loop. That guarantee is what lets two pointers detect a cycle using O(1) memory, without ever marking or storing which nodes have been visited.",
+  bruteForce: {
+    approach: "Walk the list while recording every visited node's identity (e.g. in a HashSet of node references). If a node is encountered that's already in the set, a cycle exists; if null is reached first, there's no cycle.",
+    complexity: "O(n) time, same as the two-pointer version, but O(n) extra space to remember every visited node — the two-pointer approach gets the same time complexity with O(1) space instead."
+  },
+  approach: "Use two pointers starting at head: <code>slow</code> advances one node per step, <code>fast</code> advances two. If the list has no cycle, <code>fast</code> (or <code>fast.next</code>) will reach null before anything else happens, and the loop simply ends with 'no cycle'. If the list does have a cycle, both pointers eventually enter it, and because <code>fast</code> gains exactly one extra step on <code>slow</code> every iteration, the gap between them (measured around the cycle) shrinks by one each time — guaranteeing they land on the exact same node within at most one full trip around the cycle. The moment <code>slow == fast</code>, a cycle has been confirmed; there's no need to ever compare against previously-visited nodes.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Whether or not a cycle exists, the two pointers together do at most a small constant multiple of n total steps before either reaching null or meeting; only two pointer variables are used, no extra storage."
+  },
+  panels: [
+    { id: "list", type: "chain", label: "list (3 → 2 → 0 → -4, then cycles back to 2)" }
+  ],
+  steps: [
+    { description: "slow and fast both start at node 3 (index 0).",
+      panels: { list: { values:[3,2,0,-4], pointers:[{index:0,label:"slow,fast"}], cycleTo: 1 } } },
+    { description: "slow advances 1 step (to index 1, value 2); fast advances 2 steps (to index 2, value 0).",
+      panels: { list: { values:[3,2,0,-4], pointers:[{index:1,label:"slow"},{index:2,label:"fast"}], cycleTo: 1 } } },
+    { description: "slow advances to index 2 (value 0); fast advances 2 more steps — from index 2, to index 3 (value -4), then following the cycle back to index 1 (value 2).",
+      panels: { list: { values:[3,2,0,-4], pointers:[{index:2,label:"slow"},{index:1,label:"fast"}], cycleTo: 1 } } },
+    { description: "slow advances to index 3 (value -4); fast advances 2 more steps — from index 1, to index 2, then index 3. slow and fast now both land on index 3!",
+      panels: { list: { values:[3,2,0,-4], pointers:[{index:3,label:"slow,fast"}], cycleTo: 1, matched:[3] } } },
+    { description: "slow == fast — a cycle is confirmed. Return true.",
+      panels: { list: { values:[3,2,0,-4], matched:[3], cycleTo: 1 } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

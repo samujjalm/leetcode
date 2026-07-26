@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>17. Longest Repeating Character Replacement — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "17. Longest Repeating Character Replacement",
+  category: "Sliding Window",
+  difficulty: "Medium",
+  statement: "Given a string <code>s</code> and an integer <code>k</code>, you can change up to <code>k</code> characters of <code>s</code> to any other character. Return the length of the longest substring containing the same letter after performing at most <code>k</code> changes.",
+  constraints: [
+    "1 &le; s.length &le; 10<sup>5</sup>",
+    "s consists of uppercase English letters",
+    "0 &le; k &le; s.length"
+  ],
+  examples: [
+    { input: 's = "ABAB", k = 2', output: "4", note: "replace both A's or both B's to get e.g. \"AAAA\"" }
+  ],
+  keyInsight: "The <code>maxFreq</code> count is never decremented, even after the window shrinks — and that's not a bug. The algorithm never needs to ask &ldquo;is my current window valid&rdquo; in isolation; it only needs to ask &ldquo;can I ever find a window at least as long as my best one so far&rdquo;. Once maxFreq reaches some value, the recorded best length can only grow again when a fresh occurrence of some letter pushes maxFreq even higher — so letting maxFreq stay stale after a shrink never produces a wrong answer, it just occasionally lets the window slide at constant length instead of shrinking further, which costs nothing because that length was never going to beat the best anyway.",
+  bruteForce: {
+    approach: "For every pair of window boundaries (or every starting index, expanding the end one character at a time), count the frequency of each letter inside the window from scratch and check whether replacing everything except the most frequent letter costs at most k. This recomputes letter counts for every candidate window instead of reusing the counts from the previous, mostly-overlapping window.",
+    complexity: "O(n<sup>2</sup>) time (or worse if the 26-letter count is rebuilt from scratch for each window), since there are O(n<sup>2</sup>) possible windows and each requires an O(n) scan to count."
+  },
+  approach: "Slide a window over the string while a 26-slot frequency array counts how many times each letter currently appears inside it, and <code>maxFreq</code> tracks the highest single-letter count seen so far — not just within the current window, but across the whole scan. The number of characters that would need replacing to make the entire window one repeated letter is exactly <code>windowLength - maxFreq</code>: everything that isn't the majority letter. As long as that cost is &le; k the window is achievable with k replacements, so <code>right</code> keeps advancing; the moment the cost exceeds k, shrink from the left by exactly one character to bring the window back within budget. Crucially, <code>maxFreq</code> is never decremented on shrink — it doesn't need to be, since the goal is only to find the longest window ever achievable, and the recorded length can only increase again once some letter's count exceeds the old maxFreq. Because the window's length is effectively monotonically non-decreasing (a shrink only ever restores it to its previous size, never below), the largest window size reached during the scan is guaranteed to be the true answer, and the whole pass runs in a single left-to-right sweep.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "One pass over the string with left and right each advancing forward at most n times combined, using a fixed-size 26-slot count array independent of input size."
+  },
+  panels: [
+    { id: "s", type: "array", label: 's = "ABAB"' },
+    { id: "counts", type: "map", label: "letter counts in window" }
+  ],
+  steps: [
+    { description: "right=0 'A': count[A]=1, maxFreq=1. windowLength(1) - maxFreq(1) = 0 ≤ k(2) — valid. Best length: 1.",
+      panels: { s: { values:["A","B","A","B"], pointers:[{index:0,label:"L,R"}] }, counts: { entries:[{key:"A",value:1}] } } },
+    { description: "right=1 'B': count[B]=1, maxFreq stays 1. windowLength(2) - maxFreq(1) = 1 ≤ 2 — valid. Best length: 2.",
+      panels: { s: { values:["A","B","A","B"], pointers:[{index:0,label:"L"},{index:1,label:"R"}], highlight:[0,1] }, counts: { entries:[{key:"A",value:1},{key:"B",value:1}] } } },
+    { description: "right=2 'A': count[A]=2, maxFreq=2. windowLength(3) - maxFreq(2) = 1 ≤ 2 — valid. Best length: 3.",
+      panels: { s: { values:["A","B","A","B"], pointers:[{index:0,label:"L"},{index:2,label:"R"}], highlight:[0,1,2] }, counts: { entries:[{key:"A",value:2},{key:"B",value:1}] } } },
+    { description: "right=3 'B': count[B]=2, maxFreq stays 2. windowLength(4) - maxFreq(2) = 2 ≤ 2 — still valid, no shrink needed. Final answer: 4.",
+      panels: { s: { values:["A","B","A","B"], pointers:[{index:0,label:"L"},{index:3,label:"R"}], matched:[0,1,2,3] }, counts: { entries:[{key:"A",value:2},{key:"B",value:2}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

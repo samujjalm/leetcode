@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3. Two Sum — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "3. Two Sum",
+  category: "Arrays & Hashing",
+  difficulty: "Easy",
+  statement: "Given an array of integers <code>nums</code> and an integer <code>target</code>, return the indices of the two numbers that add up to <code>target</code>. You may assume each input has exactly one solution, and you may not use the same element twice. In other words, find two distinct indices i and j such that <code>nums[i] + nums[j] == target</code>.",
+  constraints: [
+    "2 &le; nums.length &le; 10<sup>4</sup>",
+    "Only one valid answer exists"
+  ],
+  examples: [
+    { input: "nums = [2,7,11,15], target = 9", output: "[1,0]", note: "nums[1] + nums[0] = 7 + 2 = 9" }
+  ],
+  keyInsight: "Instead of asking, for each number, 'what later number could complete it' — which forces scanning ahead every time — flip the question around to 'has this number's partner already appeared earlier?' Because addition is commutative, checking against everything already seen is just as valid as checking against everything still to come. The payoff is that a hash map turns 'has it already appeared' into an O(1) lookup instead of an O(n) scan, which is what collapses the total work from O(n²) down to O(n).",
+  bruteForce: {
+    approach: "Use two nested loops: for each index i, scan every other index j to check whether <code>nums[i] + nums[j]</code> equals <code>target</code>.",
+    complexity: "O(n²) time, since every pair of indices is checked; O(1) extra space, since no auxiliary structure is needed."
+  },
+  approach: "Walk the array once, and at each index i ask: has the complement (<code>target - nums[i]</code>) already been seen at an earlier index? Because the hash map only ever holds values from indices strictly before i, finding the complement there guarantees the two indices are different, satisfying the 'not the same element twice' rule without any extra bookkeeping. If the complement is found, its stored index together with i is the answer, since <code>nums[i] + complement == target</code> by construction. If it isn't found yet, record <code>nums[i] → i</code> so that a later index can find it as its own complement, and continue scanning. This turns the brute-force need to check every pair (i, j) into a single pass, because instead of searching the rest of the array for a partner, each step only searches the O(1) hash map of everything already visited.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "Each element triggers one O(1) hash-map lookup and at most one O(1) insert, and the map can grow to hold up to n-1 entries before a match is found."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums" },
+    { id: "map", type: "map", label: "seen (value → index)" }
+  ],
+  steps: [
+    { description: "i=0: nums[0]=2. Need 9-2=7; not in map yet. Store 2→0.",
+      panels: { nums: { values:[2,7,11,15], pointers:[{index:0,label:"i"}] }, map: { entries: [] } } },
+    { description: "map={2:0}. Move to i=1.",
+      panels: { nums: { values:[2,7,11,15], pointers:[{index:1,label:"i"}], highlight:[0] }, map: { entries: [{key:2,value:0}] } } },
+    { description: "i=1: nums[1]=7. Need 9-7=2; found at index 0! Return [1,0].",
+      panels: { nums: { values:[2,7,11,15], pointers:[{index:1,label:"i"}], highlight:[0,1], matched:[0,1] },
+                map: { entries: [{key:2,value:0,matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

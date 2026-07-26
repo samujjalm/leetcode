@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>9. Longest Consecutive Sequence — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "9. Longest Consecutive Sequence",
+  category: "Arrays & Hashing",
+  difficulty: "Medium",
+  statement: "Given an unsorted array of integers <code>nums</code>, return the length of the longest run of consecutive integers, in O(n) time.",
+  constraints: [
+    "0 &le; nums.length &le; 10<sup>5</sup>"
+  ],
+  examples: [
+    { input: "nums = [100,4,200,1,3,2]", output: "4", note: "the run is [1,2,3,4]" }
+  ],
+  keyInsight: "Sorting would make consecutive numbers sit next to each other, but sorting costs O(n log n) — good, but not the O(n) the problem asks for. The real unlock is realizing you don't need order at all, just O(1) membership checks: dump every number into a hash set, then only ever start counting a run from a number whose predecessor (num - 1) is <em>not</em> in the set. That one guard is what keeps the whole thing linear — every number becomes the starting point of a count-up at most once across the entire input, no matter how many runs exist or how long they are.",
+  bruteForce: {
+    approach: "The direct approach is: for every number in nums, keep incrementing and checking membership (via linear search, or by re-scanning the array) to see how far its consecutive run extends, tracking the longest one seen. This works, but it re-does the same work many times over — the run [1,2,3,4] gets walked in full starting from 1, then again from 2, again from 3, and again from 4, even though it's the same run each time. Sorting first avoids the need for repeated 'is x present' searches, but sorting itself already costs more than linear time.",
+    complexity: "O(n²) time for the naive re-scan-from-every-element version (or O(n log n) if sorting first), since a run of length k can end up being walked from up to k different starting points."
+  },
+  approach: "Put every number into a hash set for O(1) membership lookups. A number can only be the <em>start</em> of a run if <code>num-1</code> is not in the set — anything else is guaranteed to be the middle or end of some other run and would only duplicate work if explored again. So for every such start, count upward (num+1, num+2, ...) for as long as the set contains the next number, extending the run one step at a time. Because every run is only ever walked once, from its true start, the total work across every run combined stays proportional to n rather than blowing up with the number or length of runs.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "Building the hash set takes O(n), and although the inner while-loop sits inside the outer for-loop, it only ever executes starting from a number whose predecessor is missing from the set — so across the whole run of the algorithm, every number is visited as part of a count-up step at most once, keeping the total work linear rather than quadratic; the set itself accounts for the O(n) extra space."
+  },
+  panels: [
+    { id: "set", type: "map", label: "hash set of nums" },
+    { id: "run", type: "array", label: "current run being extended" }
+  ],
+  steps: [
+    { description: "Build a hash set from nums: {1,2,3,4,100,200}.",
+      panels: { set: { entries:[{key:1},{key:2},{key:3},{key:4},{key:100},{key:200}] }, run: { values: [] } } },
+    { description: "num=1: is 0 in the set? No — so 1 starts a new run. length=1.",
+      panels: { set: { entries:[{key:1,matched:true},{key:2},{key:3},{key:4},{key:100},{key:200}] }, run: { values: [1] } } },
+    { description: "Is 2 in the set? Yes → extend the run. length=2.",
+      panels: { set: { entries:[{key:1,matched:true},{key:2,matched:true},{key:3},{key:4},{key:100},{key:200}] }, run: { values: [1,2] } } },
+    { description: "Is 3 in the set? Yes → extend the run. length=3.",
+      panels: { set: { entries:[{key:1,matched:true},{key:2,matched:true},{key:3,matched:true},{key:4},{key:100},{key:200}] }, run: { values: [1,2,3] } } },
+    { description: "Is 4 in the set? Yes → extend the run. length=4.",
+      panels: { set: { entries:[{key:1,matched:true},{key:2,matched:true},{key:3,matched:true},{key:4,matched:true},{key:100},{key:200}] }, run: { values: [1,2,3,4] } } },
+    { description: "Is 5 in the set? No — the run ends here at length 4. (100 and 200 are each isolated length-1 runs since their neighbors aren't in the set.) Final answer: 4.",
+      panels: { set: { entries:[{key:1,matched:true},{key:2,matched:true},{key:3,matched:true},{key:4,matched:true},{key:100},{key:200}] }, run: { values: [1,2,3,4] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

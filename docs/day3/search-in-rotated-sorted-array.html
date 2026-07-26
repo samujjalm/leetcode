@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>32. Search in Rotated Sorted Array — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "32. Search in Rotated Sorted Array",
+  category: "Binary Search",
+  difficulty: "Medium",
+  statement: "Given a sorted array of unique integers that has been rotated at an unknown pivot, and a <code>target</code> value, return its index, or -1 if it isn't present. In other words: the array was sorted, then some prefix was moved to the end — you must still search it in O(log n) time.",
+  constraints: [
+    "1 &le; nums.length &le; 5000",
+    "All values of nums are unique",
+    "nums is guaranteed to be rotated at some pivot"
+  ],
+  examples: [
+    { input: "nums = [4,5,6,7,0,1,2], target = 0", output: "4" },
+    { input: "nums = [4,5,6,7,0,1,2], target = 3", output: "-1" }
+  ],
+  keyInsight: "Even though the whole array isn't sorted, at least ONE of the two halves around any midpoint always is — because a single rotation can only introduce one 'break point'. So at every step, first figure out which half is the sorted one (by comparing nums[left] to nums[mid]), then check with an ordinary sorted-array range test whether the target could be hiding in that sorted half. If it could, recurse there; otherwise, the target (if it exists at all) must be in the other, still-unsorted-looking half.",
+  bruteForce: {
+    approach: "Scan every element until the target is found (or the array ends). Completely ignores the fact that the array is 'almost' sorted.",
+    complexity: "O(n) time — no better than searching an unsorted array."
+  },
+  approach: "At each step, compute mid and check for a direct hit first. Then decide which half is sorted: if <code>nums[left] &le; nums[mid]</code>, the left half [left, mid] is a normal ascending run. Check whether target falls within that run's value range (<code>nums[left] &le; target &lt; nums[mid]</code>); if so, search left (<code>right = mid - 1</code>), otherwise the target must be in the right half, so search there (<code>left = mid + 1</code>). If instead the right half [mid, right] is the sorted one, apply the same logic mirrored. Either way, one comparison is always enough to eliminate half the array, since one of the two halves is guaranteed to behave like a normal sorted range.",
+  complexity: {
+    time: "O(log n)",
+    space: "O(1)",
+    explanation: "Every iteration discards exactly half of the remaining search space, just like standard binary search, using only a constant number of extra variables."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums" }
+  ],
+  steps: [
+    { description: "left=0, right=6: mid=3, nums[3]=7. Not the target. nums[left]=4 ≤ nums[mid]=7, so the LEFT half [0,3] is sorted. Is target(0) in range [4,7)? No — search the right half. left = 4.",
+      panels: { nums: { values:[4,5,6,7,0,1,2], pointers:[{index:0,label:"L"},{index:3,label:"mid"},{index:6,label:"R"}] } } },
+    { description: "left=4, right=6: mid=5, nums[5]=1. Not the target. nums[left]=0 ≤ nums[mid]=1, so the LEFT half [4,5] is sorted. Is target(0) in range [0,1)? Yes — search the left half. right = 4.",
+      panels: { nums: { values:[4,5,6,7,0,1,2], pointers:[{index:4,label:"L"},{index:5,label:"mid"},{index:6,label:"R"}] } } },
+    { description: "left=4, right=4: mid=4, nums[4]=0. Match! Return index 4.",
+      panels: { nums: { values:[4,5,6,7,0,1,2], matched:[4] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

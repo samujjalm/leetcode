@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>1. Contains Duplicate — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "1. Contains Duplicate",
+  category: "Arrays & Hashing",
+  difficulty: "Easy",
+  statement: "Given an integer array <code>nums</code>, return <code>true</code> if any value appears at least twice in the array, and return <code>false</code> if every element is distinct. In other words, determine whether the array contains any repeated value at all.",
+  constraints: [
+    "1 &le; nums.length &le; 10<sup>5</sup>",
+    "-10<sup>9</sup> &le; nums[i] &le; 10<sup>9</sup>"
+  ],
+  examples: [
+    { input: "nums = [1,2,3,1]", output: "true" },
+    { input: "nums = [1,2,3,4]", output: "false" }
+  ],
+  keyInsight: "Checking 'have I seen this value before' doesn't require comparing the current element against every other element — it only requires O(1) membership testing against everything already visited. A hash-based set gives you exactly that: instead of re-scanning prior elements on every step, you trade a bit of memory for the ability to ask 'seen before?' in constant time, which is what collapses an all-pairs comparison down to a single linear pass.",
+  bruteForce: {
+    approach: "Compare every pair of elements with a nested loop (or sort the array first and then check whether any two adjacent elements are equal), looking for any two indices that hold the same value.",
+    complexity: "O(n²) time for the nested-loop pairwise comparison (O(n log n) if sorting first instead), but only O(1) extra space since no auxiliary structure is needed."
+  },
+  approach: "Walk the array once, adding each value to a <code>HashSet</code> as you go. A <code>HashSet</code>'s <code>add</code> method returns <code>false</code> if the value is already present in the set — so the first failed add is the exact moment a duplicate is discovered, and the loop can return <code>true</code> immediately without looking at the rest of the array. If the loop finishes without ever seeing a failed add, every value encountered was distinct, so the answer is <code>false</code>. The key invariant is that at the start of iteration i, the set contains exactly the distinct values seen among <code>nums[0..i-1]</code> — so testing membership before inserting is equivalent to asking 'have I seen this value anywhere before me?' This turns what would be an O(n²) pairwise comparison into a single linear scan, since hash-based membership checks are O(1) on average, at the cost of O(n) extra memory to remember what's been seen.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "Each element is inserted into the hash set at most once (O(1) amortized per insert/lookup), and in the worst case (no duplicates) the set grows to hold all n elements."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums" },
+    { id: "seen", type: "map", label: "seen (HashSet)" }
+  ],
+  steps: [
+    { description: "i=0: num=1. Not in seen yet — add it.",
+      panels: { nums: { values:[1,2,3,1], pointers:[{index:0,label:"i"}] }, seen: { entries:[{key:1}] } } },
+    { description: "i=1: num=2. Not in seen — add it.",
+      panels: { nums: { values:[1,2,3,1], pointers:[{index:1,label:"i"}], highlight:[0] }, seen: { entries:[{key:1},{key:2}] } } },
+    { description: "i=2: num=3. Not in seen — add it.",
+      panels: { nums: { values:[1,2,3,1], pointers:[{index:2,label:"i"}], highlight:[0,1] }, seen: { entries:[{key:1},{key:2},{key:3}] } } },
+    { description: "i=3: num=1. Already in seen! containsDuplicate returns true.",
+      panels: { nums: { values:[1,2,3,1], pointers:[{index:3,label:"i"}], highlight:[0,1,2], matched:[0,3] }, seen: { entries:[{key:1,matched:true},{key:2},{key:3}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

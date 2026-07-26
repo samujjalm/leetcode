@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>5. Top K Frequent Elements — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "5. Top K Frequent Elements",
+  category: "Arrays & Hashing",
+  difficulty: "Medium",
+  statement: "Given an integer array <code>nums</code> and an integer <code>k</code>, return the <code>k</code> most frequent elements. You may return the answer in any order. In other words, return the k distinct values that occur most often in <code>nums</code>.",
+  constraints: [
+    "1 &le; nums.length &le; 10<sup>5</sup>",
+    "It is guaranteed that the answer is unique"
+  ],
+  examples: [
+    { input: "nums = [1,1,1,2,2,3], k = 2", output: "[1,2]" }
+  ],
+  keyInsight: "You don't need to fully sort every distinct number by frequency to find the top k — you only need a structure that always knows which of its current occupants is the weakest, so that one can be evicted the instant a size limit is exceeded. A min-heap capped at size k gives you exactly that: it never does more work than comparing against the single worst candidate it's currently holding, which is why this beats sorting all distinct numbers by frequency.",
+  bruteForce: {
+    approach: "Tally frequencies, then sort all distinct numbers by frequency in descending order and take the first k.",
+    complexity: "O(n log n) time, dominated by sorting every distinct number by frequency even though only the top k are ever needed; O(n) space for the frequency map and sorted list."
+  },
+  approach: "First tally the frequency of every distinct number in a hash map with a single pass over <code>nums</code>. Then maintain a min-heap of size at most k, ordered by frequency, and offer every distinct number to it one at a time: because it's a min-heap, the element with the smallest frequency among the current occupants always sits on top. The key invariant is that the heap never holds more than k elements — every time an offer would push its size past k, the top (least-frequent) element is evicted immediately, so after each offer the heap holds exactly the k most frequent elements seen so far. Because eviction always removes the current weakest candidate rather than a fixed one, a number that turns out to be more frequent than something already evicted can still work its way back in later in the scan. Once every distinct number has been offered, the heap's final contents are exactly the k most frequent elements overall, in no particular order.",
+  complexity: {
+    time: "O(n log k)",
+    space: "O(n + k)",
+    explanation: "Building the frequency map costs O(n); each of up to n distinct numbers is then offered to a heap of size at most k, and each heap operation costs O(log k), giving O(n log k) overall."
+  },
+  panels: [
+    { id: "counts", type: "map", label: "frequency counts" },
+    { id: "heap", type: "array", label: "min-heap (size ≤ k = 2)" }
+  ],
+  steps: [
+    { description: "Tally frequencies over nums=[1,1,1,2,2,3]: 1→3, 2→2, 3→1.",
+      panels: { counts: { entries:[{key:1,value:3},{key:2,value:2},{key:3,value:1}] }, heap: { values: [] } } },
+    { description: "Offer 1 (freq 3). Heap size 1 ≤ k — keep it.",
+      panels: { counts: { entries:[{key:1,value:3},{key:2,value:2},{key:3,value:1}] }, heap: { values: [1], highlight:[0] } } },
+    { description: "Offer 2 (freq 2). Heap size 2 ≤ k — keep it.",
+      panels: { counts: { entries:[{key:1,value:3},{key:2,value:2},{key:3,value:1}] }, heap: { values: [1,2], highlight:[1] } } },
+    { description: "Offer 3 (freq 1). Heap would grow to size 3 > k, so the least-frequent element on top (3 itself, freq 1) is evicted immediately.",
+      panels: { counts: { entries:[{key:1,value:3},{key:2,value:2},{key:3,value:1}] }, heap: { values: [1,2], highlight:[0,1] } } },
+    { description: "Final heap holds exactly the k=2 most frequent elements: [1, 2].",
+      panels: { counts: { entries:[{key:1,value:3,matched:true},{key:2,value:2,matched:true},{key:3,value:1}] }, heap: { values: [1,2], matched:[0,1] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

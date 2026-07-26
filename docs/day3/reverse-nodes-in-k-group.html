@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>45. Reverse Nodes in K Group — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "45. Reverse Nodes in K Group",
+  category: "Linked List",
+  difficulty: "Hard",
+  statement: "Given a linked list, reverse the nodes in groups of k, and return the modified list. If the number of nodes remaining at the end isn't a multiple of k, leave that final partial group as-is (don't reverse it).",
+  constraints: [
+    "The number of nodes is n; 1 &le; k &le; n"
+  ],
+  examples: [
+    { input: "head = [1,2,3,4,5], k = 2", output: "[2,1,4,3,5]", note: "pairs reversed; the leftover single node 5 stays untouched" },
+    { input: "head = [1,2,3,4,5], k = 3", output: "[3,2,1,4,5]", note: "first group of 3 reversed; the leftover 2 nodes stay untouched" }
+  ],
+  keyInsight: "This is Reverse Linked List, but bounded to exactly k nodes at a time instead of the whole list — and the one new wrinkle is knowing in advance whether a full group of k nodes actually exists before starting to reverse it, since a partial trailing group must be left alone. Checking that upfront (walking ahead k nodes first) means the reversal logic itself doesn't need any special-casing for 'what if this group is incomplete' — by the time reversal starts, a full group is already guaranteed.",
+  bruteForce: {
+    approach: "Copy all node values into an array, reverse each k-sized chunk of the array in place (leaving a final partial chunk untouched), then overwrite the original list's node values from the modified array.",
+    complexity: "O(n) time and O(n) extra space for the array — correct, but rewrites node values instead of relinking pointers, which changes the problem from 'restructure the list' into 'mutate contents', and uses more memory than necessary."
+  },
+  approach: "First, walk ahead exactly k nodes from the current position; if fewer than k nodes remain (hitting null early), this is a trailing partial group — leave it untouched and return the head as-is. Otherwise, a full group of k nodes exists, so first recursively process everything AFTER this group (this handles all later groups the same way, including their own partial-group check), which returns the new head of that already-processed remainder. Then reverse this group's own k nodes in place — the same prev/current/next relinking as Reverse Linked List — except this group's newly-reversed tail (which was originally its head) gets connected forward to the already-processed remainder returned by the recursive call, instead of to null. The group's new head (originally its last node) is returned so the caller one level up can attach it the same way.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n/k) for the recursion stack",
+    explanation: "Every node is visited a constant number of times (the lookahead check, then the reversal itself), giving O(n) total work; the recursion depth is one call per group, i.e. n/k groups."
+  },
+  panels: [
+    { id: "remaining", type: "chain", label: "not yet processed" },
+    { id: "result", type: "chain", label: "processed result (built from the end backward)" }
+  ],
+  steps: [
+    { description: "head=[1,2,3,4,5], k=2. Check: do 2 nodes exist from here? Yes (1,2). Recurse on the rest first: [3,4,5].",
+      panels: { remaining: { values:[1,2,3,4,5] }, result: { values:[] } } },
+    { description: "Recursing on [3,4,5]: check for 2 nodes — yes (3,4). Recurse further on [5].",
+      panels: { remaining: { values:[3,4,5] }, result: { values:[] } } },
+    { description: "Recursing on [5]: check for 2 nodes — only 1 remains. Fewer than k — leave untouched, return [5] as-is.",
+      panels: { remaining: { values:[5] }, result: { values:[5] } } },
+    { description: "Back at [3,4,5]'s level: reverse the group [3,4] to [4,3], then attach 3 (its new tail) to the already-processed [5]. Result: [4,3,5].",
+      panels: { remaining: { values:[] }, result: { values:[4,3,5], matched:[0,1] } } },
+    { description: "Back at the top level: reverse the group [1,2] to [2,1], then attach 1 (its new tail) to the already-processed [4,3,5]. Final result: [2,1,4,3,5].",
+      panels: { remaining: { values:[] }, result: { values:[2,1,4,3,5], matched:[0,1] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

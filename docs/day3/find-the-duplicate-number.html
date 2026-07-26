@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>42. Find the Duplicate Number — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "42. Find the Duplicate Number",
+  category: "Linked List",
+  difficulty: "Medium",
+  statement: "Given an array <code>nums</code> of n+1 integers, each in the range [1, n], with exactly one value repeated (once or more), find that repeated value — without modifying the array, and using only O(1) extra space.",
+  constraints: [
+    "1 &le; n; nums.length = n + 1",
+    "Every value is in [1, n], and exactly one value repeats"
+  ],
+  examples: [
+    { input: "nums = [1,3,4,2,2]", output: "2" }
+  ],
+  keyInsight: "Since every value in nums is itself a valid index (they're all in [1, n]), the array can be viewed as a function: index i points to index <code>nums[i]</code>. Following that function repeatedly from any starting point is exactly like walking a linked list where 'next' is defined by <code>nums[i]</code> — and because a value repeats, at least two different indices point to the same next index, which is precisely what creates a cycle in this implicit list. That means Floyd's cycle detection (the same two-pointer trick as Linked List Cycle) can find the duplicate value without any extra memory and without ever modifying nums.",
+  bruteForce: {
+    approach: "Sort a copy of the array and scan for two adjacent equal values, or use a hash set to record every value seen and report the first one seen twice.",
+    complexity: "O(n log n) time for the sort-based approach (and it needs a copy, or it violates 'don't modify nums'), or O(n) time with O(n) extra space for the hash-set approach — both fail the O(1) extra space requirement."
+  },
+  approach: "Phase 1 (detect a cycle): starting both <code>slow</code> and <code>fast</code> at <code>nums[0]</code>, repeatedly move <code>slow</code> one 'hop' (<code>slow = nums[slow]</code>) and <code>fast</code> two hops (<code>fast = nums[nums[fast]]</code>) until they land on the same index — guaranteed to happen because the repeated value forces a cycle in this implicit linked structure, exactly as in Linked List Cycle. Phase 2 (find the cycle's entry point): reset <code>slow</code> to <code>nums[0]</code>, leave <code>fast</code> where it is, then advance both one hop at a time; the classic Floyd's-algorithm result guarantees they meet again exactly at the start of the cycle. That entry point is provably the duplicated value itself, because it's the one index that two different 'previous' indices both hop into. The whole process only ever reads from nums, treating its values as pointers, never writing to it.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Both phases make a bounded number of passes through the implicit cycle structure (at most a small constant multiple of n steps total), using only the slow and fast pointer variables — no auxiliary array, set, or sorting."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums (values double as 'next index' pointers)" }
+  ],
+  steps: [
+    { description: "Phase 1 start: slow = fast = nums[0] = 1 (both pointers move to index 1).",
+      panels: { nums: { values:[1,3,4,2,2], pointers:[{index:1,label:"slow,fast"}] } } },
+    { description: "Phase 1, hop 1: slow = nums[1] = 3. fast = nums[nums[1]] = nums[3] = 2.",
+      panels: { nums: { values:[1,3,4,2,2], pointers:[{index:3,label:"slow"},{index:2,label:"fast"}] } } },
+    { description: "Phase 1, hop 2: slow = nums[3] = 2. fast = nums[nums[2]] = nums[4] = 2. slow == fast — cycle detected!",
+      panels: { nums: { values:[1,3,4,2,2], pointers:[{index:2,label:"slow,fast"}] } } },
+    { description: "Phase 2: reset slow to nums[0] = 1 (index 1). fast stays at index 2.",
+      panels: { nums: { values:[1,3,4,2,2], pointers:[{index:1,label:"slow"},{index:2,label:"fast"}] } } },
+    { description: "Phase 2, hop 1: slow = nums[1] = 3. fast = nums[2] = 4.",
+      panels: { nums: { values:[1,3,4,2,2], pointers:[{index:3,label:"slow"},{index:4,label:"fast"}] } } },
+    { description: "Phase 2, hop 2: slow = nums[3] = 2. fast = nums[4] = 2. slow == fast — this is the cycle's entry point, and the duplicated value. Return 2.",
+      panels: { nums: { values:[1,3,4,2,2], matched:[2] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

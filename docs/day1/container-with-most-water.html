@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>13. Container With Most Water — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "13. Container With Most Water",
+  category: "Two Pointers",
+  difficulty: "Medium",
+  statement: "Given an array <code>height</code> where <code>height[i]</code> is the height of a vertical line at position i, find two lines that together with the x-axis form a container holding the most water. Return the maximum area.",
+  constraints: [
+    "2 &le; height.length &le; 10<sup>5</sup>"
+  ],
+  examples: [
+    { input: "height = [1,8,6,2,5,4,8,3,7]", output: "49" }
+  ],
+  keyInsight: "The area between two walls is bottlenecked by whichever wall is shorter — the taller wall's extra height is wasted and contributes nothing. That means if you're holding the shorter of the two current walls, sliding it inward is the only move that could possibly find something better: keeping it in place while narrowing the width can only shrink or match the current area, never beat it. That lets two pointers safely discard an entire pointer position per step instead of checking every pair.",
+  bruteForce: {
+    approach: "Check every pair of lines (i, j) and compute min(height[i], height[j]) &times; (j - i), keeping the largest area seen. Correct, but it re-examines pairs whose outcome is already implied by ones already checked — it never uses the 'shorter wall caps the area' fact to skip anything.",
+    complexity: "O(n&sup2;) time to check all pairs."
+  },
+  approach: "Two pointers start at opposite ends of the array, spanning the widest possible container first. At each step, compute the current area as min(height[left], height[right]) &times; (right - left), and update the best answer seen so far. The shorter of the two walls always caps the area, so keeping it in place while shrinking the width can only make things worse — every container built using it going forward will be narrower and no taller. That means the only pointer worth moving is the one at the <em>shorter</em> wall: move it inward, since that's the only move that could possibly reveal a taller wall and a larger area. Repeat until the pointers meet; the largest area recorded along the way is the answer.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Each iteration moves exactly one of the two pointers strictly inward, so the pointers meet after at most n steps; only a constant number of variables are tracked."
+  },
+  panels: [
+    { id: "height", type: "array", label: "height" }
+  ],
+  steps: [
+    { description: "L=0 (h=1), R=8 (h=7): area = min(1,7) × 8 = 8. Best so far: 8.",
+      panels: { height: { values:[1,8,6,2,5,4,8,3,7], pointers:[{index:0,label:"L"},{index:8,label:"R"}] } } },
+    { description: "height[L]=1 < height[R]=7, so move L inward. L=1 (h=8), R=8 (h=7): area = min(8,7) × 7 = 49. New best: 49!",
+      panels: { height: { values:[1,8,6,2,5,4,8,3,7], pointers:[{index:1,label:"L"},{index:8,label:"R"}], matched:[1,8] } } },
+    { description: "height[L]=8 is not less than height[R]=7, so move R inward instead. L=1 (h=8), R=7 (h=3): area = min(8,3) × 6 = 18. Best stays 49.",
+      panels: { height: { values:[1,8,6,2,5,4,8,3,7], pointers:[{index:1,label:"L"},{index:7,label:"R"}] } } },
+    { description: "Continue shrinking from the right until the pointers meet — every later configuration is capped by a shorter wall or a narrower width, so none beats 49.",
+      panels: { height: { values:[1,8,6,2,5,4,8,3,7], pointers:[{index:1,label:"L"},{index:2,label:"R"}] } } },
+    { description: "Pointers meet. Final answer: 49 (achieved by the walls at indices 1 and 8).",
+      panels: { height: { values:[1,8,6,2,5,4,8,3,7], matched:[1,8] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

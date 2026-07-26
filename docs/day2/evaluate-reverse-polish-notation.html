@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>23. Evaluate Reverse Polish Notation — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "23. Evaluate Reverse Polish Notation",
+  category: "Stack",
+  difficulty: "Medium",
+  statement: "Evaluate an arithmetic expression given in Reverse Polish (postfix) Notation, where operators <code>+ - * /</code> come after their two operands.",
+  constraints: [
+    "Division truncates toward zero"
+  ],
+  examples: [
+    { input: 'tokens = ["2","1","+","3","*"]', output: "9", note: "(2 + 1) * 3" }
+  ],
+  keyInsight: "Postfix notation was designed so that an operator always immediately follows its two operands, which means precedence and parentheses become unnecessary — by the time you reach an operator, you already know exactly which two values it applies to: whatever was computed or read most recently. That 'most recently produced value' idea is again just LIFO order, so a stack holding intermediate results (numbers and sub-expression answers alike) is enough to evaluate the whole expression in one left-to-right pass.",
+  bruteForce: {
+    approach: "Convert the postfix expression back into infix (inserting parentheses to preserve the intended grouping) and evaluate that with a general expression evaluator/parser. Correct, but building a parser with precedence and parenthesis handling is far more machinery than postfix — which already encodes evaluation order for you — actually needs.",
+    complexity: "O(n) time in principle, but with much higher constant factors and complexity from parsing/precedence handling that postfix evaluation doesn't require."
+  },
+  approach: "Push every number onto a stack. When an operator appears, pop the top two values — the second-popped is the left operand, the first-popped is the right operand, which matters for non-commutative operators like subtraction and division — apply the operator, and push the result back onto the stack as if it were just another operand. This works because the result of a sub-expression is used the same way a plain number would be: it sits on the stack until the next operator that needs it. Because postfix notation encodes evaluation order directly (no parentheses or operator precedence to resolve), a single left-to-right pass with a stack is enough, and the final value left on the stack after the last token is the answer.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "Each token triggers exactly one push (a number, or an operator's result), and in the worst case (all numbers before a single operator) the stack holds close to n values."
+  },
+  panels: [
+    { id: "tokens", type: "array", label: "tokens" },
+    { id: "stack", type: "array", label: "stack (bottom → top)" }
+  ],
+  steps: [
+    { description: "'2' is a number — push. stack=[2].",
+      panels: { tokens: { values:["2","1","+","3","*"], pointers:[{index:0,label:"i"}] }, stack: { values:[2] } } },
+    { description: "'1' is a number — push. stack=[2,1].",
+      panels: { tokens: { values:["2","1","+","3","*"], pointers:[{index:1,label:"i"}], highlight:[0] }, stack: { values:[2,1] } } },
+    { description: "'+' — pop 1 and 2, compute 2+1=3, push. stack=[3].",
+      panels: { tokens: { values:["2","1","+","3","*"], pointers:[{index:2,label:"i"}], highlight:[0,1] }, stack: { values:[3] } } },
+    { description: "'3' is a number — push. stack=[3,3].",
+      panels: { tokens: { values:["2","1","+","3","*"], pointers:[{index:3,label:"i"}], highlight:[0,1,2] }, stack: { values:[3,3] } } },
+    { description: "'*' — pop 3 and 3, compute 3*3=9, push. Final: stack=[9]. Answer: 9.",
+      panels: { tokens: { values:["2","1","+","3","*"], pointers:[{index:4,label:"i"}], matched:[0,1,2,3,4] }, stack: { values:[9], matched:[0] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

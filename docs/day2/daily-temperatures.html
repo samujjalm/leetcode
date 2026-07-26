@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>25. Daily Temperatures — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "25. Daily Temperatures",
+  category: "Stack",
+  difficulty: "Medium",
+  statement: "Given an array <code>temperatures</code>, return an array <code>answer</code> where <code>answer[i]</code> is the number of days until a warmer temperature. If there is none, <code>answer[i] = 0</code>.",
+  constraints: [
+    "1 &le; temperatures.length &le; 10<sup>5</sup>"
+  ],
+  examples: [
+    { input: "temperatures = [73,74,75,71,69,72,76,73]", output: "[1,1,4,2,1,1,0,0]" }
+  ],
+  keyInsight: "Instead of asking, for each day, 'scan forward until I find something warmer,' flip the question around: whenever a new day arrives, ask 'which still-unanswered earlier days does today answer for?'. A day only ever needs to keep waiting while every day after it so far has been colder or equal — the moment a warmer day shows up, it resolves every one of those still-waiting colder days at once, from most-recent to oldest. Keeping the waiting days on a stack (so the most recently added, and therefore coldest relative to what's already resolved, comes off first) lets each day get resolved in the single pass that discovers its answer, instead of being re-checked on every later day.",
+  bruteForce: {
+    approach: "For each day i, scan forward through every later day j > i until one with a strictly higher temperature is found, and record j - i (or 0 if none exists). Correct, but for a day with no warmer day ahead, this rescans the entire remainder of the array just to conclude the answer is 0.",
+    complexity: "O(n²) time — a nested scan-forward for every one of the n days in the worst case (e.g. strictly decreasing temperatures)."
+  },
+  approach: "Keep a stack of day-indices whose temperatures are still 'waiting' for a warmer day; because nothing is pushed until it's known to be colder than or equal to everything still waiting below it, the stack is always kept in decreasing order of temperature from bottom to top. On each new day, pop every waiting day whose temperature is lower than today's — today is the first warmer day each of them has seen, so their answer is exactly today's index minus their own (days waited). Popping stops as soon as the stack's top is not lower than today's temperature, since that day (and everything below it) is still waiting for something warmer than today. Today's own index is then pushed onto the stack to wait for its turn. Because each index is pushed exactly once and popped at most once, the total work across the whole pass is O(n) rather than the O(n²) of rechecking every future day for every index.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "Each of the n indices is pushed once and popped at most once (amortized O(1) per element), and the stack can hold up to n indices in the worst case, e.g. a strictly decreasing temperature sequence."
+  },
+  panels: [
+    { id: "temperatures", type: "array", label: "temperatures" },
+    { id: "stack", type: "array", label: "stack (indices, waiting for a warmer day)" },
+    { id: "result", type: "array", label: "answer" }
+  ],
+  steps: [
+    { description: "i=0 (73): stack empty — push. stack=[0].",
+      panels: { temperatures:{values:[73,74,75,71,69,72,76,73], pointers:[{index:0,label:"i"}]}, stack:{values:[73]}, result:{values:["·","·","·","·","·","·","·","·"]} } },
+    { description: "i=1 (74): 73 < 74 — day 0 found its warmer day! answer[0]=1-0=1. Push day 1. stack=[1].",
+      panels: { temperatures:{values:[73,74,75,71,69,72,76,73], pointers:[{index:1,label:"i"}]}, stack:{values:[74]}, result:{values:[1,"·","·","·","·","·","·","·"]} } },
+    { description: "i=2 (75): 74 < 75 — day 1 found its warmer day! answer[1]=2-1=1. Push day 2. stack=[2].",
+      panels: { temperatures:{values:[73,74,75,71,69,72,76,73], pointers:[{index:2,label:"i"}]}, stack:{values:[75]}, result:{values:[1,1,"·","·","·","·","·","·"]} } },
+    { description: "i=3 (71): 75 is not < 71 — push without popping. stack=[2,3].",
+      panels: { temperatures:{values:[73,74,75,71,69,72,76,73], pointers:[{index:3,label:"i"}]}, stack:{values:[75,71]}, result:{values:[1,1,"·","·","·","·","·","·"]} } },
+    { description: "i=4 (69): 71 is not < 69 — push without popping. stack=[2,3,4].",
+      panels: { temperatures:{values:[73,74,75,71,69,72,76,73], pointers:[{index:4,label:"i"}]}, stack:{values:[75,71,69]}, result:{values:[1,1,"·","·","·","·","·","·"]} } },
+    { description: "i=5 (72): pop day 4 (69<72, answer[4]=5-4=1), pop day 3 (71<72, answer[3]=5-3=2). Day 2 (75) is not < 72 — stop popping. Push day 5. stack=[2,5].",
+      panels: { temperatures:{values:[73,74,75,71,69,72,76,73], pointers:[{index:5,label:"i"}]}, stack:{values:[75,72]}, result:{values:[1,1,"·",2,1,"·","·","·"]} } },
+    { description: "i=6 (76): pop day 5 (72<76, answer[5]=6-5=1), pop day 2 (75<76, answer[2]=6-2=4). Stack empty — push day 6. stack=[6].",
+      panels: { temperatures:{values:[73,74,75,71,69,72,76,73], pointers:[{index:6,label:"i"}]}, stack:{values:[76]}, result:{values:[1,1,4,2,1,1,"·","·"]} } },
+    { description: "i=7 (73): 76 is not < 73 — push without popping. Loop ends with days 6 and 7 still waiting (no warmer day exists), so their answers stay 0. Final: [1,1,4,2,1,1,0,0].",
+      panels: { temperatures:{values:[73,74,75,71,69,72,76,73], pointers:[{index:7,label:"i"}]}, stack:{values:[76,73]}, result:{values:[1,1,4,2,1,1,0,0], matched:[0,1,2,3,4,5,6,7]} } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

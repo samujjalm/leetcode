@@ -1,0 +1,303 @@
+(function () {
+  "use strict";
+
+  function el(tag, opts) {
+    opts = opts || {};
+    var node = document.createElement(tag);
+    if (opts.className) node.className = opts.className;
+    if (opts.text !== undefined) node.textContent = opts.text;
+    if (opts.html !== undefined) node.innerHTML = opts.html;
+    return node;
+  }
+
+  // ---- Renderers: each takes (bodyContainer, panelState) and paints one step's snapshot ----
+
+  function renderArray(container, state) {
+    container.innerHTML = "";
+    var row = el("div", { className: "array-row" });
+    (state.values || []).forEach(function (v, i) {
+      var box = el("div", { className: "array-box" });
+      if (state.highlight && state.highlight.indexOf(i) !== -1) box.className += " highlight";
+      if (state.matched && state.matched.indexOf(i) !== -1) box.className += " matched";
+      box.appendChild(document.createTextNode(String(v)));
+      (state.pointers || []).filter(function (p) { return p.index === i; }).forEach(function (p) {
+        var label = el("div", { className: "pointer-label", text: p.label });
+        box.appendChild(label);
+      });
+      row.appendChild(box);
+    });
+    container.appendChild(row);
+  }
+
+  // A grid is just several array rows stacked; state.values is an array of arrays.
+  function renderGrid(container, state) {
+    container.innerHTML = "";
+    var wrap = el("div", { className: "grid-rows" });
+    (state.values || []).forEach(function (rowValues, r) {
+      var row = el("div", { className: "array-row" });
+      rowValues.forEach(function (v, c) {
+        var box = el("div", { className: "array-box" });
+        var key = r + "," + c;
+        if (state.highlight && state.highlight.indexOf(key) !== -1) box.className += " highlight";
+        if (state.matched && state.matched.indexOf(key) !== -1) box.className += " matched";
+        box.appendChild(document.createTextNode(String(v)));
+        row.appendChild(box);
+      });
+      wrap.appendChild(row);
+    });
+    container.appendChild(wrap);
+  }
+
+  function renderMap(container, state) {
+    container.innerHTML = "";
+    var entries = state.entries || [];
+    if (entries.length === 0) {
+      container.appendChild(el("div", { className: "map-empty", text: "(empty)" }));
+      return;
+    }
+    var wrap = el("div", { className: "map-entries" });
+    entries.forEach(function (e) {
+      var chip = el("span", { className: "map-entry" + (e.matched ? " matched" : "") });
+      chip.textContent = (e.value === undefined) ? String(e.key) : (e.key + " → " + e.value);
+      wrap.appendChild(chip);
+    });
+    container.appendChild(wrap);
+  }
+
+  // Singly-linked list: state.values is the node values in order; state.pointers label nodes by index.
+  function renderChain(container, state) {
+    container.innerHTML = "";
+    var row = el("div", { className: "chain-row" });
+    var values = state.values || [];
+    values.forEach(function (v, i) {
+      var box = el("div", { className: "array-box" });
+      if (state.highlight && state.highlight.indexOf(i) !== -1) box.className += " highlight";
+      if (state.matched && state.matched.indexOf(i) !== -1) box.className += " matched";
+      box.appendChild(document.createTextNode(String(v)));
+      (state.pointers || []).filter(function (p) { return p.index === i; }).forEach(function (p) {
+        var label = el("div", { className: "pointer-label", text: p.label });
+        box.appendChild(label);
+      });
+      row.appendChild(box);
+      if (i < values.length - 1) row.appendChild(el("span", { className: "chain-arrow", text: "→" }));
+    });
+    if (state.cycleTo !== undefined && state.cycleTo !== null) {
+      row.appendChild(el("span", { className: "chain-arrow", text: "→" }));
+      row.appendChild(el("span", { className: "chain-null", text: "↻ back to index " + state.cycleTo }));
+    } else {
+      row.appendChild(el("span", { className: "chain-null", text: values.length ? "→ null" : "null" }));
+    }
+    container.appendChild(row);
+  }
+
+  // Static binary tree topology, rendered as SVG; per-step state only overlays highlight/matched.
+  // state.tree = { nodes: [{id, val, x, y}], edges: [{from, to}] } (topology, usually repeated per step
+  // for simplicity); state.highlight / state.matched are arrays of node ids.
+  var SVG_NS = "http://www.w3.org/2000/svg";
+
+  function renderTree(container, state) {
+    container.innerHTML = "";
+    var tree = state.tree || { nodes: [], edges: [] };
+    var maxX = 0, maxY = 0;
+    tree.nodes.forEach(function (n) { maxX = Math.max(maxX, n.x); maxY = Math.max(maxY, n.y); });
+    var width = maxX + 60, height = maxY + 60;
+    var wrap = el("div", { className: "tree-svg-wrap" });
+    var svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("width", width);
+    svg.setAttribute("height", height);
+
+    tree.edges.forEach(function (e) {
+      var from = tree.nodes.filter(function (n) { return n.id === e.from; })[0];
+      var to = tree.nodes.filter(function (n) { return n.id === e.to; })[0];
+      if (!from || !to) return;
+      var line = document.createElementNS(SVG_NS, "line");
+      line.setAttribute("x1", from.x + 20);
+      line.setAttribute("y1", from.y + 20);
+      line.setAttribute("x2", to.x + 20);
+      line.setAttribute("y2", to.y + 20);
+      line.setAttribute("class", "tree-edge");
+      svg.appendChild(line);
+    });
+
+    tree.nodes.forEach(function (n) {
+      var circle = document.createElementNS(SVG_NS, "circle");
+      circle.setAttribute("cx", n.x + 20);
+      circle.setAttribute("cy", n.y + 20);
+      circle.setAttribute("r", 18);
+      var cls = "tree-node-circle";
+      if (state.highlight && state.highlight.indexOf(n.id) !== -1) cls += " highlight";
+      if (state.matched && state.matched.indexOf(n.id) !== -1) cls += " matched";
+      circle.setAttribute("class", cls);
+      svg.appendChild(circle);
+
+      var text = document.createElementNS(SVG_NS, "text");
+      text.setAttribute("x", n.x + 20);
+      text.setAttribute("y", n.y + 20);
+      text.setAttribute("class", "tree-node-text");
+      text.textContent = String(n.val);
+      svg.appendChild(text);
+    });
+
+    wrap.appendChild(svg);
+    container.appendChild(wrap);
+  }
+
+  var RENDERERS = {
+    array: renderArray,
+    grid: renderGrid,
+    map: renderMap,
+    chain: renderChain,
+    tree: renderTree
+  };
+
+  // ---- Static page sections built once from problem metadata ----
+
+  function buildHeader(root, problem) {
+    var header = el("div", { className: "problem-header" });
+    header.appendChild(el("h1", { text: problem.title }));
+    var badges = el("div", { className: "badges" });
+    if (problem.category) badges.appendChild(el("span", { className: "badge", text: problem.category }));
+    if (problem.difficulty) {
+      badges.appendChild(el("span", {
+        className: "badge difficulty-" + problem.difficulty,
+        text: problem.difficulty
+      }));
+    }
+    header.appendChild(badges);
+    root.appendChild(header);
+  }
+
+  function buildStatement(root, problem) {
+    root.appendChild(el("h2", { text: "Problem" }));
+    root.appendChild(el("p", { className: "statement", html: problem.statement }));
+    if (problem.constraints && problem.constraints.length) {
+      var ul = el("ul", { className: "constraints" });
+      problem.constraints.forEach(function (c) { ul.appendChild(el("li", { html: c })); });
+      root.appendChild(ul);
+    }
+  }
+
+  function buildExamples(root, problem) {
+    if (!problem.examples || !problem.examples.length) return;
+    root.appendChild(el("h2", { text: "Examples" }));
+    problem.examples.forEach(function (ex) {
+      var card = el("div", { className: "example-card" });
+      card.appendChild(el("div", { html: "<strong>Input:</strong> <code>" + ex.input + "</code>" }));
+      card.appendChild(el("div", { html: "<strong>Output:</strong> <code>" + ex.output + "</code>" }));
+      if (ex.note) card.appendChild(el("div", { html: "<strong>Note:</strong> " + ex.note }));
+      root.appendChild(card);
+    });
+  }
+
+  function buildKeyInsight(root, problem) {
+    if (!problem.keyInsight) return;
+    root.appendChild(el("h2", { text: "Key Insight" }));
+    root.appendChild(el("div", { className: "key-insight", html: problem.keyInsight }));
+  }
+
+  function buildBruteForce(root, problem) {
+    if (!problem.bruteForce) return;
+    root.appendChild(el("h2", { text: "Brute Force (and why it's not enough)" }));
+    var box = el("div", { className: "brute-force" });
+    box.appendChild(el("div", { html: problem.bruteForce.approach }));
+    if (problem.bruteForce.complexity) {
+      box.appendChild(el("div", { className: "brute-force-complexity", html: "<strong>Complexity:</strong> " + problem.bruteForce.complexity }));
+    }
+    root.appendChild(box);
+  }
+
+  function buildApproach(root, problem) {
+    if (!problem.approach) return;
+    root.appendChild(el("h2", { text: "Optimized Approach" }));
+    root.appendChild(el("div", { className: "approach", html: problem.approach }));
+  }
+
+  function buildComplexity(root, problem) {
+    if (!problem.complexity) return;
+    root.appendChild(el("h2", { text: "Complexity" }));
+    var wrap = el("div", { className: "complexity" });
+    var badges = el("div", { className: "complexity-badges" });
+    badges.appendChild(el("span", { className: "complexity-badge", html: "<strong>Time:</strong> " + problem.complexity.time }));
+    badges.appendChild(el("span", { className: "complexity-badge", html: "<strong>Space:</strong> " + problem.complexity.space }));
+    wrap.appendChild(badges);
+    if (problem.complexity.explanation) {
+      wrap.appendChild(el("div", { className: "complexity-explanation", html: problem.complexity.explanation }));
+    }
+    root.appendChild(wrap);
+  }
+
+  function buildInteractive(root, problem) {
+    root.appendChild(el("h2", { text: "Step-by-Step Walkthrough" }));
+
+    var panelEls = {};
+    problem.panels.forEach(function (p) {
+      var wrap = el("div", { className: "panel" });
+      wrap.appendChild(el("h3", { text: p.label }));
+      var body = el("div", { className: "panel-body" });
+      wrap.appendChild(body);
+      root.appendChild(wrap);
+      panelEls[p.id] = { type: p.type, body: body };
+    });
+
+    var descEl = el("div", { className: "step-desc" });
+    root.appendChild(descEl);
+
+    var controls = el("div", { className: "controls" });
+    var prevBtn = el("button", { text: "← Prev" });
+    var nextBtn = el("button", { text: "Next →" });
+    var slider = document.createElement("input");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = String(problem.steps.length - 1);
+    slider.value = "0";
+    var stepCount = el("span", { });
+    stepCount.id = "stepCount";
+    controls.appendChild(prevBtn);
+    controls.appendChild(slider);
+    controls.appendChild(nextBtn);
+    controls.appendChild(stepCount);
+    root.appendChild(controls);
+    root.appendChild(el("div", { className: "hint", text: "Tip: use the ←/→ arrow keys to step through." }));
+
+    var current = 0;
+
+    function render() {
+      var step = problem.steps[current];
+      Object.keys(step.panels).forEach(function (id) {
+        var target = panelEls[id];
+        if (!target) return;
+        var renderer = RENDERERS[target.type];
+        if (renderer) renderer(target.body, step.panels[id]);
+      });
+      descEl.textContent = step.description;
+      slider.value = String(current);
+      stepCount.textContent = "Step " + (current + 1) + " / " + problem.steps.length;
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === problem.steps.length - 1;
+    }
+
+    prevBtn.onclick = function () { current = Math.max(0, current - 1); render(); };
+    nextBtn.onclick = function () { current = Math.min(problem.steps.length - 1, current + 1); render(); };
+    slider.oninput = function (e) { current = Number(e.target.value); render(); };
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") nextBtn.click();
+      if (e.key === "ArrowLeft") prevBtn.click();
+    });
+
+    render();
+  }
+
+  function init(problem) {
+    var root = document.getElementById("app");
+    buildHeader(root, problem);
+    buildStatement(root, problem);
+    buildExamples(root, problem);
+    buildKeyInsight(root, problem);
+    buildBruteForce(root, problem);
+    buildApproach(root, problem);
+    buildComplexity(root, problem);
+    buildInteractive(root, problem);
+  }
+
+  window.Shell = { init: init, RENDERERS: RENDERERS };
+})();

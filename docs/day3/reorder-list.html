@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>37. Reorder List — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "37. Reorder List",
+  category: "Linked List",
+  difficulty: "Medium",
+  statement: "Given a singly linked list L<sub>0</sub> → L<sub>1</sub> → ... → L<sub>n-1</sub>, reorder it in place to L<sub>0</sub> → L<sub>n-1</sub> → L<sub>1</sub> → L<sub>n-2</sub> → L<sub>2</sub> → ... — alternating between the front and back of the original list.",
+  constraints: [
+    "The number of nodes is in the range [1, 5 &times; 10<sup>4</sup>]"
+  ],
+  examples: [
+    { input: "head = [1,2,3,4]", output: "[1,4,2,3]" },
+    { input: "head = [1,2,3,4,5]", output: "[1,5,2,4,3]" }
+  ],
+  keyInsight: "The target pattern is really just 'zip together the first half with the reversed second half' — but a singly linked list can only be walked forward, so 'the reversed second half' isn't directly available. The fix is to build it: find the midpoint, physically reverse the second half in place (the same technique as Reverse Linked List), and then the problem reduces to interleaving two ordinary forward lists node by node.",
+  bruteForce: {
+    approach: "Walk the list once to copy every node's value into an array (or a list of node references), then rebuild the list's next pointers by reading from the front and back of that array alternately.",
+    complexity: "O(n) time and O(n) extra space for the array — correct, but doesn't need to be, since the whole thing can be done with existing nodes and O(1) extra space."
+  },
+  approach: "First, find the middle of the list using the classic slow/fast pointer technique: slow advances one node per step, fast advances two, so when fast reaches the end, slow sits at the midpoint. Split the list there, and reverse the second half in place (exactly like Reverse Linked List). Now there are two ordinary forward-only lists of (nearly) equal length: the first half in original order, and the second half in reverse order — which is exactly the order needed to interleave them correctly. Finally, weave the two lists together one node at a time: take a node from the first half, then a node from the reversed second half, relinking next pointers as you go, until the shorter list (the reversed second half, for odd-length inputs) is exhausted.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Finding the midpoint, reversing the second half, and weaving the two halves together are each a single linear pass over roughly half the list, and all of it happens by relinking existing nodes — no new nodes or arrays are allocated."
+  },
+  panels: [
+    { id: "first", type: "chain", label: "first half" },
+    { id: "secondReversed", type: "chain", label: "second half" },
+    { id: "result", type: "chain", label: "result (after weaving)" }
+  ],
+  steps: [
+    { description: "Original list: [1,2,3,4,5]. Find the middle with slow/fast pointers — slow lands on node 3.",
+      panels: { first: { values:[1,2,3] }, secondReversed: { values:[4,5] }, result: { values:[] } } },
+    { description: "Split at the middle: first half = [1,2,3], second half = [4,5] (not yet reversed).",
+      panels: { first: { values:[1,2,3] }, secondReversed: { values:[4,5] }, result: { values:[] } } },
+    { description: "Reverse the second half in place: [4,5] becomes [5,4].",
+      panels: { first: { values:[1,2,3] }, secondReversed: { values:[5,4] }, result: { values:[] } } },
+    { description: "Weave alternately — first, second, first, second, ...: take 1, then 5, then 2, then 4, then the one remaining node of the first half, 3. Final result: [1,5,2,4,3].",
+      panels: { first: { values:[] }, secondReversed: { values:[] }, result: { values:[1,5,2,4,3], matched:[0,1,2,3,4] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

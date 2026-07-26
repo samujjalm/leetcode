@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>31. Find Minimum in Rotated Sorted Array — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "31. Find Minimum in Rotated Sorted Array",
+  category: "Binary Search",
+  difficulty: "Medium",
+  statement: "A sorted array with unique elements was rotated at some unknown pivot. Given the rotated array <code>nums</code>, find its minimum element in O(log n) time.",
+  constraints: [
+    "1 &le; nums.length &le; 5000",
+    "All elements are unique"
+  ],
+  examples: [
+    { input: "nums = [3,4,5,1,2]", output: "1" },
+    { input: "nums = [4,5,6,7,0,1,2]", output: "0" },
+    { input: "nums = [11,13,15,17]", output: "11", note: "a rotation by 0 positions is still a valid rotation — the array can be its own unrotated self" }
+  ],
+  keyInsight: "A rotated sorted array is really just <em>two</em> sorted runs glued together (e.g. [3,4,5] then [1,2]), and every element in the first run is bigger than every element in the second run. That means at any index you pick, you can tell which run you're in just by comparing it to <code>nums[right]</code> — the minimum is always the first element of the second run (or the only run, if there was no rotation at all). Binary search doesn't need the whole array sorted; it only needs a comparison that reliably tells it which half to discard, and that comparison still exists here.",
+  bruteForce: {
+    approach: "Scan every element and track the smallest one seen so far. Correct, but ignores the fact that the array is almost entirely sorted — it never takes advantage of that structure to skip anything.",
+    complexity: "O(n) time — a full linear scan regardless of how the array was rotated."
+  },
+  approach: "Compare the middle element to the rightmost element. If <code>nums[mid] &gt; nums[right]</code>, mid is still in the 'first run' (the high one), so the rotation point — and the true minimum — must lie strictly after mid. Discard the left half: <code>left = mid + 1</code>. Otherwise, mid is already in the 'second run' (the low one) or the array never wrapped, so the minimum is at mid or somewhere to its left: keep mid in play with <code>right = mid</code> (not <code>mid - 1</code>, since mid itself could be the answer). Repeat until <code>left == right</code> — that index holds the minimum. Each comparison discards half the remaining candidates, exactly like a normal binary search, just with a different rule for which half to keep.",
+  complexity: {
+    time: "O(log n)",
+    space: "O(1)",
+    explanation: "Each iteration halves the search range [left, right], and only O(1) extra variables are used — no auxiliary data structures."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums" }
+  ],
+  steps: [
+    { description: "left=0, right=4: mid=2, nums[2]=5. 5 > nums[right]=2, so the minimum is strictly right of mid. left = mid+1 = 3.",
+      panels: { nums: { values:[3,4,5,1,2], pointers:[{index:0,label:"L"},{index:2,label:"mid"},{index:4,label:"R"}] } } },
+    { description: "left=3, right=4: mid=3, nums[3]=1. 1 is not > nums[right]=2, so the minimum is at mid or to its left. right = mid = 3.",
+      panels: { nums: { values:[3,4,5,1,2], pointers:[{index:3,label:"L,mid,R"}], highlight:[4] } } },
+    { description: "left=3, right=3: loop ends (left == right). Minimum is nums[3] = 1.",
+      panels: { nums: { values:[3,4,5,1,2], matched:[3] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

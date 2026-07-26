@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>16. Longest Substring Without Repeating Characters — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "16. Longest Substring Without Repeating Characters",
+  category: "Sliding Window",
+  difficulty: "Medium",
+  statement: "Given a string <code>s</code>, find the length of the longest substring without repeating characters.",
+  constraints: [
+    "0 &le; s.length &le; 5 &times; 10<sup>4</sup>"
+  ],
+  examples: [
+    { input: 's = "abcabcbb"', output: "3", note: '"abc" is the longest run' },
+    { input: 's = "bbbbb"', output: "1" }
+  ],
+  keyInsight: "Instead of asking &ldquo;have I seen this character before anywhere in the string&rdquo;, ask the narrower question: &ldquo;have I seen this character before <em>within my current window</em>&rdquo;. That distinction is what turns a quadratic rescan into a single linear pass — a hash map that remembers the last index of every character lets you jump <code>left</code> directly to just past the previous occurrence in one step, rather than shrinking the window one character at a time until the duplicate falls out.",
+  bruteForce: {
+    approach: "For every possible starting index, extend a substring character by character (or check every substring with a fresh set) until a duplicate appears, tracking the longest repeat-free run found. This re-does the work from scratch at every start index, even though most of the window from the previous start is often still duplicate-free.",
+    complexity: "O(n<sup>2</sup>) time (O(n<sup>3</sup>) if re-verifying each substring's uniqueness with a fresh set), since each of the n starting positions can scan up to n characters."
+  },
+  approach: "Slide a window [left, right] across the string while a hash map records the last index at which each character was seen. When the character at <code>right</code> was last seen at or after <code>left</code> — meaning that earlier occurrence is still inside the current window — the window would contain a duplicate, so jump <code>left</code> to one past that last-seen index, evicting the duplicate and everything before it in a single step. If the last-seen index is before <code>left</code>, it's a stale occurrence from a part of the string already excluded, so it's safely ignored. Because <code>left</code> only ever moves forward, the window [left, right] is always repeat-free by construction, and its length at every step of the scan is a valid candidate for the answer. Recording <code>right</code>'s position in <code>lastSeen</code> after this check keeps the map accurate for future comparisons, and since every index is visited once as <code>right</code> and touched by <code>left</code> at most once overall, the whole scan is linear.",
+  complexity: {
+    time: "O(n)",
+    space: "O(min(n, &Sigma;))",
+    explanation: "Each character is processed once by right and at most once by left; the lastSeen map holds at most one entry per distinct character in the input's alphabet &Sigma;."
+  },
+  panels: [
+    { id: "s", type: "array", label: 's = "abcabcbb"' },
+    { id: "lastSeen", type: "map", label: "lastSeen (char → last index)" }
+  ],
+  steps: [
+    { description: "right=0 'a': not seen before. lastSeen[a]=0. Window [0,0], length 1.",
+      panels: { s: { values:["a","b","c","a","b","c","b","b"], pointers:[{index:0,label:"L,R"}] }, lastSeen: { entries:[{key:"a",value:0}] } } },
+    { description: "right=1 'b': not seen. lastSeen[b]=1. Window [0,1], length 2.",
+      panels: { s: { values:["a","b","c","a","b","c","b","b"], pointers:[{index:0,label:"L"},{index:1,label:"R"}], highlight:[0,1] }, lastSeen: { entries:[{key:"a",value:0},{key:"b",value:1}] } } },
+    { description: "right=2 'c': not seen. lastSeen[c]=2. Window [0,2], length 3 — new best.",
+      panels: { s: { values:["a","b","c","a","b","c","b","b"], pointers:[{index:0,label:"L"},{index:2,label:"R"}], highlight:[0,1,2] }, lastSeen: { entries:[{key:"a",value:0},{key:"b",value:1},{key:"c",value:2}] } } },
+    { description: "right=3 'a': last seen at 0, which is ≥ left(0) — inside the window! Jump left to 1. Window [1,3], length 3.",
+      panels: { s: { values:["a","b","c","a","b","c","b","b"], pointers:[{index:1,label:"L"},{index:3,label:"R"}], highlight:[1,2,3] }, lastSeen: { entries:[{key:"a",value:3},{key:"b",value:1},{key:"c",value:2}] } } },
+    { description: "right=4 'b': last seen at 1, ≥ left(1) — jump left to 2. Window [2,4], length 3.",
+      panels: { s: { values:["a","b","c","a","b","c","b","b"], pointers:[{index:2,label:"L"},{index:4,label:"R"}], highlight:[2,3,4] }, lastSeen: { entries:[{key:"a",value:3},{key:"b",value:4},{key:"c",value:2}] } } },
+    { description: "right=5 'c': last seen at 2, ≥ left(2) — jump left to 3. Window [3,5], length 3.",
+      panels: { s: { values:["a","b","c","a","b","c","b","b"], pointers:[{index:3,label:"L"},{index:5,label:"R"}], highlight:[3,4,5] }, lastSeen: { entries:[{key:"a",value:3},{key:"b",value:4},{key:"c",value:5}] } } },
+    { description: "right=6 'b': last seen at 4, ≥ left(3) — jump left to 5. Window [5,6], length 2.",
+      panels: { s: { values:["a","b","c","a","b","c","b","b"], pointers:[{index:5,label:"L"},{index:6,label:"R"}], highlight:[5,6] }, lastSeen: { entries:[{key:"a",value:3},{key:"b",value:6},{key:"c",value:5}] } } },
+    { description: "right=7 'b': last seen at 6, ≥ left(5) — jump left to 7. Window [7,7], length 1. Final answer: the best length seen, 3.",
+      panels: { s: { values:["a","b","c","a","b","c","b","b"], pointers:[{index:7,label:"L,R"}], matched:[0,1,2] }, lastSeen: { entries:[{key:"a",value:3},{key:"b",value:7},{key:"c",value:5}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

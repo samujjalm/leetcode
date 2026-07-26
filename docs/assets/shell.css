@@ -1,0 +1,276 @@
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #6b7280;
+  --panel-bg: #fafafa;
+  --panel-border: #ddd;
+  --box-border: #444;
+  --box-bg: #fafafa;
+  --highlight: #ffe082;
+  --matched-border: #2e7d32;
+  --matched-bg: #e8f5e9;
+  --accent: #1976d2;
+  --code-bg: #f0f0f0;
+  --btn-bg: #1976d2;
+  --btn-fg: #ffffff;
+  --btn-disabled-bg: #ccc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181d;
+    --fg: #e8e8e8;
+    --muted: #9aa0a6;
+    --panel-bg: #1f2229;
+    --panel-border: #333844;
+    --box-border: #6b7280;
+    --box-bg: #262a33;
+    --highlight: #7a5b00;
+    --matched-border: #4caf50;
+    --matched-bg: #1e3a24;
+    --accent: #64b5f6;
+    --code-bg: #262a33;
+    --btn-bg: #2c6fbb;
+    --btn-fg: #ffffff;
+    --btn-disabled-bg: #444;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  margin: 0;
+  padding: 2rem 1rem 4rem;
+  line-height: 1.5;
+}
+
+#app {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.problem-header {
+  margin-bottom: 1.5rem;
+}
+
+.problem-header h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.6rem;
+}
+
+.badges { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--code-bg);
+  color: var(--muted);
+}
+
+.badge.difficulty-Easy { color: #2e7d32; }
+.badge.difficulty-Medium { color: #b8860b; }
+.badge.difficulty-Hard { color: #c62828; }
+
+h2 {
+  font-size: 1.15rem;
+  border-bottom: 1px solid var(--panel-border);
+  padding-bottom: 0.4rem;
+  margin-top: 2.2rem;
+}
+
+.statement { font-size: 1rem; }
+
+ul.constraints { color: var(--muted); font-size: 0.92rem; }
+
+.example-card {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 0.6rem 0;
+  font-size: 0.92rem;
+}
+
+.example-card code {
+  background: var(--code-bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.approach {
+  background: var(--panel-bg);
+  border-left: 3px solid var(--accent);
+  padding: 0.75rem 1rem;
+  border-radius: 0 8px 8px 0;
+}
+
+.key-insight {
+  background: var(--panel-bg);
+  border-left: 3px solid #b8860b;
+  padding: 0.75rem 1rem;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.98rem;
+}
+
+.brute-force {
+  background: var(--panel-bg);
+  border-left: 3px solid var(--muted);
+  padding: 0.75rem 1rem;
+  border-radius: 0 8px 8px 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.brute-force-complexity {
+  margin-top: 0.5rem;
+  color: var(--fg);
+}
+
+.complexity-badges {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.complexity-badge {
+  background: var(--code-bg);
+  border-radius: 6px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.92rem;
+}
+
+.complexity-explanation {
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.panel {
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  border-radius: 8px;
+  padding: 1rem;
+  margin: 1rem 0;
+}
+
+.panel h3 {
+  margin: 0 0 0.6rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.array-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.array-box {
+  min-width: 46px;
+  height: 46px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--box-border);
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  position: relative;
+  background: var(--box-bg);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.array-box.highlight { background: var(--highlight); }
+.array-box.matched { border-color: var(--matched-border); background: var(--matched-bg); }
+
+.grid-rows { display: flex; flex-direction: column; gap: 6px; }
+
+.pointer-label {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.68rem;
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.map-entries { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.map-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--box-border);
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 0.88rem;
+  background: var(--box-bg);
+}
+
+.map-entry.matched { border-color: var(--matched-border); background: var(--matched-bg); }
+.map-empty { color: var(--muted); font-size: 0.88rem; font-style: italic; }
+
+.chain-row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.chain-arrow { color: var(--muted); margin: 0 2px; }
+.chain-null { color: var(--muted); font-size: 0.85rem; font-style: italic; margin-left: 4px; }
+
+.tree-svg-wrap { overflow-x: auto; }
+.tree-node-circle { fill: var(--box-bg); stroke: var(--box-border); stroke-width: 2; }
+.tree-node-circle.highlight { fill: var(--highlight); }
+.tree-node-circle.matched { fill: var(--matched-bg); stroke: var(--matched-border); }
+.tree-node-text { fill: var(--fg); font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.tree-edge { stroke: var(--box-border); stroke-width: 1.5; }
+
+.step-desc {
+  min-height: 3em;
+  background: var(--code-bg);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  font-size: 0.95rem;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0 0.5rem;
+  flex-wrap: wrap;
+}
+
+.controls button {
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  border: none;
+  border-radius: 6px;
+  padding: 0.45rem 1rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.controls button:disabled {
+  background: var(--btn-disabled-bg);
+  cursor: default;
+  opacity: 0.7;
+}
+
+.controls input[type="range"] { flex: 1; min-width: 120px; }
+
+#stepCount { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+
+.hint { color: var(--muted); font-size: 0.8rem; margin-top: 0.3rem; }
+
+footer.nav-links {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--panel-border);
+  font-size: 0.85rem;
+}
+
+footer.nav-links a { color: var(--accent); }

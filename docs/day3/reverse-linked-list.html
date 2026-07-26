@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>35. Reverse Linked List — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "35. Reverse Linked List",
+  category: "Linked List",
+  difficulty: "Easy",
+  statement: "Given the head of a singly linked list, reverse the list and return the new head. In other words, every node's <code>next</code> pointer should end up pointing at what used to be its previous node instead of its next one.",
+  constraints: [
+    "The number of nodes is in the range [0, 5000]"
+  ],
+  examples: [
+    { input: "head = [1,2,3,4,5]", output: "[5,4,3,2,1]" }
+  ],
+  keyInsight: "A linked list only has forward (next) pointers, so 'reversing' really just means flipping every single next pointer to point backward instead — there's no shortcut that avoids visiting each node. The one thing you must not do is flip a node's pointer before you've saved where it used to point, or you'd lose the rest of the list forever. So the whole algorithm reduces to: remember 'next' before you overwrite it, then overwrite it.",
+  bruteForce: {
+    approach: "Traverse the list once to collect every node's value into an array, then build a brand new linked list from that array in reverse order.",
+    complexity: "O(n) time and O(n) extra space for the array — correct, but doesn't reuse the existing nodes, allocating an entirely new list instead."
+  },
+  approach: "Walk the list once with two pointers: <code>prev</code> (initially null, since the new tail's next should be null) and <code>current</code> (starting at head). At each node, save <code>current.next</code> before touching anything — this is the critical step, since overwriting the pointer first would strand the rest of the list with no way to reach it. Then point <code>current.next</code> back at <code>prev</code>, completing the flip for this node, and advance both pointers forward (<code>prev</code> becomes the just-reversed node, <code>current</code> becomes the saved next node). The invariant is that after processing k nodes, <code>prev</code> is the head of a correctly-reversed list of those k nodes, and <code>current</code> is still pointing into the untouched original list. When <code>current</code> becomes null, every node has been flipped, and <code>prev</code> is the new head.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Each node's next pointer is rewritten exactly once in a single pass, reusing the existing nodes rather than allocating new ones."
+  },
+  panels: [
+    { id: "reversed", type: "chain", label: "reversed so far (head → tail)" },
+    { id: "remaining", type: "chain", label: "remaining (untouched original list)" }
+  ],
+  steps: [
+    { description: "Start: nothing reversed yet, prev=null.",
+      panels: { reversed: { values:[] }, remaining: { values:[1,2,3,4,5], pointers:[{index:0,label:"current"}] } } },
+    { description: "Save current.next (2), point 1's next back to prev (null), advance: prev=1, current=2.",
+      panels: { reversed: { values:[1] }, remaining: { values:[2,3,4,5], pointers:[{index:0,label:"current"}] } } },
+    { description: "Save current.next (3), point 2's next back to prev (1). prev=2, current=3.",
+      panels: { reversed: { values:[2,1] }, remaining: { values:[3,4,5], pointers:[{index:0,label:"current"}] } } },
+    { description: "Point 3's next back to 2. prev=3, current=4.",
+      panels: { reversed: { values:[3,2,1] }, remaining: { values:[4,5], pointers:[{index:0,label:"current"}] } } },
+    { description: "Point 4's next back to 3. prev=4, current=5.",
+      panels: { reversed: { values:[4,3,2,1] }, remaining: { values:[5], pointers:[{index:0,label:"current"}] } } },
+    { description: "Point 5's next back to 4. prev=5, current=null — loop ends. Return prev (5) as the new head.",
+      panels: { reversed: { values:[5,4,3,2,1], matched:[0,1,2,3,4] }, remaining: { values:[] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

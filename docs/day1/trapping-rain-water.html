@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>14. Trapping Rain Water — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "14. Trapping Rain Water",
+  category: "Two Pointers",
+  difficulty: "Hard",
+  statement: "Given <code>n</code> non-negative integers representing an elevation map where the width of each bar is 1, compute how much water it can trap after raining.",
+  constraints: [
+    "1 &le; height.length &le; 2 &times; 10<sup>4</sup>"
+  ],
+  examples: [
+    { input: "height = [0,1,0,2,1,0,1,3,2,1,2,1]", output: "6" }
+  ],
+  keyInsight: "The water trapped above any position equals min(leftMax, rightMax) - height[pos], but you don't actually need to know both maxes exactly — you only need to know which one is smaller. Whichever side currently has the smaller running max is 'settled': its own leftMax or rightMax is guaranteed to be the true limiting wall for that position, no matter what heights lie undiscovered on the other side, because the other side's max is already known to be at least as large. That lets two pointers compute the exact trapped water in a single pass, without ever precomputing both max arrays.",
+  bruteForce: {
+    approach: "For each index, scan left to find the tallest wall before it and scan right to find the tallest wall after it, then add min(leftMax, rightMax) - height[i] to the total — or precompute leftMax[] and rightMax[] arrays in two passes first to avoid rescanning for every index.",
+    complexity: "O(n&sup2;) time for the naive per-index scan, or O(n) time / O(n) space using precomputed leftMax[]/rightMax[] arrays."
+  },
+  approach: "Two pointers close in from both ends while tracking <code>leftMax</code> and <code>rightMax</code> — the tallest wall seen so far on each side. At each step, advance whichever side is currently the shorter of <code>height[left]</code> and <code>height[right]</code>: the water trapped above that position is capped by the smaller of the two running maxes, and because the other side's max is already known to be at least as tall, the shorter side's own running max is guaranteed to be the true limiting wall for that position. Add that max minus the current height to the running total — this is exactly how much water rests above this column — then move the pointer on that side inward. Repeat until the pointers meet; every column has by then had its trapped water counted exactly once, using only the wall information available at the time it was visited.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "The two pointers move toward each other and together cover the array in a single pass, and only a handful of running variables (leftMax, rightMax, water) are kept — no auxiliary arrays."
+  },
+  panels: [
+    { id: "height", type: "array", label: "height" }
+  ],
+  steps: [
+    { description: "L=0..1, R=11: leftMax builds to 1, rightMax builds to 1. Neither wall traps anything yet (total so far: 0).",
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:1,label:"L"},{index:11,label:"R"}] } } },
+    { description: "index 2 (h=0) sits under leftMax=1: traps 1-0 = 1 unit. Total: 1.",
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:2,label:"L"}], matched:[2] } } },
+    { description: "Meanwhile from the right, index 9 (h=1) sits under rightMax=2: traps 2-1 = 1 unit. Total: 2.",
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:9,label:"R"}], matched:[2,9] } } },
+    { description: "Left pointer now at index 3 (h=2) raises leftMax to 2. index 4 (h=1) sits under it: traps 2-1 = 1 unit. Total: 3.",
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:4,label:"L"}], matched:[2,4,9] } } },
+    { description: "index 5 (h=0) still sits under leftMax=2: traps 2-0 = 2 units. Total: 5.",
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:5,label:"L"}], matched:[2,4,5,9] } } },
+    { description: "index 6 (h=1) still sits under leftMax=2: traps 2-1 = 1 unit. Total: 6.",
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:6,label:"L"}], matched:[2,4,5,6,9] } } },
+    { description: "L reaches index 7 (h=3), meeting R. Loop ends. Final answer: 6 units of water trapped.",
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], matched:[2,4,5,6,9] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

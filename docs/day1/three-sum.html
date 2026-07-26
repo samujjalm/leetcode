@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>12. 3Sum — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "12. 3Sum",
+  category: "Two Pointers",
+  difficulty: "Medium",
+  statement: "Given an integer array <code>nums</code>, return all unique triplets <code>[nums[i], nums[j], nums[k]]</code> such that <code>i != j != k</code> and the three numbers sum to 0. The result must not contain duplicate triplets.",
+  constraints: [
+    "3 &le; nums.length &le; 3000"
+  ],
+  examples: [
+    { input: "nums = [-1,0,1,2,-1,-4]", output: "[[-1,-1,2],[-1,0,1]]" }
+  ],
+  keyInsight: "3Sum is Two Sum II wearing a trenchcoat: once the array is sorted and one number is fixed, finding two more numbers that cancel it out is exactly the two-pointer search from Two Sum II, applied to the remaining sub-array. Sorting first buys two things at once — it enables the two-pointer shrink-or-grow logic, and it makes every duplicate value sit next to its twin, so duplicate triplets can be skipped with a cheap adjacent-value check instead of a hash set.",
+  bruteForce: {
+    approach: "Try every triplet of indices i &lt; j &lt; k and check whether nums[i] + nums[j] + nums[k] == 0, then dedupe the results (e.g. by sorting each triplet and stuffing them into a set). This finds every valid triplet but wastes time on combinations that sorting and pruning could rule out instantly, and needs extra bookkeeping just to remove duplicates.",
+    complexity: "O(n&sup3;) time for the triple-nested scan, plus overhead to deduplicate results."
+  },
+  approach: "Sort the array first — this single step is what makes both the two-pointer search and the duplicate-skipping possible. Fix one number at index i, then use two pointers (left, right) that start just after i and at the end of the array, sliding toward each other to find a pair that sums to <code>-nums[i]</code> — exactly like Two Sum II. If the running sum is too small, move left inward to increase it; if too big, move right inward to decrease it; each match found is recorded, and both pointers then step past the values they just used. Sorting also makes duplicate values adjacent, so skipping repeats of the same value — for i, and for left/right immediately after a hit — avoids emitting the same triplet twice without needing a set. Stop fixing i once <code>nums[i] &gt; 0</code>, since every number after it is also non-negative, meaning the smallest possible sum from that point on can no longer reach 0.",
+  complexity: {
+    time: "O(n&sup2;)",
+    space: "O(1) extra beyond the output list (not counting the O(n log n) sort)",
+    explanation: "The outer loop over the fixed index runs O(n) times, and for each fixed index the two-pointer sweep does O(n) work, giving O(n&sup2;) overall."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums sorted = [-4,-1,-1,0,1,2]" }
+  ],
+  steps: [
+    { description: "Sort nums: [-4,-1,-1,0,1,2].",
+      panels: { nums: { values:[-4,-1,-1,0,1,2] } } },
+    { description: "Fix i=0 (value -4). Two pointers scan the rest; -4 is too negative for any pair here to offset it, so no triplet uses it.",
+      panels: { nums: { values:[-4,-1,-1,0,1,2], pointers:[{index:0,label:"i"}] } } },
+    { description: "Fix i=1 (value -1). left=2 (-1), right=5 (2): sum = -1 + -1 + 2 = 0 → triplet found: [-1,-1,2]!",
+      panels: { nums: { values:[-4,-1,-1,0,1,2], pointers:[{index:1,label:"i"},{index:2,label:"L"},{index:5,label:"R"}], matched:[1,2,5] } } },
+    { description: "Move both pointers inward: left=3 (0), right=4 (1): sum = -1 + 0 + 1 = 0 → another triplet: [-1,0,1]!",
+      panels: { nums: { values:[-4,-1,-1,0,1,2], pointers:[{index:1,label:"i"},{index:3,label:"L"},{index:4,label:"R"}], matched:[1,3,4] } } },
+    { description: "Pointers meet (left ≥ right). i=2 has the same value as i=1 (-1) — skip it to avoid a duplicate triplet. i=3 (0) yields no valid triplet. Final result: [[-1,-1,2],[-1,0,1]].",
+      panels: { nums: { values:[-4,-1,-1,0,1,2], matched:[1,2,3,4,5] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

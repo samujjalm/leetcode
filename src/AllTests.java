@@ -1,0 +1,117 @@
+import day1.BestTimeToBuySellStockTest;
+import day1.CharacterReplacementTest;
+import day1.ContainsDuplicateTest;
+import day1.EncodeDecodeStringsTest;
+import day1.GroupAnagramsTest;
+import day1.LongestConsecutiveSequenceTest;
+import day1.MinWindowSubstringTest;
+import day1.MostWaterTest;
+import day1.ProductOfArrayTest;
+import day1.ThreeSumTest;
+import day1.TopKFrequentTest;
+import day1.TrappingRainWaterTest;
+import day1.TwoSumIITest;
+import day1.TwoSumTest;
+import day1.ValidAnagramTest;
+import day1.ValidPalindromeTest;
+import day1.ValidSudokuTest;
+import day2.BinarySearchTest;
+import day2.CarFleetTest;
+import day2.DailyTemperaturesTest;
+import day2.EvaluateRPNTest;
+import day2.GenerateParenthesesTest;
+import day2.KokoEatingBananasTest;
+import day2.LargestRectangleInHistogramTest;
+import day2.LongestSubstringWithoutRepeatingTest;
+import day2.MinStackTest;
+import day2.PermutationInStringTest;
+import day2.Search2DMatrixTest;
+import day2.SlidingWindowMaximumTest;
+import day2.ValidParenthesesTest;
+import day3.AddTwoNumbersTest;
+import day3.CopyListWithRandomPointerTest;
+import day3.FindMinRotatedSortedArrayTest;
+import day3.FindTheDuplicateNumberTest;
+import day3.LRUCacheTest;
+import day3.LinkedListCycleTest;
+import day3.MedianOfTwoSortedArraysTest;
+import day3.MergeKSortedListsTest;
+import day3.MergeTwoSortedListsTest;
+import day3.RemoveNthNodeFromEndTest;
+import day3.ReorderListTest;
+import day3.ReverseLinkedListTest;
+import day3.ReverseNodesInKGroupTest;
+import day3.SearchRotatedSortedArrayTest;
+import day3.TimeBasedKeyValueStoreTest;
+
+public class AllTests {
+    private static int failed = 0;
+
+    public static void main(String[] args) {
+        // Day 1
+        run("ContainsDuplicateTest", ContainsDuplicateTest::main);
+        run("ValidAnagramTest", ValidAnagramTest::main);
+        run("TwoSumTest", TwoSumTest::main);
+        run("GroupAnagramsTest", GroupAnagramsTest::main);
+        run("TopKFrequentTest", TopKFrequentTest::main);
+        run("ProductOfArrayTest", ProductOfArrayTest::main);
+        run("ValidSudokuTest", ValidSudokuTest::main);
+        run("EncodeDecodeStringsTest", EncodeDecodeStringsTest::main);
+        run("LongestConsecutiveSequenceTest", LongestConsecutiveSequenceTest::main);
+        run("ValidPalindromeTest", ValidPalindromeTest::main);
+        run("TwoSumIITest", TwoSumIITest::main);
+        run("ThreeSumTest", ThreeSumTest::main);
+        run("MostWaterTest", MostWaterTest::main);
+        run("TrappingRainWaterTest", TrappingRainWaterTest::main);
+        run("BestTimeToBuySellStockTest", BestTimeToBuySellStockTest::main);
+
+        // Day 2
+        run("LongestSubstringWithoutRepeatingTest", LongestSubstringWithoutRepeatingTest::main);
+        run("CharacterReplacementTest", CharacterReplacementTest::main);
+        run("PermutationInStringTest", PermutationInStringTest::main);
+        run("MinWindowSubstringTest", MinWindowSubstringTest::main);
+        run("SlidingWindowMaximumTest", SlidingWindowMaximumTest::main);
+        run("ValidParenthesesTest", ValidParenthesesTest::main);
+        run("MinStackTest", MinStackTest::main);
+        run("EvaluateRPNTest", EvaluateRPNTest::main);
+        run("GenerateParenthesesTest", GenerateParenthesesTest::main);
+        run("DailyTemperaturesTest", DailyTemperaturesTest::main);
+        run("CarFleetTest", CarFleetTest::main);
+        run("LargestRectangleInHistogramTest", LargestRectangleInHistogramTest::main);
+        run("BinarySearchTest", BinarySearchTest::main);
+        run("Search2DMatrixTest", Search2DMatrixTest::main);
+        run("KokoEatingBananasTest", KokoEatingBananasTest::main);
+
+        // Day 3
+        run("FindMinRotatedSortedArrayTest", FindMinRotatedSortedArrayTest::main);
+        run("SearchRotatedSortedArrayTest", SearchRotatedSortedArrayTest::main);
+        run("TimeBasedKeyValueStoreTest", TimeBasedKeyValueStoreTest::main);
+        run("MedianOfTwoSortedArraysTest", MedianOfTwoSortedArraysTest::main);
+        run("ReverseLinkedListTest", ReverseLinkedListTest::main);
+        run("MergeTwoSortedListsTest", MergeTwoSortedListsTest::main);
+        run("ReorderListTest", ReorderListTest::main);
+        run("RemoveNthNodeFromEndTest", RemoveNthNodeFromEndTest::main);
+        run("CopyListWithRandomPointerTest", CopyListWithRandomPointerTest::main);
+        run("AddTwoNumbersTest", AddTwoNumbersTest::main);
+        run("LinkedListCycleTest", LinkedListCycleTest::main);
+        run("FindTheDuplicateNumberTest", FindTheDuplicateNumberTest::main);
+        run("LRUCacheTest", LRUCacheTest::main);
+        run("MergeKSortedListsTest", MergeKSortedListsTest::main);
+        run("ReverseNodesInKGroupTest", ReverseNodesInKGroupTest::main);
+
+        System.out.println(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
+    }
+
+    private interface TestMain {
+        void run(String[] args);
+    }
+
+    private static void run(String name, TestMain t) {
+        try {
+            t.run(new String[0]);
+        } catch (Throwable e) {
+            failed++;
+            System.out.println(name + " FAILED: " + e.getMessage());
+        }
+    }
+}

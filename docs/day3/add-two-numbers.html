@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>40. Add Two Numbers — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "40. Add Two Numbers",
+  category: "Linked List",
+  difficulty: "Medium",
+  statement: "Two non-negative integers are represented as linked lists, where each node holds a single digit and the digits are stored in reverse order (the 1's digit is the head). Add the two numbers and return the sum as a linked list in the same reversed-digit format.",
+  constraints: [
+    "The number of nodes in each list is in the range [1, 100]",
+    "No leading zeros, except the number 0 itself"
+  ],
+  examples: [
+    { input: "l1 = [2,4,3], l2 = [5,6,4]", output: "[7,0,8]", note: "342 + 465 = 807" }
+  ],
+  keyInsight: "Storing digits in reverse order isn't an arbitrary inconvenience — it's exactly the order needed for addition. Elementary-school column addition processes digits from the 1's place upward, carrying into the next column when a sum overflows a single digit — and since the 1's digit is the head of each list here, walking both lists forward performs that exact same right-to-left addition, carry and all, without needing to reverse anything first.",
+  bruteForce: {
+    approach: "Convert each linked list into an actual integer (or a string of digits) by walking it and accumulating place values, add the two numbers using ordinary arithmetic, then convert the result back into a reversed-digit linked list.",
+    complexity: "O(max(m, n)) time, same order as the direct approach, but for very long digit sequences the intermediate integer can overflow standard integer types — the linked-list approach naturally avoids that by never combining all the digits into one number at once."
+  },
+  approach: "Walk both lists simultaneously from the head (the 1's digit), maintaining a running <code>carry</code> that starts at 0. At each step, sum the current digit from l1 (or 0 if that list has run out), the current digit from l2 (or 0 if it has run out), and the carry from the previous step; the new digit to append is that sum mod 10, and the new carry is that sum divided by 10 (either 0 or 1, since at most two digits and a carry are being added). Continue as long as either list still has nodes remaining, OR a carry is still pending — that last condition is what correctly handles a final carry-out, like 5+5=10 producing an extra leading '1' digit even after both input lists are exhausted. A dummy head node makes appending each new digit uniform, with no special case for the very first digit.",
+  complexity: {
+    time: "O(max(m, n))",
+    space: "O(max(m, n)) for the output list (not counting the input lists)",
+    explanation: "Both lists are walked once, in lockstep, for as long as either has remaining digits or a carry is pending; the result list has at most one more digit than the longer input."
+  },
+  panels: [
+    { id: "l1", type: "chain", label: "l1 = 342 (reversed: 2,4,3)" },
+    { id: "l2", type: "chain", label: "l2 = 465 (reversed: 5,6,4)" },
+    { id: "result", type: "chain", label: "result (growing)" }
+  ],
+  steps: [
+    { description: "2 + 5 + carry(0) = 7. No carry out. result=[7].",
+      panels: { l1: { values:[2,4,3], pointers:[{index:0,label:"i"}] }, l2: { values:[5,6,4], pointers:[{index:0,label:"i"}] }, result: { values:[7] } } },
+    { description: "4 + 6 + carry(0) = 10 → digit 0, carry 1. result=[7,0].",
+      panels: { l1: { values:[2,4,3], pointers:[{index:1,label:"i"}] }, l2: { values:[5,6,4], pointers:[{index:1,label:"i"}] }, result: { values:[7,0] } } },
+    { description: "3 + 4 + carry(1) = 8. No carry out. Both lists exhausted, no carry pending — done. Final result=[7,0,8] → 807.",
+      panels: { l1: { values:[2,4,3], pointers:[{index:2,label:"i"}] }, l2: { values:[5,6,4], pointers:[{index:2,label:"i"}] }, result: { values:[7,0,8], matched:[0,1,2] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

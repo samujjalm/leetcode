@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>11. Two Sum II (Input Array Is Sorted) — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "11. Two Sum II (Input Array Is Sorted)",
+  category: "Two Pointers",
+  difficulty: "Medium",
+  statement: "Given a 1-indexed array of integers <code>numbers</code> that is already sorted in non-decreasing order, find two numbers that add up to <code>target</code>. Return their 1-indexed positions as <code>[index1, index2]</code>, with <code>index1 &lt; index2</code>.",
+  constraints: [
+    "2 &le; numbers.length &le; 3 &times; 10<sup>4</sup>",
+    "numbers is sorted in non-decreasing order",
+    "Exactly one solution exists"
+  ],
+  examples: [
+    { input: "numbers = [2,7,11,15], target = 9", output: "[1,2]" }
+  ],
+  keyInsight: "Because the array is already sorted, you don't need to remember every value you've seen (as in the hash-map version of Two Sum) — you only need to know whether the current sum is too big or too small, and sortedness tells you exactly which pointer to move to fix that. Moving the left pointer up only increases the sum, and moving the right pointer down only decreases it, so each move is a deliberate, monotone step toward the target instead of a guess, and no valid pair can ever be skipped over.",
+  bruteForce: {
+    approach: "Try every pair of indices i &lt; j and check whether numbers[i] + numbers[j] == target. This works on any array, sorted or not, but never uses the fact that the array is sorted to rule anything out.",
+    complexity: "O(n&sup2;) time for the brute-force pair scan (or O(n) time / O(n) space with a hash map, which is the standard unsorted Two Sum trick but throws away the sorted-order information)."
+  },
+  approach: "Because the array is sorted, two pointers can replace a hash map entirely: start one pointer at the left end and one at the right end. At each step, compare the current sum of numbers[left] + numbers[right] to the target. If the sum is too big, the right pointer (the larger value) must shrink — move it left, since numbers[right] is the largest remaining candidate on that side. If the sum is too small, the left pointer must grow — move it right, since numbers[left] is the smallest remaining candidate. Because the array is sorted, moving a pointer inward strictly increases or decreases the sum in a predictable direction, so the target sum — guaranteed to exist — is never stepped over. When the sum matches, return the 1-indexed positions of the two pointers.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Left and right pointers move toward each other and together traverse the array at most once; only two index variables are used, no auxiliary data structures."
+  },
+  panels: [
+    { id: "numbers", type: "array", label: "numbers" }
+  ],
+  steps: [
+    { description: "L=0 (2), R=3 (15): sum=17 > 9. Too big — move R left.",
+      panels: { numbers: { values:[2,7,11,15], pointers:[{index:0,label:"L"},{index:3,label:"R"}] } } },
+    { description: "L=0 (2), R=2 (11): sum=13 > 9. Still too big — move R left.",
+      panels: { numbers: { values:[2,7,11,15], pointers:[{index:0,label:"L"},{index:2,label:"R"}] } } },
+    { description: "L=0 (2), R=1 (7): sum=9 == target! Return 1-indexed positions [1,2].",
+      panels: { numbers: { values:[2,7,11,15], pointers:[{index:0,label:"L"},{index:1,label:"R"}], matched:[0,1] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

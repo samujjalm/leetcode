@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>29. Search a 2D Matrix — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "29. Search a 2D Matrix",
+  category: "Binary Search",
+  difficulty: "Medium",
+  statement: "Given an m x n matrix where each row is sorted left to right and the first element of each row is greater than the last element of the previous row, determine whether <code>target</code> exists in the matrix.",
+  constraints: [
+    "1 &le; m, n &le; 100"
+  ],
+  examples: [
+    { input: "matrix = [[1,3,5,7],[10,11,16,20],[23,30,34,60]], target = 3", output: "true" }
+  ],
+  keyInsight: "The two constraints given — each row individually sorted, and each row's first element bigger than the previous row's last — don't just describe two separate sorted structures, they describe one: reading the matrix row-major (row 0 left-to-right, then row 1 left-to-right, and so on) visits every value in fully sorted order. Once you see that, the 2D shape is a red herring — you can binary search over a single flat range of indices exactly like a 1-D sorted array, using only simple arithmetic (<code>row = index / cols</code>, <code>col = index % cols</code>) to translate a flat index into the cell it actually refers to.",
+  bruteForce: {
+    approach: "Scan every cell in the matrix (row by row, or with a per-row binary search) until the target is found or every cell has been checked. A per-row binary search is a reasonable first instinct, but doing an O(log cols) search inside an O(rows) loop over rows still doesn't take advantage of the fact that entire rows are ordered relative to each other, only within themselves.",
+    complexity: "O(rows) time for the row-selection step at best (with a per-row binary search) — or O(rows &times; cols) for a full cell-by-cell scan."
+  },
+  approach: "Those two sorting properties together mean that if you read the matrix row by row, left to right, the values you encounter are non-decreasing the whole way through — the matrix is really just a single sorted array of length rows&times;cols in disguise, laid out in row-major order. That means an ordinary binary search works directly over the flat index range [0, rows&times;cols - 1] without ever treating rows and columns as separate search problems; a flat index mid maps back to a real cell with <code>row = mid / cols</code>, <code>col = mid % cols</code>. Because that mapping is O(1) arithmetic, each step of the flat binary search behaves exactly like a step of a normal 1-D binary search. There's no need for a separate binary search to first locate the correct row and then a second one to search within it — one search over the flattened space does both jobs at once.",
+  complexity: {
+    time: "O(log(rows &times; cols))",
+    space: "O(1)",
+    explanation: "A single binary search runs over the flat index range of size rows&times;cols, halving it each iteration; only O(1) extra variables (left, right, mid) are used."
+  },
+  panels: [
+    { id: "matrix", type: "grid", label: "matrix (flattened index shown as row,col)" }
+  ],
+  steps: [
+    { description: "left=0, right=11 (flat indices over 3×4=12 cells): mid=5 → row=5/4=1, col=5%4=1 → matrix[1][1]=11. 11 > 3 — search the left half. right=4.",
+      panels: { matrix: { values: [[1,3,5,7],[10,11,16,20],[23,30,34,60]], highlight: ["1,1"] } } },
+    { description: "left=0, right=4: mid=2 → row=0, col=2 → matrix[0][2]=5. 5 > 3 — search further left. right=1.",
+      panels: { matrix: { values: [[1,3,5,7],[10,11,16,20],[23,30,34,60]], highlight: ["0,2"] } } },
+    { description: "left=0, right=1: mid=0 → row=0, col=0 → matrix[0][0]=1. 1 < 3 — search right. left=1.",
+      panels: { matrix: { values: [[1,3,5,7],[10,11,16,20],[23,30,34,60]], highlight: ["0,0"] } } },
+    { description: "left=1, right=1: mid=1 → row=0, col=1 → matrix[0][1]=3. Match! Return true.",
+      panels: { matrix: { values: [[1,3,5,7],[10,11,16,20],[23,30,34,60]], matched: ["0,1"] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>10. Valid Palindrome — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "10. Valid Palindrome",
+  category: "Two Pointers",
+  difficulty: "Easy",
+  statement: 'A phrase is a palindrome if, after converting all uppercase letters to lowercase and removing all non-alphanumeric characters, it reads the same forward and backward. Given a string <code>s</code>, return <code>true</code> if it is a palindrome.',
+  constraints: [
+    "1 &le; s.length &le; 2 &times; 10<sup>5</sup>",
+    "s consists of printable ASCII characters"
+  ],
+  examples: [
+    { input: 's = "A man, a plan, a canal: Panama"', output: "true", note: 'cleaned/lowercased: "amanaplanacanalpanama"' },
+    { input: 's = "race a car"', output: "false" }
+  ],
+  keyInsight: "Skipping non-alphanumeric characters and comparing from both ends can be done directly on the original string — there's no need to build a separate cleaned copy first. As long as each pointer independently skips forward (or backward) past punctuation and whitespace before comparing, the two pointers still land on exactly the pair of letters/digits that would have been adjacent in the cleaned version. That means the whole check can run in a single pass with two pointers and zero extra memory.",
+  bruteForce: {
+    approach: "The straightforward approach builds a cleaned string first: walk through s once, keep only letters and digits, lowercase them, and assemble a new string. Then check whether that cleaned string reads the same forwards and backwards (by comparing it to its own reverse, or by running two pointers over the clean copy). It's easy to reason about, but it allocates an entirely new string of length up to n just to avoid dealing with skipped characters in place.",
+    complexity: "O(n) time, same as the optimized version, but O(n) extra space for the cleaned string copy — the in-place two-pointer approach gets the identical time complexity without allocating anything extra."
+  },
+  approach: "Two pointers start at opposite ends of the string and move toward each other. At each step, each pointer independently skips over any character that isn't a letter or digit, since those are ignored entirely by the problem's definition of a palindrome. Once both pointers land on real alphanumeric characters, compare them case-insensitively — if they ever differ, the string can't be a palindrome and the method returns false immediately. If the pointers cross or meet without ever finding a mismatch, every pair that was compared matched, so the string is a palindrome. The key trick is that none of this needs a separate 'cleaned' string built up front — the skipping and comparing happen directly on the original string, one character at a time.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Each pointer moves strictly toward the other and never revisits a character, so together they touch each character at most once — O(n) total work — while only a fixed handful of index variables are used, with no auxiliary string or array ever built."
+  },
+  panels: [
+    { id: "cleaned", type: "array", label: 'cleaned = "amanaplanacanalpanama"' }
+  ],
+  steps: [
+    { description: "Compare cleaned[0]='a' and cleaned[20]='a' — match. Move both pointers inward.",
+      panels: { cleaned: { values:["a","m","a","n","a","p","l","a","n","a","c","a","n","a","l","p","a","n","a","m","a"], pointers:[{index:0,label:"L"},{index:20,label:"R"}] } } },
+    { description: "Compare cleaned[1]='m' and cleaned[19]='m' — match.",
+      panels: { cleaned: { values:["a","m","a","n","a","p","l","a","n","a","c","a","n","a","l","p","a","n","a","m","a"], pointers:[{index:1,label:"L"},{index:19,label:"R"}], matched:[0,20] } } },
+    { description: "Compare cleaned[2]='a' and cleaned[18]='a' — match. (Every remaining pair continues to match the same way.)",
+      panels: { cleaned: { values:["a","m","a","n","a","p","l","a","n","a","c","a","n","a","l","p","a","n","a","m","a"], pointers:[{index:2,label:"L"},{index:18,label:"R"}], matched:[0,1,19,20] } } },
+    { description: "Compare cleaned[9]='a' and cleaned[11]='a' — match. Pointers are about to meet.",
+      panels: { cleaned: { values:["a","m","a","n","a","p","l","a","n","a","c","a","n","a","l","p","a","n","a","m","a"], pointers:[{index:9,label:"L"},{index:11,label:"R"}], matched:[0,1,2,18,19,20] } } },
+    { description: "L=10, R=10: the pointers have met. Every pair matched — the string is a palindrome. Return true.",
+      panels: { cleaned: { values:["a","m","a","n","a","p","l","a","n","a","c","a","n","a","l","p","a","n","a","m","a"], pointers:[{index:10,label:"L=R"}], matched:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

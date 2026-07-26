@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>19. Minimum Window Substring — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "19. Minimum Window Substring",
+  category: "Sliding Window",
+  difficulty: "Hard",
+  statement: "Given two strings <code>s</code> and <code>t</code>, return the shortest substring of <code>s</code> that contains every character of <code>t</code> (including duplicates). Return an empty string if no such substring exists. In other words, the window may contain extra characters or extras of a needed character, but it can never have fewer of any character than <code>t</code> requires.",
+  constraints: [
+    "1 &le; s.length, t.length &le; 10<sup>5</sup>"
+  ],
+  examples: [
+    { input: 's = "ADOBECODEBANC", t = "ABC"', output: '"BANC"' }
+  ],
+  keyInsight: "Instead of re-checking the window's contents against all of t's requirements every time it changes, collapse that check into a single number: <code>required</code>, the count of characters still missing from the window. It only decreases when the incoming character was one the window still needed, and only increases when removing a character drops the window below what's needed again — never just because a character with surplus was removed. That turns &ldquo;does the window cover t&rdquo; into an O(1) check (<code>required == 0</code>), which is exactly what makes it cheap to greedily shrink the window from the left every single time it becomes valid, instead of only checking validity once per expansion.",
+  bruteForce: {
+    approach: "For every possible pair of window boundaries (or every starting index, expanding the end until all of t's characters are covered), build a fresh frequency count of the substring and compare it against t's required counts to check coverage, keeping the shortest valid window found. This rechecks the whole substring's character coverage from scratch for every candidate window instead of maintaining it incrementally as the window slides.",
+    complexity: "O(n<sup>2</sup> &times; m) or worse, since there are O(n<sup>2</sup>) substrings of s and verifying each against t's requirements costs O(m) (or O(n) if the substring's counts are recomputed from scratch), where n = s.length and m = t.length."
+  },
+  approach: "Count how many of each character t requires into a <code>need</code> array, and set <code>required</code> to the total count of characters still missing from the window — initially t.length(). Expand the window by advancing <code>right</code> one character at a time; whenever the character consumed still has a positive need (the window doesn't yet have enough of it), decrement <code>required</code>, then always decrement that character's need regardless, letting it go negative once the window holds more than enough of that character. The moment <code>required</code> reaches 0, the window contains every character of t in sufficient quantity, so it's a valid candidate — record its length if it beats the best seen, then greedily shrink from the left one character at a time: re-add each removed character's need, and only push <code>required</code> back up if removing it dropped the window below what's needed, not merely because it removed a character that had surplus. This shrink-while-valid loop squeezes out every character that isn't actually necessary, so by the time the window becomes invalid again, it's the tightest valid window anchored at that left boundary. Both <code>left</code> and <code>right</code> only ever move forward across s, so despite the nested loop the whole scan is linear.",
+  complexity: {
+    time: "O(n + m)",
+    space: "O(1)",
+    explanation: "n = s.length, m = t.length; building the need array costs O(m), and left and right each advance forward across s at most n times combined, using a fixed-size 128-slot array independent of input size."
+  },
+  panels: [
+    { id: "s", type: "array", label: 's = "ADOBECODEBANC"' }
+  ],
+  steps: [
+    { description: 'right=5: window [0,5]="ADOBEC" now contains A, B, and C — required=0. New best window, length 6.',
+      panels: { s: { values:["A","D","O","B","E","C","O","D","E","B","A","N","C"], pointers:[{index:0,label:"L"},{index:5,label:"R"}], highlight:[0,1,2,3,4,5] } } },
+    { description: "Shrink: remove 'A' at left — required becomes 1 (missing A again). left moves to 1.",
+      panels: { s: { values:["A","D","O","B","E","C","O","D","E","B","A","N","C"], pointers:[{index:1,label:"L"},{index:5,label:"R"}] } } },
+    { description: 'right=10: window [1,10]="DOBECODEBA" is valid again (required=0). Shrinking removes D,O,B,E,C one by one — none beat the length-6 best — until required becomes 1 again at left=6.',
+      panels: { s: { values:["A","D","O","B","E","C","O","D","E","B","A","N","C"], pointers:[{index:6,label:"L"},{index:10,label:"R"}] } } },
+    { description: 'right=12: window [6,12]="ODEBANC" is valid (required=0). Shrinking removes O, then D, with no improvement yet.',
+      panels: { s: { values:["A","D","O","B","E","C","O","D","E","B","A","N","C"], pointers:[{index:8,label:"L"},{index:12,label:"R"}], highlight:[8,9,10,11,12] } } },
+    { description: 'Removing \'E\' gives window [8,12]="EBANC", length 5 — new best!',
+      panels: { s: { values:["A","D","O","B","E","C","O","D","E","B","A","N","C"], pointers:[{index:9,label:"L"},{index:12,label:"R"}], highlight:[9,10,11,12], matched:[9,10,11,12] } } },
+    { description: 'Removing \'B\' gives window [9,12]="BANC", length 4 — new best, and the final answer. Removing the next character would drop \'B\' below what\'s needed, so shrinking stops here.',
+      panels: { s: { values:["A","D","O","B","E","C","O","D","E","B","A","N","C"], pointers:[{index:9,label:"L"},{index:12,label:"R"}], matched:[9,10,11,12] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

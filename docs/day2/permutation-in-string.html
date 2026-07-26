@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>18. Permutation in String — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "18. Permutation in String",
+  category: "Sliding Window",
+  difficulty: "Medium",
+  statement: "Given two strings <code>s1</code> and <code>s2</code>, return <code>true</code> if <code>s2</code> contains a permutation of <code>s1</code> — i.e. one of <code>s1</code>'s letter-rearrangements appears as a contiguous substring of <code>s2</code>.",
+  constraints: [
+    "1 &le; s1.length, s2.length &le; 10<sup>4</sup>"
+  ],
+  examples: [
+    { input: 's1 = "ab", s2 = "eidbaooo"', output: "true", note: '"ba" (a permutation of "ab") appears at index 3' },
+    { input: 's1 = "ab", s2 = "eidboaoo"', output: "false" }
+  ],
+  keyInsight: "A string is a permutation of s1 exactly when it has the same multiset of characters as s1 — same letters, same counts, order irrelevant. That means you never have to generate or compare actual permutations: you only need to check whether some contiguous window of s2 has the identical 26-letter frequency fingerprint as s1. Because every candidate window has the same fixed length as s1, sliding it by one position changes only two counts — the character leaving and the character entering — turning what looks like a search over permutations into an O(1)-per-step count comparison.",
+  bruteForce: {
+    approach: "Generate every permutation of s1 and search for each as a substring of s2 (or, more practically, extract every length-s1.length substring of s2 and sort both it and s1 to compare, recomputing the comparison from scratch at each position). Recomputing a window's letter counts on every slide throws away almost all of the work done for the previous, overlapping window.",
+    complexity: "Literally generating permutations costs O(s1.length!); even the substring-recount version costs O((s2.length - s1.length) &times; s1.length), since each window's counts are rebuilt from zero instead of updated incrementally."
+  },
+  approach: "Build a 26-slot frequency array <code>need</code> for s1 and a matching array <code>window</code> for the first s1.length characters of s2, then compare them: if the arrays are identical, that first window is already a permutation. From there, slide the window across s2 one character at a time — incrementing the count for the character entering on the right and decrementing the count for the character leaving on the left — so each slide costs O(1) instead of rebuilding the counts from scratch. After every slide, compare <code>window</code> to <code>need</code> again; an exact match at any position means that window is a rearrangement of s1's letters, i.e. a permutation, so return true immediately. If the window never matches by the time it reaches the end of s2, no permutation of s1 exists as a substring of s2 and the answer is false. The key invariant is that <code>window</code> always reflects exactly the current s1.length-sized slice of s2 — incremental insertion and removal keep it in sync without ever rescanning the whole window.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "n = s2.length; the initial count arrays cost O(s1.length) to build, each of the remaining n - s1.length slides is O(1), and each comparison touches only the 26 fixed letter slots — constants independent of input size — so the whole scan is linear in s2's length."
+  },
+  panels: [
+    { id: "s2", type: "array", label: 's2 = "eidbaooo"' },
+    { id: "window", type: "map", label: "window letter counts" }
+  ],
+  steps: [
+    { description: 'Initial window s2[0..1] = "ei" → counts {e:1, i:1}. Compare to need {a:1, b:1}: no match.',
+      panels: { s2: { values:["e","i","d","b","a","o","o","o"], highlight:[0,1] }, window: { entries:[{key:"e",value:1},{key:"i",value:1}] } } },
+    { description: 'Slide: add s2[2]=\'d\', drop s2[0]=\'e\'. Window [1,2] = "id" → {i:1, d:1}. No match.',
+      panels: { s2: { values:["e","i","d","b","a","o","o","o"], highlight:[1,2] }, window: { entries:[{key:"i",value:1},{key:"d",value:1}] } } },
+    { description: 'Slide: add s2[3]=\'b\', drop s2[1]=\'i\'. Window [2,3] = "db" → {d:1, b:1}. No match.',
+      panels: { s2: { values:["e","i","d","b","a","o","o","o"], highlight:[2,3] }, window: { entries:[{key:"d",value:1},{key:"b",value:1}] } } },
+    { description: 'Slide: add s2[4]=\'a\', drop s2[2]=\'d\'. Window [3,4] = "ba" → {b:1, a:1}. Matches need {a:1, b:1} exactly! Return true.',
+      panels: { s2: { values:["e","i","d","b","a","o","o","o"], highlight:[3,4], matched:[3,4] }, window: { entries:[{key:"b",value:1,matched:true},{key:"a",value:1,matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>33. Time Based Key-Value Store — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "33. Time Based Key-Value Store",
+  category: "Binary Search",
+  difficulty: "Medium",
+  statement: "Design a key-value store that supports storing multiple values for the same key at different timestamps, and retrieving the value for a key at (or just before) a given timestamp. <code>set(key, value, timestamp)</code> stores the value; <code>get(key, timestamp)</code> returns the value set for that key with the largest timestamp that is still &le; the given timestamp, or an empty string if none exists.",
+  constraints: [
+    "timestamps for a given key are guaranteed to be strictly increasing across successive set() calls",
+    "1 &le; timestamp &le; 10<sup>7</sup>"
+  ],
+  examples: [
+    { input: 'set("foo","bar",1); get("foo",1)', output: '"bar"' },
+    { input: 'get("foo",3)', output: '"bar"', note: "no exact match at 3, so the latest entry at or before it is returned" },
+    { input: 'set("foo","bar2",4); get("foo",4)', output: '"bar2"' }
+  ],
+  keyInsight: "Because timestamps for a key are guaranteed strictly increasing as they're set(), the list of (timestamp, value) pairs for any key is ALREADY sorted by construction — no explicit sort step is ever needed. That turns 'find the entry with the largest timestamp &le; the query' into a textbook binary search for the rightmost value satisfying a condition, over a list that's sorted for free by the order operations arrive in.",
+  bruteForce: {
+    approach: "Store all (timestamp, value) pairs for a key in a list, and on get(), scan the whole list linearly looking for the largest timestamp that doesn't exceed the query timestamp.",
+    complexity: "O(m) per get() call, where m is the number of set() calls made for that key — a linear scan through everything ever stored for it."
+  },
+  approach: "Maintain a hash map from key to a list of (timestamp, value) entries; set() simply appends — no insertion-position logic is needed since the timestamps arrive in increasing order already. get() binary searches that key's list for the rightmost entry whose timestamp is &le; the query timestamp: track the best answer found so far, and every time mid's timestamp qualifies, record it and keep searching further right (there might be an even later qualifying timestamp), otherwise search left. This 'binary search for the last element satisfying a predicate' pattern — instead of searching for an exact match — is what makes it work even when the exact timestamp was never set().",
+  complexity: {
+    time: "O(1) for set() (amortized list append); O(log m) for get(), where m is the number of entries stored for that key",
+    space: "O(n)",
+    explanation: "Every set() call is stored exactly once across all keys, so total space is proportional to the total number of set() calls, n."
+  },
+  panels: [
+    { id: "entries", type: "array", label: 'entries for key "foo": (timestamp, value)' }
+  ],
+  steps: [
+    { description: 'set("foo", "bar", 1): append. entries=[(1,"bar")].',
+      panels: { entries: { values:["(1,bar)"] } } },
+    { description: 'get("foo", 1): binary search finds timestamp 1 exactly ≤ 1. Return "bar".',
+      panels: { entries: { values:["(1,bar)"], matched:[0] } } },
+    { description: 'get("foo", 3): only entry is (1,"bar"), and 1 ≤ 3, so it still qualifies — no later entry exists to beat it. Return "bar".',
+      panels: { entries: { values:["(1,bar)"], matched:[0] } } },
+    { description: 'set("foo", "bar2", 4): append (timestamps only ever increase). entries=[(1,"bar"), (4,"bar2")].',
+      panels: { entries: { values:["(1,bar)","(4,bar2)"] } } },
+    { description: 'get("foo", 4): binary search — mid=(4,"bar2"), timestamp 4 ≤ 4 qualifies; record it, search right for anything even later; none left. Return "bar2".',
+      panels: { entries: { values:["(1,bar)","(4,bar2)"], matched:[1] } } },
+    { description: 'get("foo", 5): (4,"bar2") has the largest timestamp ≤ 5. Return "bar2".',
+      panels: { entries: { values:["(1,bar)","(4,bar2)"], matched:[1] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

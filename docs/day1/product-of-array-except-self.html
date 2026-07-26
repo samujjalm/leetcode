@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>6. Product of Array Except Self — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "6. Product of Array Except Self",
+  category: "Arrays & Hashing",
+  difficulty: "Medium",
+  statement: "Given an integer array <code>nums</code>, return an array <code>answer</code> such that <code>answer[i]</code> equals the product of all elements of <code>nums</code> except <code>nums[i]</code>, without using division and in O(n).",
+  constraints: [
+    "2 &le; nums.length &le; 10<sup>5</sup>",
+    "The product of any prefix or suffix fits in a 32-bit integer"
+  ],
+  examples: [
+    { input: "nums = [1,2,3,4]", output: "[24,12,8,6]" }
+  ],
+  keyInsight: "<code>answer[i]</code> only needs the product of everything except <code>nums[i]</code>, and that splits cleanly into two independent pieces: everything strictly to the left of i, and everything strictly to the right. Both pieces are just running products, one built left-to-right and one built right-to-left in a single pass each — so you never need division, and you never need to look at the array more than a handful of times.",
+  bruteForce: {
+    approach: "The obvious first instinct is to multiply every element together once, then divide that total by <code>nums[i]</code> for each index. It's O(n), but the problem explicitly rules out division — and it silently breaks the moment <code>nums</code> contains a zero, since recovering the excluded value by dividing by (or around) zero doesn't work. Without division, the naive fallback is a nested loop: for each index, re-scan the entire array and multiply together every element except that one.",
+    complexity: "O(n) time with the disallowed division trick (and it's incorrect around zeros anyway), or O(n²) time for the nested-loop fallback that avoids division."
+  },
+  approach: "Two passes, no division. First build <code>leftProduct[i]</code> = the running product of everything up to and including index i, so <code>leftProduct[i-1]</code> holds the product of everything strictly left of i. Then build <code>rightProduct[i]</code> = the running product of everything from index i to the end, so <code>rightProduct[i+1]</code> holds the product of everything strictly right of i. <code>answer[i]</code> is then just <code>leftProduct[i-1] &times; rightProduct[i+1]</code> — the endpoints simply use whichever single side actually exists, since there's nothing on the other side to multiply in. Because the left and right products are accumulated independently in their own arrays, <code>nums[i]</code> itself is never multiplied in and then divided back out.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n) auxiliary",
+    explanation: "leftProduct and rightProduct are each their own length-n array, built in one linear pass apiece, and the final combination pass is also linear — so the two extra arrays make auxiliary space O(n) rather than O(1); the classic version of this trick reuses a single output array as the running product to get O(1) extra space, but this implementation keeps the two passes separate for clarity."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums" },
+    { id: "leftProduct", type: "array", label: "leftProduct[i] = product of nums[0..i]" },
+    { id: "rightProduct", type: "array", label: "rightProduct[i] = product of nums[i..3]" },
+    { id: "result", type: "array", label: "answer" }
+  ],
+  steps: [
+    { description: "Initialize: leftProduct[0]=nums[0]=1. rightProduct[3]=nums[3]=4.",
+      panels: { nums:{values:[1,2,3,4]}, leftProduct:{values:[1,"·","·","·"], highlight:[0]}, rightProduct:{values:["·","·","·",4], highlight:[3]}, result:{values:["·","·","·","·"]} } },
+    { description: "leftProduct[1] = nums[1] × leftProduct[0] = 2 × 1 = 2.",
+      panels: { nums:{values:[1,2,3,4], highlight:[1]}, leftProduct:{values:[1,2,"·","·"], highlight:[1]}, rightProduct:{values:["·","·","·",4]}, result:{values:["·","·","·","·"]} } },
+    { description: "leftProduct[2] = nums[2] × leftProduct[1] = 3 × 2 = 6.",
+      panels: { nums:{values:[1,2,3,4], highlight:[2]}, leftProduct:{values:[1,2,6,"·"], highlight:[2]}, rightProduct:{values:["·","·","·",4]}, result:{values:["·","·","·","·"]} } },
+    { description: "leftProduct[3] = nums[3] × leftProduct[2] = 4 × 6 = 24.",
+      panels: { nums:{values:[1,2,3,4], highlight:[3]}, leftProduct:{values:[1,2,6,24], highlight:[3]}, rightProduct:{values:["·","·","·",4]}, result:{values:["·","·","·","·"]} } },
+    { description: "rightProduct[2] = nums[2] × rightProduct[3] = 3 × 4 = 12.",
+      panels: { nums:{values:[1,2,3,4], highlight:[2]}, leftProduct:{values:[1,2,6,24]}, rightProduct:{values:["·","·",12,4], highlight:[2]}, result:{values:["·","·","·","·"]} } },
+    { description: "rightProduct[1] = nums[1] × rightProduct[2] = 2 × 12 = 24.",
+      panels: { nums:{values:[1,2,3,4], highlight:[1]}, leftProduct:{values:[1,2,6,24]}, rightProduct:{values:["·",24,12,4], highlight:[1]}, result:{values:["·","·","·","·"]} } },
+    { description: "answer[0] = rightProduct[1] = 24 (index 0 has nothing on its left).",
+      panels: { nums:{values:[1,2,3,4]}, leftProduct:{values:[1,2,6,24]}, rightProduct:{values:["·",24,12,4], highlight:[1]}, result:{values:[24,"·","·","·"], highlight:[0]} } },
+    { description: "answer[1] = leftProduct[0] × rightProduct[2] = 1 × 12 = 12.",
+      panels: { nums:{values:[1,2,3,4]}, leftProduct:{values:[1,2,6,24], highlight:[0]}, rightProduct:{values:["·",24,12,4], highlight:[2]}, result:{values:[24,12,"·","·"], highlight:[1]} } },
+    { description: "answer[2] = leftProduct[1] × rightProduct[3] = 2 × 4 = 8.",
+      panels: { nums:{values:[1,2,3,4]}, leftProduct:{values:[1,2,6,24], highlight:[1]}, rightProduct:{values:["·",24,12,4], highlight:[3]}, result:{values:[24,12,8,"·"], highlight:[2]} } },
+    { description: "answer[3] = leftProduct[2] = 6 (index 3 has nothing on its right). Final answer: [24,12,8,6].",
+      panels: { nums:{values:[1,2,3,4]}, leftProduct:{values:[1,2,6,24], highlight:[2]}, rightProduct:{values:["·",24,12,4]}, result:{values:[24,12,8,6], matched:[0,1,2,3]} } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

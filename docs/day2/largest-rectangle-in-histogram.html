@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>27. Largest Rectangle in Histogram — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "27. Largest Rectangle in Histogram",
+  category: "Stack",
+  difficulty: "Hard",
+  statement: "Given an array <code>heights</code> representing a histogram's bar heights (each of width 1), find the area of the largest rectangle that fits entirely within the histogram.",
+  constraints: [
+    "1 &le; heights.length &le; 10<sup>5</sup>"
+  ],
+  examples: [
+    { input: "heights = [2,1,5,6,2,3]", output: "10", note: "the bars of height 5 and 6 together span width 2" }
+  ],
+  keyInsight: "A bar's rectangle is capped on the left and right by the nearest bar that's shorter than it — you don't need to check every possible width for every bar, you just need to find those two boundaries efficiently. A monotonically increasing stack does exactly that for free: by the time a bar gets popped, the bar now exposed on top of the stack is guaranteed to be its nearest shorter bar to the left (everything taller in between was already resolved and removed), and the bar that triggered the pop is its nearest shorter bar to the right. So instead of an O(n) boundary search for every bar, each bar's boundaries fall out of a single left-to-right pass.",
+  bruteForce: {
+    approach: "For every bar, expand outward to the left and right as far as possible while every bar in between is at least as tall, then compute that rectangle's area — repeat for all n bars and keep the best one. This finds the correct nearest-shorter-bar boundaries for each bar, it just does so independently and redundantly for every starting bar instead of reusing work across bars.",
+    complexity: "O(n<sup>2</sup>) time in the worst case (e.g. a strictly increasing histogram forces an O(n) expansion for each of n bars)."
+  },
+  approach: "Keep a stack of bar indices whose heights are strictly increasing from bottom to top — this invariant means whatever is on the stack is exactly the set of bars that could still be the height of some yet-unresolved rectangle. When a new bar arrives that is shorter than (or equal to) the bar on top of the stack, that taller bar can never extend any further right — its rectangle's right boundary is now fixed at the current index — so pop it and compute its area immediately. The area's width comes from the gap between the current index (its right boundary) and whatever is now exposed underneath on the stack (its left boundary), since everything in between was at least as tall and has already been accounted for. Appending a sentinel height of 0 after the last real bar guarantees every bar still on the stack gets resolved by the end, instead of leaving some unresolved. Because each index is pushed exactly once and popped at most once, the total work across the whole pass is linear.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "Every index is pushed and popped from the stack at most once, so the single pass does O(n) total work; the stack itself can hold up to n indices."
+  },
+  panels: [
+    { id: "heights", type: "array", label: "heights (index 6 is a sentinel height 0, added to flush the stack)" },
+    { id: "stack", type: "array", label: "stack (heights of the indices held, increasing bottom→top)" }
+  ],
+  steps: [
+    { description: "i=0 (h=2): stack empty — push. stack=[0].",
+      panels: { heights:{values:[2,1,5,6,2,3,0], pointers:[{index:0,label:"i"}]}, stack:{values:[2]} } },
+    { description: "i=1 (h=1): 2 > 1 — pop index 0. Its width is the full span to the left (stack now empty), so width=1. Area = 2×1 = 2. Push index 1. stack=[1].",
+      panels: { heights:{values:[2,1,5,6,2,3,0], pointers:[{index:1,label:"i"}], matched:[0]}, stack:{values:[1]} } },
+    { description: "i=2,3 (h=5, then h=6): each is taller than the bar before it — just push both. stack=[1,2,3].",
+      panels: { heights:{values:[2,1,5,6,2,3,0], pointers:[{index:3,label:"i"}]}, stack:{values:[1,5,6]} } },
+    { description: "i=4 (h=2): 6 > 2 — pop index 3 (h=6). Width = i - stack.peek(2) - 1 = 4-2-1 = 1. Area = 6×1 = 6.",
+      panels: { heights:{values:[2,1,5,6,2,3,0], pointers:[{index:4,label:"i"}], matched:[3]}, stack:{values:[1,5]} } },
+    { description: "Still i=4: 5 > 2 too — pop index 2 (h=5). Width = i - stack.peek(1) - 1 = 4-1-1 = 2. Area = 5×2 = 10 — the winning rectangle! Push index 4. stack=[1,4].",
+      panels: { heights:{values:[2,1,5,6,2,3,0], pointers:[{index:4,label:"i"}], matched:[2,3]}, stack:{values:[1,2]} } },
+    { description: "i=5 (h=3): taller than 2 — just push. stack=[1,4,5]. i=6 (sentinel h=0): pop everything left (heights 3, 2, 1) — their areas (3, 8, 6) all come in under 10. Final answer: 10.",
+      panels: { heights:{values:[2,1,5,6,2,3,0], pointers:[{index:6,label:"i"}], matched:[1,2,3,4,5]}, stack:{values:[]} } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

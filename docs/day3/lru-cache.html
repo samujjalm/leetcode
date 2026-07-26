@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>43. LRU Cache — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "43. LRU Cache",
+  category: "Linked List",
+  difficulty: "Medium",
+  statement: "Design a Least Recently Used (LRU) cache with a fixed <code>capacity</code>. <code>get(key)</code> returns the value for a key (or -1 if absent) and marks it as most recently used. <code>put(key, value)</code> inserts or updates a key, marking it most recently used, evicting the least recently used key if the cache is over capacity. Both operations must run in O(1).",
+  constraints: [
+    "1 &le; capacity &le; 3000",
+    "At most 2 &times; 10<sup>5</sup> calls to get and put combined"
+  ],
+  examples: [
+    { input: "capacity=2; put(1,1); put(2,2); get(1)", output: "1", note: "1 is now the most recently used" },
+    { input: "put(3,3) — evicts key 2 (least recently used)", output: "get(2) → -1" }
+  ],
+  keyInsight: "O(1) lookup by key screams hash map, but a hash map has no sense of 'order' — and 'least recently used' is entirely about order. A doubly linked list is the reverse: it has perfect ordering (and O(1) removal/insertion at either end, given a direct node reference) but no O(1) lookup by key. Combining them cancels out each one's weakness: the hash map maps a key directly to its node in the list, so 'find this key, then move it to the front (most-recent end)' becomes two O(1) operations chained together instead of a scan.",
+  bruteForce: {
+    approach: "Store entries in a simple list or array of (key, value, lastUsedTime) tuples. get() scans for the key and updates its timestamp; put() scans for an existing key or appends a new one, and eviction scans the whole structure for the oldest timestamp.",
+    complexity: "O(n) time per get() and put() call (a linear scan to find a key or the least-recently-used entry), where n is the number of entries currently cached — far from the required O(1)."
+  },
+  approach: "Maintain a hash map from key to a doubly linked list node, plus a doubly linked list itself with two dummy sentinel nodes (head and tail) so every real node always has a real prev and next to update, with no null-checking edge cases. The list is kept ordered by recency: the node right after the head dummy is the most recently used, and the node right before the tail dummy is the least recently used. On get(key), look up the node in O(1) via the map, unlink it from its current position, and re-insert it right after the head — 'using' a key always promotes it to most-recently-used. put(key, value) does the same promotion (creating a new node if the key is new), and if the map's size then exceeds capacity, the node just before the tail dummy — by construction, the least recently used — is evicted from both the list and the map. Every operation (map lookup, list unlink, list insert) is O(1), so the combination is O(1) end to end.",
+  complexity: {
+    time: "O(1) for both get() and put()",
+    space: "O(capacity)",
+    explanation: "The hash map and doubly linked list together never hold more than `capacity` real entries, since put() evicts immediately upon exceeding it."
+  },
+  panels: [
+    { id: "cache", type: "chain", label: "recency order: most-recently-used → least-recently-used (capacity 2)" }
+  ],
+  steps: [
+    { description: "put(1,1): cache=[1] (most-recent on the left).",
+      panels: { cache: { values:[1] } } },
+    { description: "put(2,2): cache=[2,1].",
+      panels: { cache: { values:[2,1] } } },
+    { description: "get(1) → returns 1, and moves key 1 to most-recently-used. cache=[1,2].",
+      panels: { cache: { values:[1,2], matched:[0] } } },
+    { description: "put(3,3): inserting would exceed capacity 2, so evict the least-recently-used (key 2, at the tail). cache=[3,1].",
+      panels: { cache: { values:[3,1] } } },
+    { description: "get(2) → key 2 was evicted. Returns -1. cache unchanged=[3,1].",
+      panels: { cache: { values:[3,1] } } },
+    { description: "put(4,4): evict least-recently-used (key 1). cache=[4,3].",
+      panels: { cache: { values:[4,3] } } },
+    { description: "get(1) → -1 (evicted). get(3) → 3, promotes key 3: cache=[3,4]. get(4) → 4, promotes key 4: cache=[4,3].",
+      panels: { cache: { values:[4,3], matched:[0,1] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

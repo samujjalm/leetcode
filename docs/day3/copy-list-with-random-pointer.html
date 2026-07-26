@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>39. Copy List with Random Pointer — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "39. Copy List with Random Pointer",
+  category: "Linked List",
+  difficulty: "Medium",
+  statement: "A linked list has each node holding an extra <code>random</code> pointer, which can point to any node in the list (or null). Return a deep copy of the list — an entirely new set of nodes with the same values, where every <code>next</code> and <code>random</code> pointer points to the corresponding NEW node, never back to an original one.",
+  constraints: [
+    "0 &le; n &le; 1000",
+    "random can point to any node in the list, or be null"
+  ],
+  examples: [
+    { input: "[[7,null],[13,0],[11,4],[10,2],[1,0]]", output: "an identical structure made of entirely new nodes", note: "each pair is [val, index random points to (or null)]" }
+  ],
+  keyInsight: "The hard part isn't copying values or next pointers — it's that a node's random pointer might target a node that hasn't been created yet (it could point anywhere in the list, forward or backward). The fix is to decouple 'creating all the clones' from 'wiring their pointers': first make every clone and remember the original→clone mapping, and only once every clone already exists, go back and wire next/random using that mapping — by then, every possible target is guaranteed to already have a clone waiting for it.",
+  bruteForce: {
+    approach: "Try to build the cloned list in a single pass, creating each node's random target on the fly. This runs into a chicken-and-egg problem: if a node's random points forward to a node not yet visited, there's no clone to point to yet, forcing either backpatching later or recursion — much more bookkeeping than doing it in two clean passes.",
+    complexity: "Without a mapping to backpatch through, a naive single-pass attempt either produces incorrect pointers or requires additional passes/recursion to fix forward references, adding complexity without saving asymptotic time."
+  },
+  approach: "Make one pass through the original list, creating a brand-new clone node for every original node (copying just the value, no pointers yet), and record each mapping from original node → its clone in a hash map. Make a second pass through the original list: for each original node, look up its own clone in the map, then set that clone's next and random pointers by looking up the ORIGINAL's next and random targets in the same map — the map translates 'a pointer to some original node' into 'a pointer to that original node's clone' in O(1). Because every clone was already created in the first pass, this lookup always succeeds, even for random pointers that point forward in the list or back to earlier nodes. Return the clone corresponding to the original head.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "Two linear passes over the list, each O(n); the hash map holds one entry per node, giving O(n) auxiliary space in addition to the O(n) space the cloned list itself requires."
+  },
+  panels: [
+    { id: "original", type: "chain", label: "original list (with random targets as pointer labels)" },
+    { id: "map", type: "map", label: "original value → clone created?" }
+  ],
+  steps: [
+    { description: "Pass 1: create a clone for every node, values only. original=[7,13,11,10,1], each node's random target noted for reference (13→7, 11→1, 10→11, 1→7).",
+      panels: { original: { values:[7,13,11,10,1], pointers:[{index:1,label:"rand→7"},{index:2,label:"rand→1"},{index:3,label:"rand→11"},{index:4,label:"rand→7"}] },
+                map: { entries:[{key:7,value:"clone created"},{key:13,value:"clone created"},{key:11,value:"clone created"},{key:10,value:"clone created"},{key:1,value:"clone created"}] } } },
+    { description: "Pass 2: for the clone of 13, look up the original's random target (7) in the map and wire the clone's random to clone(7).",
+      panels: { original: { values:[7,13,11,10,1], pointers:[{index:1,label:"rand→7"}], highlight:[0,1] },
+                map: { entries:[{key:7,value:"clone created",matched:true},{key:13,value:"wired"},{key:11,value:"clone created"},{key:10,value:"clone created"},{key:1,value:"clone created"}] } } },
+    { description: "Continue wiring clone(11).random → clone(1), clone(10).random → clone(11), clone(1).random → clone(7), and every next pointer the same way.",
+      panels: { original: { values:[7,13,11,10,1] },
+                map: { entries:[{key:7,value:"clone created",matched:true},{key:13,value:"wired",matched:true},{key:11,value:"wired",matched:true},{key:10,value:"wired",matched:true},{key:1,value:"wired",matched:true}] } } },
+    { description: "Every clone's next and random pointers now point to other clones — never to an original node. Return the clone mapped from the original head (7).",
+      panels: { original: { values:[7,13,11,10,1], matched:[0,1,2,3,4] },
+                map: { entries:[{key:7,value:"wired",matched:true},{key:13,value:"wired",matched:true},{key:11,value:"wired",matched:true},{key:10,value:"wired",matched:true},{key:1,value:"wired",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

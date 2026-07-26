@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>4. Group Anagrams — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "4. Group Anagrams",
+  category: "Arrays & Hashing",
+  difficulty: "Medium",
+  statement: "Given an array of strings <code>strs</code>, group the anagrams together. You can return the answer in any order. In other words, partition <code>strs</code> so that every group contains exactly the strings that are letter-for-letter rearrangements of each other.",
+  constraints: [
+    "1 &le; strs.length &le; 10<sup>4</sup>",
+    "strs[i] consists of lowercase English letters"
+  ],
+  examples: [
+    { input: 'strs = ["eat","tea","tan","ate","nat","bat"]', output: '[["bat"],["nat","tan"],["ate","eat","tea"]]', note: "order of groups and order within a group don't matter" }
+  ],
+  keyInsight: "Anagrams are exactly the strings that reduce to the same thing once you normalize away their letter order — and sorting a string's characters is a cheap, deterministic way to compute that normalized form. Once every string has been mapped to this canonical key, grouping stops being a matching problem (comparing every string against every other one already grouped) and becomes a simple hash-map insert, because two strings belong together if and only if they produce the same key.",
+  bruteForce: {
+    approach: "For each string, compare it against every other not-yet-grouped string by checking whether the two are anagrams of each other (e.g. via a frequency-count comparison), merging matches into the same group as they're found.",
+    complexity: "O(n² &middot; k) time in the worst case — comparing every pair of strings and spending O(k) per comparison; O(n &middot; k) space for the output groups."
+  },
+  approach: "Two strings are anagrams of each other exactly when sorting their letters produces the identical string — sorting collapses every rearrangement of the same multiset of letters down to one canonical form. So for each string in the input, sort its characters to compute that canonical key, then use the key to group strings together in a hash map from key to list of original strings. The invariant is that at any point during the scan, every list stored under a given key contains exactly the strings processed so far that are anagrams of each other, and nothing else. Once every string has been processed, the map's values are exactly the groups of anagrams, ready to be returned in any order. Sorting each string costs O(k log k), where k is its length, so processing all n strings costs O(n &middot; k log k) total.",
+  complexity: {
+    time: "O(n &middot; k log k)",
+    space: "O(n &middot; k)",
+    explanation: "Each of the n strings is sorted in O(k log k) time, where k is the max string length, and the hash map stores a copy of every string plus its sorted key."
+  },
+  panels: [
+    { id: "strs", type: "array", label: "strs" },
+    { id: "groups", type: "map", label: "groups (sorted-key → members)" }
+  ],
+  steps: [
+    { description: '"eat" sorted → "aet". New group: aet → [eat].',
+      panels: { strs: { values:["eat","tea","tan","ate","nat","bat"], pointers:[{index:0,label:"i"}] },
+                groups: { entries:[{key:"aet",value:"eat"}] } } },
+    { description: '"tea" sorted → "aet". Same key as "eat" — join that group.',
+      panels: { strs: { values:["eat","tea","tan","ate","nat","bat"], pointers:[{index:1,label:"i"}], highlight:[0] },
+                groups: { entries:[{key:"aet",value:"eat, tea"}] } } },
+    { description: '"tan" sorted → "ant". New key — new group: ant → [tan].',
+      panels: { strs: { values:["eat","tea","tan","ate","nat","bat"], pointers:[{index:2,label:"i"}], highlight:[0,1] },
+                groups: { entries:[{key:"aet",value:"eat, tea"},{key:"ant",value:"tan"}] } } },
+    { description: '"ate" sorted → "aet". Joins the first group.',
+      panels: { strs: { values:["eat","tea","tan","ate","nat","bat"], pointers:[{index:3,label:"i"}], highlight:[0,1,2] },
+                groups: { entries:[{key:"aet",value:"eat, tea, ate"},{key:"ant",value:"tan"}] } } },
+    { description: '"nat" sorted → "ant". Joins the second group.',
+      panels: { strs: { values:["eat","tea","tan","ate","nat","bat"], pointers:[{index:4,label:"i"}], highlight:[0,1,2,3] },
+                groups: { entries:[{key:"aet",value:"eat, tea, ate"},{key:"ant",value:"tan, nat"}] } } },
+    { description: '"bat" sorted → "abt". New key — new group: abt → [bat]. Final answer: the three groups\' values.',
+      panels: { strs: { values:["eat","tea","tan","ate","nat","bat"], pointers:[{index:5,label:"i"}], highlight:[0,1,2,3,4], matched:[0,1,2,3,4,5] },
+                groups: { entries:[{key:"aet",value:"eat, tea, ate",matched:true},{key:"ant",value:"tan, nat",matched:true},{key:"abt",value:"bat",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

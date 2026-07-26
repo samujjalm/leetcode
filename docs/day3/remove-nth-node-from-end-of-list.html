@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>38. Remove Nth Node From End of List — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "38. Remove Nth Node From End of List",
+  category: "Linked List",
+  difficulty: "Medium",
+  statement: "Given the head of a linked list, remove the n-th node from the end of the list, and return the head. Do it in one pass.",
+  constraints: [
+    "The number of nodes is n &le; sz &le; 30",
+    "1 &le; n &le; sz"
+  ],
+  examples: [
+    { input: "head = [1,2,3,4,5], n = 2", output: "[1,2,3,5]", note: "the 2nd-from-end node (value 4) is removed" }
+  ],
+  keyInsight: "Without knowing the list's length up front, 'the n-th node from the end' seems to require two passes: one to count the length, one to walk to the right spot. But if two pointers start n+1 nodes apart and then move forward together at the same speed, that fixed n+1 gap is preserved all the way to the end — so the moment the front pointer falls off the list, the back pointer must be sitting exactly one node before the one to remove, without either pointer ever needing to know the list's total length.",
+  bruteForce: {
+    approach: "Make one pass to count the total number of nodes, sz. Compute the target node's position from the front (sz - n), then make a second pass to walk to the node just before that position and unlink the next one.",
+    complexity: "O(L) time (two passes over a list of length L), which is asymptotically the same as the one-pass solution, but the problem explicitly asks for a single pass — and the two-pass version needs to store or recompute the length first."
+  },
+  approach: "Use a dummy node pointing at head (so removing the actual head node doesn't need special-casing) and two pointers, both starting at the dummy. Advance <code>fast</code> n+1 steps ahead first — this establishes a fixed gap of exactly n+1 nodes between <code>fast</code> and <code>slow</code>. Then advance both pointers one step at a time together until <code>fast</code> becomes null (has walked off the end of the list); because the gap between them never changes, <code>slow</code> is now guaranteed to be sitting exactly at the node just before the one that needs removing. Unlink that next node (<code>slow.next = slow.next.next</code>) and return <code>dummy.next</code> as the new head — using the dummy node this way means even removing the very first real node works without any special case.",
+  complexity: {
+    time: "O(L)",
+    space: "O(1)",
+    explanation: "A single pass with two pointers, each advancing at most L steps total; only the dummy node and two pointer variables are used, independent of list length."
+  },
+  panels: [
+    { id: "list", type: "chain", label: "list (dummy, then 1..5)" }
+  ],
+  steps: [
+    { description: "Advance fast n+1=3 steps ahead from the dummy: fast lands on node with value 3 (index 3, counting the dummy as index 0). slow stays at the dummy.",
+      panels: { list: { values:["dummy",1,2,3,4,5], pointers:[{index:0,label:"slow"},{index:3,label:"fast"}] } } },
+    { description: "Advance both one step: slow moves to value 1, fast moves to value 4.",
+      panels: { list: { values:["dummy",1,2,3,4,5], pointers:[{index:1,label:"slow"},{index:4,label:"fast"}] } } },
+    { description: "Advance both again: slow moves to value 2, fast moves to value 5.",
+      panels: { list: { values:["dummy",1,2,3,4,5], pointers:[{index:2,label:"slow"},{index:5,label:"fast"}] } } },
+    { description: "Advance both again: fast falls off the end (past value 5, now null) — loop stops. slow moves to value 3.",
+      panels: { list: { values:["dummy",1,2,3,4,5], pointers:[{index:3,label:"slow"}] } } },
+    { description: "slow (value 3) is exactly the node before the one to remove. Unlink slow.next (value 4): slow.next = slow.next.next. Final list: [1,2,3,5].",
+      panels: { list: { values:["dummy",1,2,3,5], matched:[3] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

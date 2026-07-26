@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>28. Binary Search — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "28. Binary Search",
+  category: "Binary Search",
+  difficulty: "Easy",
+  statement: "Given a sorted array of unique integers <code>nums</code> and an integer <code>target</code>, return its index, or -1 if it isn't present. Must run in O(log n) time.",
+  constraints: [
+    "nums is sorted in ascending order"
+  ],
+  examples: [
+    { input: "nums = [-1,0,3,5,9,12], target = 9", output: "4" }
+  ],
+  keyInsight: "Sorted order means you don't need to examine every element to know something about a whole range of them — you only need to compare one element to the target. That single comparison at the midpoint tells you, for certain, which entire half of the array can be discarded without inspecting a single element in it. Throwing away half of the unexplored space on every comparison is what makes the search logarithmic instead of linear; sortedness is exactly the property that makes that guarantee possible.",
+  bruteForce: {
+    approach: "Scan the array from left to right (or in any order) and compare each element to the target until a match is found or the array is exhausted. This works on both sorted and unsorted arrays alike, which is exactly the problem — it never uses the fact that nums is sorted, so it can't skip anything.",
+    complexity: "O(n) time in the worst case — every element may need to be checked."
+  },
+  approach: "Because nums is sorted, comparing the target to the element at the midpoint of the current [left, right] window tells you which half the target could possibly be in, without ever having to look at the other half: if nums[mid] is too small, everything at or before mid is also too small, so the target (if present) must be strictly to the right; if nums[mid] is too big, everything at or after mid is also too big, so the target must be strictly to the left. Each comparison therefore discards half of the remaining candidates outright, regardless of where the target actually is. The loop maintains the invariant that if the target exists in nums, it's still somewhere inside [left, right]; the search ends either by finding it exactly at mid, or by left and right crossing, which means the search space became empty and the target isn't present. Halving the space on every iteration is what turns a worst-case linear scan into something far faster.",
+  complexity: {
+    time: "O(log n)",
+    space: "O(1)",
+    explanation: "Each iteration halves the [left, right] window, so at most ~log2(n) iterations run before it empties or finds the target; only a few index variables are used, no extra data structures."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums" }
+  ],
+  steps: [
+    { description: "left=0, right=5: mid=2, nums[2]=3. 3 < 9 — the answer must be to the right. Move left to mid+1=3.",
+      panels: { nums: { values:[-1,0,3,5,9,12], pointers:[{index:0,label:"L"},{index:2,label:"mid"},{index:5,label:"R"}] } } },
+    { description: "left=3, right=5: mid=4, nums[4]=9. Match! Return index 4.",
+      panels: { nums: { values:[-1,0,3,5,9,12], pointers:[{index:3,label:"L"},{index:4,label:"mid"},{index:5,label:"R"}], matched:[4] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

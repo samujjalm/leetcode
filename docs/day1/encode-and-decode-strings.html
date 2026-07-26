@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>8. Encode and Decode Strings — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "8. Encode and Decode Strings",
+  category: "Arrays & Hashing",
+  difficulty: "Medium",
+  statement: "Design an algorithm to encode a list of strings into a single string, and decode that string back into the original list of strings.",
+  constraints: [
+    "Strings may contain any character, including the delimiter you choose to use",
+    "encode(decode(strs)) == strs for any list of strings"
+  ],
+  examples: [
+    { input: '["neet","code","love","you"]', output: '"4#neet4#code4#love3#you"', note: "decode() reverses this back to the original list" }
+  ],
+  keyInsight: "The delimiter problem eats its own tail: if you pick one special character to separate strings, what happens the moment an input string itself contains that exact character? The fix is to never rely on a delimiter to mark where a string <em>ends</em> — instead, write down the string's length <em>before</em> it. A length is unambiguous no matter what character comes right after, so decode never has to search for or guess at a boundary; it just reads a number, then consumes exactly that many characters, no matter what they are.",
+  bruteForce: {
+    approach: "The naive idea is to join all strings with one separator character (a comma, a newline, anything) and split on it during decode. It looks simple, but it's broken by construction: if any input string contains that separator character, decode will split it into extra pieces it shouldn't, corrupting the result. Picking a rarer delimiter, or even a multi-character one, only shrinks the odds of a collision — it can't eliminate them, since the problem allows strings to contain any character at all.",
+    complexity: "O(n) time in the case where it happens to work, but it isn't actually a correct solution — any string containing the chosen delimiter silently breaks decode, so this approach doesn't satisfy the problem for arbitrary input."
+  },
+  approach: "Prefix every string with its length followed by a '#' delimiter, then concatenate all the segments together — e.g. <code>neet</code> becomes <code>4#neet</code>. Because decode always reads the length digits first (everything up to the next '#'), it knows in advance exactly how many characters to consume for that string, so the '#' character can safely appear inside the strings themselves without ever being mistaken for a real delimiter. decode() walks the encoded string from the front: read digits until hitting '#' to get the length, read exactly that many characters as the next string, then repeat from wherever that left off. Each string is self-describing — it carries its own length as a boundary marker — so no single shared delimiter has to be reserved or escaped.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "encode makes one linear pass over the total character count across all strings to build the encoded string, and decode makes one linear pass over that encoded string to rebuild the list — both the encoded string and the decoded list are themselves O(n) in size."
+  },
+  panels: [
+    { id: "strs", type: "array", label: "strs" },
+    { id: "encoded", type: "array", label: "encoded segments (concatenated → final string)" }
+  ],
+  steps: [
+    { description: '"neet" has length 4 → segment "4#neet".',
+      panels: { strs: { values:["neet","code","love","you"], pointers:[{index:0,label:"i"}] }, encoded: { values:["4#neet"] } } },
+    { description: '"code" has length 4 → segment "4#code".',
+      panels: { strs: { values:["neet","code","love","you"], pointers:[{index:1,label:"i"}], highlight:[0] }, encoded: { values:["4#neet","4#code"] } } },
+    { description: '"love" has length 4 → segment "4#love".',
+      panels: { strs: { values:["neet","code","love","you"], pointers:[{index:2,label:"i"}], highlight:[0,1] }, encoded: { values:["4#neet","4#code","4#love"] } } },
+    { description: '"you" has length 3 → segment "3#you".',
+      panels: { strs: { values:["neet","code","love","you"], pointers:[{index:3,label:"i"}], highlight:[0,1,2] }, encoded: { values:["4#neet","4#code","4#love","3#you"] } } },
+    { description: 'Concatenate all segments: "4#neet4#code4#love3#you". decode() walks this same string, reading a length + "#" + that many characters at a time, to recover the original list.',
+      panels: { strs: { values:["neet","code","love","you"], highlight:[0,1,2,3] }, encoded: { values:["4#neet","4#code","4#love","3#you"], matched:[0,1,2,3] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

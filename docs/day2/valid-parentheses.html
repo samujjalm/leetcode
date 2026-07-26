@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>21. Valid Parentheses — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "21. Valid Parentheses",
+  category: "Stack",
+  difficulty: "Easy",
+  statement: "Given a string <code>s</code> containing just the characters <code>()[]{}</code>, determine if the input string is valid: every opening bracket must be closed by the same type of bracket, in the correct order.",
+  constraints: [
+    "1 &le; s.length &le; 10<sup>4</sup>"
+  ],
+  examples: [
+    { input: 's = "()[]{}"', output: "true" },
+    { input: 's = "(]"', output: "false" }
+  ],
+  keyInsight: "Validity is a question about the <em>most recently opened, still-unclosed</em> bracket — whatever closing character comes next must match that one specific bracket, not just any bracket seen so far. That 'most recent first' relationship is exactly Last-In-First-Out order, which is what a stack gives you for free. Once you see it that way, the whole problem collapses into: push on open, and on close check (and remove) the top of the stack.",
+  bruteForce: {
+    approach: "Repeatedly scan the string for an adjacent matching pair like \"()\", \"[]\", or \"{}\" and delete it, shrinking the string each time, until either nothing matches (invalid) or the string is empty (valid). Correct, but re-scanning the whole string after every deletion redoes work a single pass could avoid entirely.",
+    complexity: "O(n²) time — up to n/2 deletions, each requiring an O(n) scan/rebuild of the string."
+  },
+  approach: "Push every opening bracket onto a stack. On a closing bracket, it must match whatever is on top of the stack (the most recently opened, still-unclosed bracket) — if the stack is empty or the top doesn't match, the string is invalid. Popping that top element on a valid match is what enforces correct nesting order: a ')' can only close the '(' directly above it, not one further down that's still waiting on something else to close first. At the end, the stack must be empty — if brackets remain, they were opened but never closed. Each character is pushed or popped exactly once, so the whole check runs in a single linear pass.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "Each character triggers one push or pop, and the stack can hold up to n/2 unmatched opening brackets in the worst case (e.g. all opens)."
+  },
+  panels: [
+    { id: "s", type: "array", label: "s" },
+    { id: "stack", type: "array", label: "stack (bottom → top)" }
+  ],
+  steps: [
+    { description: "'(' — push. stack=[(].",
+      panels: { s: { values:["(",")","[","]","{","}"], pointers:[{index:0,label:"i"}] }, stack: { values:["("] } } },
+    { description: "')' — matches the top '(' . Pop. stack=[].",
+      panels: { s: { values:["(",")","[","]","{","}"], pointers:[{index:1,label:"i"}], highlight:[0] }, stack: { values:[] } } },
+    { description: "'[' — push. stack=[[].",
+      panels: { s: { values:["(",")","[","]","{","}"], pointers:[{index:2,label:"i"}], highlight:[0,1] }, stack: { values:["["] } } },
+    { description: "']' — matches the top '['. Pop. stack=[].",
+      panels: { s: { values:["(",")","[","]","{","}"], pointers:[{index:3,label:"i"}], highlight:[0,1,2] }, stack: { values:[] } } },
+    { description: "'{' — push. stack=[{].",
+      panels: { s: { values:["(",")","[","]","{","}"], pointers:[{index:4,label:"i"}], highlight:[0,1,2,3] }, stack: { values:["{"] } } },
+    { description: "'}' — matches the top '{'. Pop. stack=[]. String fully consumed with an empty stack — valid! Return true.",
+      panels: { s: { values:["(",")","[","]","{","}"], pointers:[{index:5,label:"i"}], matched:[0,1,2,3,4,5] }, stack: { values:[] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

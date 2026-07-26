@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>24. Generate Parentheses — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "24. Generate Parentheses",
+  category: "Stack",
+  difficulty: "Medium",
+  statement: "Given <code>n</code> pairs of parentheses, generate all combinations of well-formed (balanced) parentheses.",
+  constraints: [
+    "1 &le; n &le; 8"
+  ],
+  examples: [
+    { input: "n = 3", output: '["((()))","(()())","(())()","()(())","()()()"]' }
+  ],
+  keyInsight: "A prefix of a well-formed string is valid exactly when it never has more ')' than '(' at any point — that's the same rule that lets a stack-based validator (like Valid Parentheses) reject a string early instead of reading the whole thing. Instead of generating every possible arrangement of 2n brackets and filtering out the invalid ones afterward, that same rule can be applied as you go: only ever place a character that keeps the prefix-so-far valid, so every path explored is guaranteed to end in a well-formed string.",
+  bruteForce: {
+    approach: "Generate all 2^(2n) possible strings of '(' and ')' of length 2n (or all permutations of n opens and n closes), then run a Valid-Parentheses-style check on each one and keep only the balanced results. Correct, but the vast majority of generated strings are invalid and get thrown away, wasting time building and checking them in the first place.",
+    complexity: "O(2^(2n) · n) time — exponentially many candidate strings, each requiring an O(n) validity check."
+  },
+  approach: "Backtrack while building a string, tracking how many '(' and ')' have been placed so far. A '(' can be added whenever fewer than n have been placed — there's always room for another opening bracket. A ')' can be added only when fewer closes than opens have been placed so far, otherwise the prefix would already have an unmatched close and could never become valid no matter what follows. Whenever the string reaches length 2n, both counts must be n and every bracket is matched, so it's a complete, well-formed combination — record it and backtrack to try the next option. This 'only add what keeps the prefix valid' pruning rule (rather than generating everything and filtering) is what makes it a stack-flavored problem: a '(' pushes an obligation to close, and a well-placed ')' pops one off, so the search tree only ever contains valid prefixes.",
+  complexity: {
+    time: "O(4^n / √n)",
+    space: "O(4^n / √n)",
+    explanation: "This is the n-th Catalan number (the count of valid combinations), and both the recursion and the output itself grow at that rate — each valid string also takes O(n) to build, but that factor is dominated by the Catalan growth."
+  },
+  panels: [
+    { id: "current", type: "array", label: "current (being built)" },
+    { id: "results", type: "array", label: "completed combinations found so far" }
+  ],
+  steps: [
+    { description: "Always try '(' first while open < n. Building down the leftmost branch: (, ((, (((. At length 2n=6 with 3 opens and 0 closes so far, only ')' is available — placing three in a row completes the first combination.",
+      panels: { current: { values:["(","(","(",")",")",")"] }, results: { values:[] } } },
+    { description: "First complete combination found: \"((()))\". Backtrack and try the next available branch instead of always closing immediately.",
+      panels: { current: { values:["(","(","(",")",")",")"], matched:[0,1,2,3,4,5] }, results: { values:["((()))"] } } },
+    { description: "Backtracking to \"(()\" and choosing '(' then ')' instead of ')' then '(' explores \"(()())\" — another complete, valid combination.",
+      panels: { current: { values:["(","(",")","(",")",")"], matched:[0,1,2,3,4,5] }, results: { values:["((()))","(()())"] } } },
+    { description: "Continuing to backtrack and try the remaining branches at each choice point finds \"(())()\", then \"()(())\", then \"()()()\".",
+      panels: { current: { values:["(","(",")",")","(",")"], matched:[0,1,2,3,4,5] }, results: { values:["((()))","(()())","(())()"] } } },
+    { description: "\"()(())\"  found next.",
+      panels: { current: { values:["(",")","(","(",")",")"], matched:[0,1,2,3,4,5] }, results: { values:["((()))","(()())","(())()","()(())"] } } },
+    { description: "\"()()()\" is the last combination found. Every branch has now been explored — final result has all 5 combinations.",
+      panels: { current: { values:["(",")","(",")","(",")"], matched:[0,1,2,3,4,5] }, results: { values:["((()))","(()())","(())()","()(())","()()()"], matched:[0,1,2,3,4] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

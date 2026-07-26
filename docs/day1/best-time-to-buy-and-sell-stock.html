@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>15. Best Time to Buy and Sell Stock — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "15. Best Time to Buy and Sell Stock",
+  category: "Sliding Window",
+  difficulty: "Easy",
+  statement: "You are given an array <code>prices</code> where <code>prices[i]</code> is the price of a stock on day i. You want to maximize profit by choosing a single day to buy and a later day to sell. Return the maximum profit, or 0 if no profit is possible.",
+  constraints: [
+    "1 &le; prices.length &le; 10<sup>5</sup>"
+  ],
+  examples: [
+    { input: "prices = [7,1,5,3,6,4]", output: "5", note: "buy on day 1 (price 1), sell on day 4 (price 6)" }
+  ],
+  keyInsight: "You don't need to consider every (buy day, sell day) pair — you only need, for each day, the lowest price seen on any earlier day, because that's the only buy day that could possibly produce the best profit if you sold today. Tracking a running minimum while scanning left to right collapses the search from 'every pair of days' down to 'one running fact plus one comparison per day', while still implicitly considering every valid buy day for every sell day.",
+  bruteForce: {
+    approach: "Check every pair of days (buy, sell) with buy &lt; sell and compute prices[sell] - prices[buy], keeping the largest. This considers every valid transaction but repeatedly re-derives the same 'lowest price so far' information for each new sell day instead of remembering it.",
+    complexity: "O(n&sup2;) time to check all day pairs."
+  },
+  approach: "This is really a sliding window with an implicit left edge: instead of tracking a buy day and a sell day explicitly, track the minimum price seen so far as you scan left to right. At each day, the best possible profit if selling on that day is <code>price - minPriceSoFar</code>, so update the running maximum profit using that value whenever it's larger. Because <code>minPriceSoFar</code> is only ever updated from days already visited, it can never refer to a day at or after the current one, which guarantees the algorithm never 'sells' before it 'buys'. Each day therefore does one of two constant-time jobs — either it sets a new low, or it's a candidate sell day compared against the best profit found so far — and by the end every possible (buy, sell) pair has effectively been considered without ever being enumerated explicitly.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "A single left-to-right pass keeps only two running values — the minimum price so far and the best profit so far — with no nested loops or extra storage."
+  },
+  panels: [
+    { id: "prices", type: "array", label: "prices" }
+  ],
+  steps: [
+    { description: "Day 0: price=7. Nothing bought yet — set minPrice=7.",
+      panels: { prices: { values:[7,1,5,3,6,4], pointers:[{index:0,label:"i"}] } } },
+    { description: "Day 1: price=1 < minPrice=7 — new minimum. minPrice=1.",
+      panels: { prices: { values:[7,1,5,3,6,4], pointers:[{index:1,label:"i"}], highlight:[1] } } },
+    { description: "Day 2: price=5. Profit if sold today: 5-1=4. maxProfit=4.",
+      panels: { prices: { values:[7,1,5,3,6,4], pointers:[{index:2,label:"i"}], highlight:[1] } } },
+    { description: "Day 3: price=3. Profit if sold today: 3-1=2, not better than 4. maxProfit stays 4.",
+      panels: { prices: { values:[7,1,5,3,6,4], pointers:[{index:3,label:"i"}], highlight:[1] } } },
+    { description: "Day 4: price=6. Profit if sold today: 6-1=5, better! maxProfit=5.",
+      panels: { prices: { values:[7,1,5,3,6,4], pointers:[{index:4,label:"i"}], highlight:[1] } } },
+    { description: "Day 5: price=4. Profit if sold today: 4-1=3, not better. maxProfit stays 5.",
+      panels: { prices: { values:[7,1,5,3,6,4], pointers:[{index:5,label:"i"}], highlight:[1] } } },
+    { description: "Final answer: maxProfit=5 — buy on day 1 (price 1), sell on day 4 (price 6).",
+      panels: { prices: { values:[7,1,5,3,6,4], matched:[1,4] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>22. Min Stack — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "22. Min Stack",
+  category: "Stack",
+  difficulty: "Medium",
+  statement: "Design a stack that supports <code>push</code>, <code>pop</code>, <code>top</code>, and retrieving the minimum element, all in O(1) time.",
+  constraints: [
+    "Methods are called at most 3 &times; 10<sup>4</sup> times total"
+  ],
+  examples: [
+    { input: 'push(-2), push(0), push(-3), getMin(), pop(), top(), getMin()', output: "-3, then 0, then -2" }
+  ],
+  keyInsight: "The hard part isn't finding the minimum — it's finding it in O(1) <em>after arbitrary pops</em>, since popping can suddenly make an old, smaller value the new minimum again. The trick is to stop treating 'the minimum' as one shared number and instead give every stack level its own private answer to 'what was the minimum when I was pushed?'. If that history rides along on a second stack in perfect lockstep with the first, popping automatically 'un-does' the minimum back to whatever it was one push ago — no recomputation required.",
+  bruteForce: {
+    approach: "Use a single stack for push/pop/top, and implement getMin() by scanning the entire stack (or keeping a sorted copy of it) to find the smallest element every time it's called. Works, but every getMin() call redoes the search from scratch, even though most pushes and pops don't change the minimum at all.",
+    complexity: "O(n) time for getMin() (a full scan of the stack) — push, pop, and top stay O(1)."
+  },
+  approach: "Keep a second stack alongside the main one, where each position stores the minimum of everything pushed so far (including that push). Pushing v records min(v, current minimum) on top of the min-stack, so the two stacks always have exactly the same height and grow together. Popping the main stack pops the min-stack too, which is what makes this correct: it discards that value's minimum-at-the-time entry and exposes whatever the minimum was one push earlier, restoring history instead of recalculating it. As a result, the min-stack's top is always exactly the minimum of what's currently in the main stack, with no rescanning needed at any point.",
+  complexity: {
+    time: "O(1)",
+    space: "O(n)",
+    explanation: "Every operation (push, pop, top, getMin) only touches the top of one or both stacks, but the min-stack duplicates one integer per push, doubling auxiliary space."
+  },
+  panels: [
+    { id: "stack", type: "array", label: "main stack (bottom → top)" },
+    { id: "minStack", type: "array", label: "min-stack (running minimum at each level)" }
+  ],
+  steps: [
+    { description: "push(-2): min-stack records min(-2) = -2.",
+      panels: { stack: { values:[-2] }, minStack: { values:[-2] } } },
+    { description: "push(0): min-stack records min(0, -2) = -2.",
+      panels: { stack: { values:[-2,0] }, minStack: { values:[-2,-2] } } },
+    { description: "push(-3): min-stack records min(-3, -2) = -3.",
+      panels: { stack: { values:[-2,0,-3] }, minStack: { values:[-2,-2,-3], highlight:[2] } } },
+    { description: "getMin() → top of min-stack = -3.",
+      panels: { stack: { values:[-2,0,-3] }, minStack: { values:[-2,-2,-3], matched:[2] } } },
+    { description: "pop(): both stacks drop their top. Main stack: [-2,0]. Min-stack: [-2,-2].",
+      panels: { stack: { values:[-2,0] }, minStack: { values:[-2,-2] } } },
+    { description: "top() → 0. getMin() → top of min-stack = -2 (the minimum has correctly reverted, with no rescanning).",
+      panels: { stack: { values:[-2,0], highlight:[1] }, minStack: { values:[-2,-2], matched:[1] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

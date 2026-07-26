@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>2. Valid Anagram — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "2. Valid Anagram",
+  category: "Arrays & Hashing",
+  difficulty: "Easy",
+  statement: "Given two strings <code>s</code> and <code>t</code>, return <code>true</code> if <code>t</code> is an anagram of <code>s</code>, and <code>false</code> otherwise. In other words, <code>t</code> must be a rearrangement of <code>s</code> that uses every letter exactly as many times as it appears in <code>s</code>.",
+  constraints: [
+    "1 &le; s.length, t.length &le; 5 &times; 10<sup>4</sup>",
+    "s and t consist of lowercase English letters"
+  ],
+  examples: [
+    { input: 's = "anagram", t = "nagaram"', output: "true" },
+    { input: 's = "rat", t = "car"', output: "false" }
+  ],
+  keyInsight: "Two strings are anagrams exactly when they contain the same letters the same number of times — order never matters. Rather than building two separate frequency tables and then comparing them letter by letter, both counting operations can be folded into a single array and a single pass: incrementing for every letter of <code>s</code> and decrementing for every letter of <code>t</code>. If the strings really are anagrams, every increment from <code>s</code> is eventually cancelled by a matching decrement from <code>t</code>, so the counts array naturally settles back to all zeros with no separate comparison step needed.",
+  bruteForce: {
+    approach: "Build a full frequency map (e.g. a <code>HashMap&lt;Character, Integer&gt;</code>) for each string independently, then compare the two maps for equality — or sort both strings and check whether the sorted results are identical character by character.",
+    complexity: "O(n) time to build and compare two separate frequency maps (O(n log n) if sorting both strings instead), and O(n) space for the two independent count structures."
+  },
+  approach: "If the two strings have different lengths, they can't be anagrams, since an anagram must use exactly the same multiset of letters as the original. Otherwise, walk both strings together in a single pass, incrementing a running count for each letter of <code>s</code> and decrementing the count for the matching letter of <code>t</code> at that same index. The key invariant is that after processing index i, <code>counts[c]</code> equals the number of times letter c appeared in <code>s[0..i]</code> minus the number of times it appeared in <code>t[0..i]</code>, for every letter c. If <code>s</code> and <code>t</code> are truly anagrams, every letter's net count returns to exactly zero once all positions have been processed; if any count is nonzero at the end, some letter occurs a different number of times in <code>s</code> than in <code>t</code>, so they can't be anagrams. Using a fixed 26-slot array instead of a general hash map keeps the space constant rather than proportional to the alphabet actually used, since the inputs are restricted to lowercase English letters.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "The single pass over both strings costs O(n), and the counts array is a fixed 26 slots regardless of input size, since the alphabet is restricted to lowercase English letters."
+  },
+  panels: [
+    { id: "s", type: "array", label: 's = "anagram"' },
+    { id: "t", type: "array", label: 't = "nagaram"' },
+    { id: "counts", type: "map", label: "running letter counts" }
+  ],
+  steps: [
+    { description: "i=0: s[0]='a' (+1), t[0]='n' (-1).",
+      panels: { s: { values:["a","n","a","g","r","a","m"], pointers:[{index:0,label:"i"}] },
+                t: { values:["n","a","g","a","r","a","m"], pointers:[{index:0,label:"i"}] },
+                counts: { entries:[{key:"a",value:1},{key:"n",value:-1}] } } },
+    { description: "i=1: s[1]='n' (+1 → n back to 0), t[1]='a' (-1 → a back to 0).",
+      panels: { s: { values:["a","n","a","g","r","a","m"], pointers:[{index:1,label:"i"}], highlight:[0] },
+                t: { values:["n","a","g","a","r","a","m"], pointers:[{index:1,label:"i"}], highlight:[0] },
+                counts: { entries:[{key:"a",value:0},{key:"n",value:0}] } } },
+    { description: "i=2: s[2]='a' (+1), t[2]='g' (-1).",
+      panels: { s: { values:["a","n","a","g","r","a","m"], pointers:[{index:2,label:"i"}], highlight:[0,1] },
+                t: { values:["n","a","g","a","r","a","m"], pointers:[{index:2,label:"i"}], highlight:[0,1] },
+                counts: { entries:[{key:"a",value:1},{key:"n",value:0},{key:"g",value:-1}] } } },
+    { description: "i=3: s[3]='g' (+1 → g back to 0), t[3]='a' (-1 → a back to 0).",
+      panels: { s: { values:["a","n","a","g","r","a","m"], pointers:[{index:3,label:"i"}], highlight:[0,1,2] },
+                t: { values:["n","a","g","a","r","a","m"], pointers:[{index:3,label:"i"}], highlight:[0,1,2] },
+                counts: { entries:[{key:"a",value:0},{key:"n",value:0},{key:"g",value:0}] } } },
+    { description: "i=4: s[4]='r' (+1), t[4]='r' (-1) — same letter, cancels within this step.",
+      panels: { s: { values:["a","n","a","g","r","a","m"], pointers:[{index:4,label:"i"}], highlight:[0,1,2,3] },
+                t: { values:["n","a","g","a","r","a","m"], pointers:[{index:4,label:"i"}], highlight:[0,1,2,3] },
+                counts: { entries:[{key:"a",value:0},{key:"n",value:0},{key:"g",value:0},{key:"r",value:0}] } } },
+    { description: "i=5: s[5]='a' (+1), t[5]='a' (-1) — cancels again.",
+      panels: { s: { values:["a","n","a","g","r","a","m"], pointers:[{index:5,label:"i"}], highlight:[0,1,2,3,4] },
+                t: { values:["n","a","g","a","r","a","m"], pointers:[{index:5,label:"i"}], highlight:[0,1,2,3,4] },
+                counts: { entries:[{key:"a",value:0},{key:"n",value:0},{key:"g",value:0},{key:"r",value:0}] } } },
+    { description: "i=6: s[6]='m' (+1), t[6]='m' (-1) — cancels. Every count is 0 → t is an anagram of s. Return true.",
+      panels: { s: { values:["a","n","a","g","r","a","m"], pointers:[{index:6,label:"i"}], highlight:[0,1,2,3,4,5], matched:[0,1,2,3,4,5,6] },
+                t: { values:["n","a","g","a","r","a","m"], pointers:[{index:6,label:"i"}], highlight:[0,1,2,3,4,5], matched:[0,1,2,3,4,5,6] },
+                counts: { entries:[{key:"a",value:0,matched:true},{key:"n",value:0,matched:true},{key:"g",value:0,matched:true},{key:"r",value:0,matched:true},{key:"m",value:0,matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>
