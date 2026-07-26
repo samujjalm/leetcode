@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>51. Subtree of Another Tree — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "51. Subtree of Another Tree",
+  category: "Trees",
+  difficulty: "Easy",
+  statement: "Given the roots of two binary trees <code>root</code> and <code>subRoot</code>, return <code>true</code> if there is a node in <code>root</code> such that the subtree hanging from that node is <em>identical</em> to <code>subRoot</code>. In other words, some node of <code>root</code> must match <code>subRoot</code> in both values and shape, all the way down to its leaves — a partial or approximate match doesn't count.",
+  constraints: [
+    "The number of nodes in root is in the range [1, 2000]",
+    "The number of nodes in subRoot is in the range [1, 1000]",
+    "-10<sup>4</sup> &le; Node.val &le; 10<sup>4</sup>"
+  ],
+  examples: [
+    { input: "root = [3,4,5,1,2], subRoot = [4,1,2]", output: "true", note: "the subtree rooted at node 4 is exactly [4,1,2] — same values, same shape" },
+    { input: "root = [3,4,5,1,2,null,null,null,null,0], subRoot = [4,1,2]", output: "false", note: "node 4's subtree now has an extra descendant 0 under node 2, so it is no longer identical to subRoot" }
+  ],
+  edgeCases: [
+    { case: "subRoot is null", handling: "The first check <code>if (subRoot == null) return true</code> fires — an empty tree is vacuously a subtree of anything. This test must come <em>before</em> the root-null check, otherwise two nulls would fall through to <code>return false</code>." },
+    { case: "root is null but subRoot is not", handling: "The second check returns false: there is no node left to match against, so a non-empty subRoot cannot possibly be found. This is also the base case that lets the recursion terminate when it walks off the bottom of the tree." },
+    { case: "A partial match — subRoot's nodes all appear, but with extra descendants below", handling: "This is the real trap. <code>isSameTree</code> compares structure all the way down, so an extra child anywhere in the candidate subtree makes one side null while the other isn't, returning false. That's exactly the second example: node 4's subtree contains [4,1,2] plus an extra 0, so it is <em>not</em> a match. Writing a \"do all of subRoot's values appear below this node\" check instead would wrongly report true." },
+    { case: "Stopping at the first node whose value equals subRoot's root", handling: "The other real trap: matching values at a node does not mean the subtrees match. The code doesn't stop there — when <code>isSameTree</code> fails it still recurses into <code>root.left</code> and <code>root.right</code>, so a later node with the same value can still produce the real match. Returning false early on the first value hit would miss it." },
+    { case: "subRoot identical to the whole of root", handling: "Handled by the very first <code>isSameTree(root, subRoot)</code> call at the top level — a tree counts as a subtree of itself, so this returns true immediately without recursing." }
+  ],
+  keyInsight: "This problem is really two problems stacked: \"are these two trees identical?\" (that's Same Tree) and \"which node should I try as the candidate root?\" (that's a plain traversal). Once you see it that way, the solution writes itself — try <code>isSameTree</code> at the current node, and if it fails, try again at every descendant. The critical distinction is that identity means <em>structure and values all the way down</em>, not merely that subRoot's values show up somewhere below.",
+  bruteForce: {
+    approach: "Serialize both trees to strings (e.g. a preorder traversal with explicit null markers) and check whether subRoot's serialization appears as a substring of root's serialization.",
+    complexity: "O(m + n) time with a proper substring search, which is actually <em>faster</em> asymptotically — but it needs O(m + n) extra space for both strings, and it's easy to get subtly wrong: without null markers and value delimiters, a value like 12 can be mistaken for a 1 followed by a 2, producing false positives."
+  },
+  approach: "Handle the two null cases first: a null <code>subRoot</code> is always a subtree (return true), and a null <code>root</code> can't contain a non-null subRoot (return false). Otherwise, ask whether the tree rooted right here is identical to <code>subRoot</code> using a helper <code>isSameTree</code>, which recursively requires equal values and matching structure at every position — both null (match), exactly one null (mismatch), or differing values (mismatch). If this node is a match, we're done. If not, the match might still exist deeper, so recurse into the left and right children and return true if <em>either</em> finds one. The short-circuiting <code>||</code> means the search stops as soon as any candidate node succeeds, and because every node of <code>root</code> eventually gets tried as a candidate, no possible match is missed.",
+  complexity: {
+    time: "O(m &times; n)",
+    space: "O(m)",
+    explanation: "m is the number of nodes in root and n in subRoot: each of the m candidate nodes may trigger an isSameTree comparison costing up to O(n). Space is the recursion stack, bounded by root's height — O(m) for a fully skewed tree."
+  },
+  panels: [
+    { id: "root", type: "tree", label: "root — yellow = candidate node being tested, green = confirmed match" },
+    { id: "sub", type: "tree", label: "subRoot — the pattern we're looking for" }
+  ],
+  steps: [
+    { description: "Both trees are non-null, so neither null base case applies. Start by testing the root itself (node 3) as a candidate.",
+      panels: { root: { levelOrder:[3,4,5,1,2], highlight:[0], pointers:[{index:0,label:"candidate"}] },
+                sub:  { levelOrder:[4,1,2], pointers:[{index:0,label:"subRoot"}] } } },
+    { description: "isSameTree(3, 4): the values differ immediately (3 ≠ 4), so this candidate fails. Don't give up — recurse into node 3's children to try them as candidates.",
+      panels: { root: { levelOrder:[3,4,5,1,2], highlight:[0] },
+                sub:  { levelOrder:[4,1,2], highlight:[0] } } },
+    { description: "Try the left child, node 4, as the candidate. isSameTree(4, 4): values match — now the structure below must match too.",
+      panels: { root: { levelOrder:[3,4,5,1,2], highlight:[1], pointers:[{index:1,label:"candidate"}] },
+                sub:  { levelOrder:[4,1,2], highlight:[0], pointers:[{index:0,label:"subRoot"}] } } },
+    { description: "Compare left children: root's 1 vs subRoot's 1 — values match, and both of their children are null on each side, so this branch is identical.",
+      panels: { root: { levelOrder:[3,4,5,1,2], highlight:[1], matched:[3] },
+                sub:  { levelOrder:[4,1,2], highlight:[0], matched:[1] } } },
+    { description: "Compare right children: root's 2 vs subRoot's 2 — values match, and again both have null children on each side. This branch is identical too.",
+      panels: { root: { levelOrder:[3,4,5,1,2], highlight:[1], matched:[3,4] },
+                sub:  { levelOrder:[4,1,2], highlight:[0], matched:[1,2] } } },
+    { description: "Every position matched in both value and structure, so isSameTree(4, 4) returns true. isSubtree returns true immediately — node 5 is never even tested, thanks to the short-circuiting ||.",
+      panels: { root: { levelOrder:[3,4,5,1,2], matched:[1,3,4] },
+                sub:  { levelOrder:[4,1,2], matched:[0,1,2] } } },
+    { description: "Contrast with the second example: if node 2 had an extra child 0, the comparison against subRoot's leaf 2 would hit \"one side has a child, the other is null\" — a structural mismatch — so that candidate fails and the answer becomes false.",
+      panels: { root: { levelOrder:[3,4,5,1,2,null,null,null,null,0], highlight:[1,9] },
+                sub:  { levelOrder:[4,1,2], highlight:[2] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

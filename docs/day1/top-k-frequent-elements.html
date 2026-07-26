@@ -19,7 +19,7 @@ window.PROBLEM = {
     "It is guaranteed that the answer is unique"
   ],
   examples: [
-    { input: "nums = [1,1,1,2,2,3], k = 2", output: "[1,2]" }
+    { input: "nums = [1,1,1,2,2,3], k = 2", output: "[1,2]", note: "any order is accepted; this implementation actually returns [2,1], since draining a min-heap yields the least frequent first" }
   ],
   edgeCases: [
     { case: "Order of the returned array", handling: "The final loop drains a <em>min</em>-heap, so <code>heap.poll()</code> hands back the least frequent of the k survivors first — <code>res</code> comes out in ascending-frequency order, and ties between equally-frequent values fall out of <code>HashMap</code> key-iteration order. The problem allows any order, so don't assert an exact array." },
@@ -51,8 +51,8 @@ window.PROBLEM = {
       panels: { counts: { entries:[{key:1,value:3},{key:2,value:2},{key:3,value:1}] }, heap: { values: [1,2], highlight:[1] } } },
     { description: "Offer 3 (freq 1). Heap would grow to size 3 > k, so the least-frequent element on top (3 itself, freq 1) is evicted immediately.",
       panels: { counts: { entries:[{key:1,value:3},{key:2,value:2},{key:3,value:1}] }, heap: { values: [1,2], highlight:[0,1] } } },
-    { description: "Final heap holds exactly the k=2 most frequent elements: [1, 2].",
-      panels: { counts: { entries:[{key:1,value:3,matched:true},{key:2,value:2,matched:true},{key:3,value:1}] }, heap: { values: [1,2], matched:[0,1] } } }
+    { description: "The heap now holds exactly the k=2 most frequent elements. Draining it with poll() takes the LEAST frequent first, so the returned array is [2, 1] — ascending by frequency, not descending. The problem accepts any order, but it's worth knowing the code doesn't hand back [1, 2].",
+      panels: { counts: { entries:[{key:1,value:3,matched:true},{key:2,value:2,matched:true},{key:3,value:1}] }, heap: { values: [2,1], matched:[0,1] } } }
   ]
 };
 </script>
