@@ -84,6 +84,26 @@ h2 {
   margin-top: 2.2rem;
 }
 
+.visual-section {
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 0.25rem 1.25rem 1.25rem;
+  margin: 2rem 0;
+  background: var(--panel-bg);
+}
+
+.visual-section h2 {
+  border-bottom: none;
+  margin-top: 1.1rem;
+  margin-bottom: 0.2rem;
+}
+
+.visual-intro {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.5rem;
+}
+
 .statement { font-size: 1rem; }
 
 ul.constraints { color: var(--muted); font-size: 0.92rem; }
@@ -218,8 +238,51 @@ ul.constraints { color: var(--muted); font-size: 0.92rem; }
 .map-empty { color: var(--muted); font-size: 0.88rem; font-style: italic; }
 
 .chain-row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
-.chain-arrow { color: var(--muted); margin: 0 2px; }
+.chain-arrow { color: var(--muted); margin: 0 2px; font-size: 1.1rem; }
 .chain-null { color: var(--muted); font-size: 0.85rem; font-style: italic; margin-left: 4px; }
+
+.chain-node {
+  min-width: 46px;
+  height: 46px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--box-border);
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  position: relative;
+  background: var(--box-bg);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.chain-node.highlight { background: var(--highlight); }
+.chain-node.matched { border-color: var(--matched-border); background: var(--matched-bg); }
+
+.bars-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.bar-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.bar-stack { display: flex; flex-direction: column; justify-content: flex-end; height: 130px; width: 34px; }
+
+.bar {
+  width: 100%;
+  min-height: 4px;
+  background: var(--accent);
+  border-radius: 3px 3px 0 0;
+  position: relative;
+  transition: height 0.15s;
+}
+
+.bar.highlight { background: var(--highlight); }
+.bar.matched { background: var(--matched-border); }
+
+.bar-water {
+  width: 100%;
+  background: rgba(33, 150, 243, 0.5);
+  border-radius: 2px 2px 0 0;
+}
+
+.bar-value-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
 
 .tree-svg-wrap { overflow-x: auto; }
 .tree-node-circle { fill: var(--box-bg); stroke: var(--box-border); stroke-width: 2; }

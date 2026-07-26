@@ -32,23 +32,23 @@ window.PROBLEM = {
     explanation: "The two pointers move toward each other and together cover the array in a single pass, and only a handful of running variables (leftMax, rightMax, water) are kept — no auxiliary arrays."
   },
   panels: [
-    { id: "height", type: "array", label: "height" }
+    { id: "height", type: "bars", label: "height (shaded blue = trapped water)" }
   ],
   steps: [
     { description: "L=0..1, R=11: leftMax builds to 1, rightMax builds to 1. Neither wall traps anything yet (total so far: 0).",
-      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:1,label:"L"},{index:11,label:"R"}] } } },
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:1,label:"L"},{index:11,label:"R"}], waterLevels:[0,0,0,0,0,0,0,0,0,0,0,0] } } },
     { description: "index 2 (h=0) sits under leftMax=1: traps 1-0 = 1 unit. Total: 1.",
-      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:2,label:"L"}], matched:[2] } } },
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:2,label:"L"}], matched:[2], waterLevels:[0,0,1,0,0,0,0,0,0,0,0,0] } } },
     { description: "Meanwhile from the right, index 9 (h=1) sits under rightMax=2: traps 2-1 = 1 unit. Total: 2.",
-      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:9,label:"R"}], matched:[2,9] } } },
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:9,label:"R"}], matched:[2,9], waterLevels:[0,0,1,0,0,0,0,0,0,1,0,0] } } },
     { description: "Left pointer now at index 3 (h=2) raises leftMax to 2. index 4 (h=1) sits under it: traps 2-1 = 1 unit. Total: 3.",
-      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:4,label:"L"}], matched:[2,4,9] } } },
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:4,label:"L"}], matched:[2,4,9], waterLevels:[0,0,1,0,1,0,0,0,0,1,0,0] } } },
     { description: "index 5 (h=0) still sits under leftMax=2: traps 2-0 = 2 units. Total: 5.",
-      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:5,label:"L"}], matched:[2,4,5,9] } } },
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:5,label:"L"}], matched:[2,4,5,9], waterLevels:[0,0,1,0,1,2,0,0,0,1,0,0] } } },
     { description: "index 6 (h=1) still sits under leftMax=2: traps 2-1 = 1 unit. Total: 6.",
-      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:6,label:"L"}], matched:[2,4,5,6,9] } } },
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], pointers:[{index:6,label:"L"}], matched:[2,4,5,6,9], waterLevels:[0,0,1,0,1,2,1,0,0,1,0,0] } } },
     { description: "L reaches index 7 (h=3), meeting R. Loop ends. Final answer: 6 units of water trapped.",
-      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], matched:[2,4,5,6,9] } } }
+      panels: { height: { values:[0,1,0,2,1,0,1,3,2,1,2,1], matched:[2,4,5,6,9], waterLevels:[0,0,1,0,1,2,1,0,0,1,0,0] } } }
   ]
 };
 </script>

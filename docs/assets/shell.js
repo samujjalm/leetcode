@@ -70,7 +70,7 @@
     var row = el("div", { className: "chain-row" });
     var values = state.values || [];
     values.forEach(function (v, i) {
-      var box = el("div", { className: "array-box" });
+      var box = el("div", { className: "chain-node" });
       if (state.highlight && state.highlight.indexOf(i) !== -1) box.className += " highlight";
       if (state.matched && state.matched.indexOf(i) !== -1) box.className += " matched";
       box.appendChild(document.createTextNode(String(v)));
@@ -142,12 +142,56 @@
     container.appendChild(wrap);
   }
 
+  // Bar chart: like renderArray, but bar height is proportional to value, so
+  // height/elevation-style problems (water, histograms, temperatures, prices)
+  // read as an actual picture instead of a row of numbered boxes.
+  // state.waterLevels (optional): parallel array — extra height stacked on top
+  // of each bar, rendered as a translucent "water" fill (for the two water problems).
+  function renderBars(container, state) {
+    container.innerHTML = "";
+    var values = state.values || [];
+    var nums = values.map(function (v) { return Number(v) || 0; });
+    var waterLevels = state.waterLevels || [];
+    var maxVal = 1;
+    nums.forEach(function (v, i) { maxVal = Math.max(maxVal, v + (Number(waterLevels[i]) || 0)); });
+    var maxHeightPx = 130;
+
+    var row = el("div", { className: "bars-row" });
+    values.forEach(function (v, i) {
+      var col = el("div", { className: "bar-col" });
+      var stack = el("div", { className: "bar-stack" });
+
+      var waterLevel = Number(waterLevels[i]) || 0;
+      if (waterLevel > 0) {
+        var water = el("div", { className: "bar-water" });
+        water.style.height = Math.round((waterLevel / maxVal) * maxHeightPx) + "px";
+        stack.appendChild(water);
+      }
+
+      var bar = el("div", { className: "bar" });
+      if (state.highlight && state.highlight.indexOf(i) !== -1) bar.className += " highlight";
+      if (state.matched && state.matched.indexOf(i) !== -1) bar.className += " matched";
+      bar.style.height = Math.max(4, Math.round((nums[i] / maxVal) * maxHeightPx)) + "px";
+      (state.pointers || []).filter(function (p) { return p.index === i; }).forEach(function (p) {
+        var label = el("div", { className: "pointer-label", text: p.label });
+        bar.appendChild(label);
+      });
+      stack.appendChild(bar);
+
+      col.appendChild(stack);
+      col.appendChild(el("div", { className: "bar-value-label", text: String(v) }));
+      row.appendChild(col);
+    });
+    container.appendChild(row);
+  }
+
   var RENDERERS = {
     array: renderArray,
     grid: renderGrid,
     map: renderMap,
     chain: renderChain,
-    tree: renderTree
+    tree: renderTree,
+    bars: renderBars
   };
 
   // ---- Static page sections built once from problem metadata ----
@@ -227,7 +271,11 @@
   }
 
   function buildInteractive(root, problem) {
-    root.appendChild(el("h2", { text: "Step-by-Step Walkthrough" }));
+    var wrap = el("div", { className: "visual-section" });
+    wrap.appendChild(el("h2", { text: "👁 Visual Walkthrough" }));
+    wrap.appendChild(el("p", { className: "visual-intro", text: "The fastest way to understand this problem: step through the actual example below." }));
+    root.appendChild(wrap);
+    root = wrap;
 
     var panelEls = {};
     problem.panels.forEach(function (p) {
@@ -293,10 +341,10 @@
     buildStatement(root, problem);
     buildExamples(root, problem);
     buildKeyInsight(root, problem);
+    buildInteractive(root, problem);
     buildBruteForce(root, problem);
     buildApproach(root, problem);
     buildComplexity(root, problem);
-    buildInteractive(root, problem);
   }
 
   window.Shell = { init: init, RENDERERS: RENDERERS };
