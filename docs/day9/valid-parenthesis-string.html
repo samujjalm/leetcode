@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>129. Valid Parenthesis String — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "129. Valid Parenthesis String",
+  category: "Greedy",
+  difficulty: "Medium",
+  statement: "A string of <code>'('</code>, <code>')'</code> and <code>'*'</code> is given, where each <code>'*'</code> may independently be read as <code>'('</code>, as <code>')'</code>, or as the empty string. Decide whether <em>some</em> reading makes the string a balanced parenthesis string. In other words, is there any assignment of the wildcards under which every <code>')'</code> closes an earlier <code>'('</code> and nothing is left open at the end?",
+  constraints: [
+    "1 &le; s.length &le; 100",
+    "s[i] is <code>'('</code>, <code>')'</code> or <code>'*'</code>",
+    "Each <code>'*'</code> is decided independently &mdash; different stars may take different roles"
+  ],
+  examples: [
+    { input: 's = "(*)"', output: "true", note: 'Read the star as the empty string, leaving <code>"()"</code>. The run ends with low = 0 and high = 1 &mdash; note high is <em>not</em> 0, which is exactly why the final test is on low.' },
+    { input: 's = "(*))"', output: "true", note: 'Read the star as <code>\'(\'</code>, giving <code>"(())"</code>. Here the run ends with low = 0 and high = 0, so the difference between the two is invisible on this input.' },
+    { input: 's = ")("', output: "false", note: "Dies on the very first character: a <code>')'</code> with nothing open sends high to &minus;1, and the fail-fast returns false without reading the rest. No star exists to rescue it." },
+    { input: 's = "*)(("', output: "false", note: 'The trailing <code>"(("</code> can never be closed &mdash; the run ends with low = 2. This is also the input that exposes an unclamped <code>low</code>, which drifts to &minus;2 and then climbs back to exactly 0, wrongly reporting true.' }
+  ],
+  edgeCases: [
+    { case: "Empty string", handling: "The <code>for</code> loop never executes, <code>low</code> is still 0, and <code>return low == 0</code> gives true &mdash; the empty string is balanced. Verified: <code>checkValidString(\"\")</code> returns true. The problem constraints say length &ge; 1, but the code needs no guard for it." },
+    { case: "A <code>')'</code> arriving with nothing open", handling: "This is what the <code>high &lt; 0</code> fail-fast catches. If even the most generous reading &mdash; every star so far treated as <code>'('</code> &mdash; leaves a negative open count, the prefix already contains more closers than any possible opener, and parentheses must match <em>in order</em>, so no later character can repair it. Verified: <code>\")(\"</code> returns false after reading one character." },
+    { case: "Omitting <code>low = Math.max(low, 0)</code>", handling: "The first real trap, and it breaks the answer in <em>both</em> directions. I ran the unclamped variant: on <code>\"(*)\"</code> it returns <code>false</code> where the real answer is <code>true</code> (low ends at &minus;1, because the version of the star that became <code>')'</code> is still being tracked even though it closed a paren that was never open), and on <code>\"*)((\"</code> it returns <code>true</code> where the real answer is <code>false</code> (low drifts to &minus;2, then the two <code>'('</code> characters lift it back to exactly 0). A negative open count is not a reachable state, so it must be discarded, not carried." },
+    { case: "Ending with <code>return high == 0</code> instead of <code>return low == 0</code>", handling: "The second real trap. <code>high</code> is the count when <em>every</em> star becomes <code>'('</code> &mdash; an optimistic ceiling that is almost never the balanced reading. I ran that variant: on <code>\"(*)\"</code> it returns <code>false</code> where the real answer is <code>true</code>, because high ends at 1 (the reading <code>\"(()\"</code>, which is indeed unbalanced &mdash; but nobody asked for that reading). The real question is whether 0 lies inside <code>[low, high]</code>; since the fail-fast guarantees <code>high &ge; 0</code> and the clamp guarantees <code>low &ge; 0</code>, that question is exactly <code>low == 0</code>." },
+    { case: "A lone <code>'*'</code>, and unmatched openers", handling: "<code>\"*\"</code> returns true: low goes to &minus;1 and is clamped to 0, high goes to 1, and low == 0 at the end &mdash; correct, because a star may be the empty string. Without the clamp low would end at &minus;1 and this trivially valid string would be rejected. At the other extreme <code>\"(((\"</code> returns false: high never goes negative, but low ends at 3, so zero open parens is unreachable." }
+  ],
+  keyInsight: "You cannot commit each star to a role as you scan, because the right choice depends on characters you have not read yet &mdash; so instead track the <em>set</em> of open-paren counts still reachable. The whole trick is that this set is always a contiguous interval of integers, never a set with gaps: it starts as {0}, <code>'('</code> shifts the interval up by one, <code>')'</code> shifts it down by one, and <code>'*'</code> unions the shifts by &minus;1, 0 and +1, which is still an interval. Because an interval is fully described by its two endpoints, two integers &mdash; <code>low</code> (every star read as <code>')'</code>) and <code>high</code> (every star read as <code>'('</code>) &mdash; lose no information at all, which is why this greedy is exact and not merely a heuristic. Two guards keep the endpoints honest: <code>high &lt; 0</code> means the interval has emptied out and the string is dead, while clamping <code>low</code> at 0 drops the impossible negative tail of the interval instead of letting it drift.",
+  bruteForce: {
+    approach: "Recurse over the string, and at every <code>'*'</code> branch three ways &mdash; treat it as <code>'('</code>, as <code>')'</code>, or as nothing &mdash; carrying the running open count and pruning as soon as it goes negative. Accept if any branch reaches the end with count 0.",
+    complexity: "O(3<sup>m</sup>) time where m is the number of stars, up to 3<sup>100</sup> here. Memoizing on (index, openCount) brings it down to O(n<sup>2</sup>) time and space, which is already fine &mdash; but the interval observation collapses the whole set of reachable counts at each index into two integers, giving O(n) time and O(1) space."
+  },
+  approach: "Keep two counters representing the endpoints of the reachable open-paren count: <code>low</code>, the count if every star so far were <code>')'</code>, and <code>high</code>, the count if every star so far were <code>'('</code>. A <code>'('</code> raises both, a <code>')'</code> lowers both, and a <code>'*'</code> lowers <code>low</code> while raising <code>high</code>, widening the interval by one on each side. The invariant is that after each character, the reachable counts are exactly the integers in <code>[low, high]</code> &mdash; and the interval property above is what makes that invariant maintainable with only two numbers. Immediately after updating, bail out if <code>high &lt; 0</code>, because that means no reading survives and none ever will. Then clamp with <code>low = Math.max(low, 0)</code>: negative counts are unreachable states, and letting them accumulate corrupts the lower endpoint. At the end, return <code>low == 0</code>, since <code>high &ge; 0</code> is already guaranteed and so <code>low == 0</code> is precisely the statement that 0 is inside the reachable interval.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "One pass over the string with a couple of increments, a comparison and a <code>Math.max</code> per character. State is two <code>int</code> variables regardless of how many stars the string contains &mdash; no recursion stack, no memo table."
+  },
+  panels: [
+    { id: "s", type: "array", label: 's = "(*))" — pointer marks the character being absorbed' },
+    { id: "range", type: "map", label: "low and high — the two endpoints of the reachable open-paren count" },
+    { id: "reach", type: "map", label: "the actual set of reachable open-paren counts (always a gap-free interval)" }
+  ],
+  steps: [
+    { description: 'Seed low = 0 and high = 0: before reading anything, exactly zero parens are open. Then i=0, character \'(\', which raises both to 1. With no star seen yet the interval is a single point, so there is no ambiguity to track.',
+      panels: {
+        s: { values:["(","*",")",")"], highlight:[0], pointers:[{index:0,label:"i"}] },
+        range: { entries:[{key:"low",value:1},{key:"high",value:1}] },
+        reach: { entries:[{key:"open counts",value:"{1}"}] } } },
+    { description: 'i=1, character \'*\'. This is the only character that widens the interval: low drops to 0 (star read as a closer) while high rises to 2 (star read as an opener). Three readings are now alive at once — star as \')\' leaves 0 open, star as empty leaves 1, star as \'(\' leaves 2.',
+      panels: {
+        s: { values:["(","*",")",")"], highlight:[1], matched:[0], pointers:[{index:1,label:"i"}] },
+        range: { entries:[{key:"low",value:"0 — every star read as )"},{key:"high",value:"2 — every star read as (",matched:true}] },
+        reach: { entries:[{key:"open counts",value:"{0, 1, 2}",matched:true}] } } },
+    { description: 'i=2, character \')\'. It lowers both endpoints: low goes 0 to -1, high goes 2 to 1. Fail-fast check first: high is 1, not negative, so at least one reading of the prefix is still alive and the scan continues.',
+      panels: {
+        s: { values:["(","*",")",")"], highlight:[2], matched:[0,1], pointers:[{index:2,label:"i"}] },
+        range: { entries:[{key:"low",value:"-1 — not a real state"},{key:"high",value:1},{key:"high < 0?",value:"no — survive"}] },
+        reach: { entries:[{key:"open counts",value:"{-1, 0, 1} before pruning"}] } } },
+    { description: 'Still i=2 — now the clamp. low = Math.max(-1, 0) = 0. The reading that produced -1 had the star close a paren that was never opened, which is not a state you can be in; discarding it is the whole point. The honest reachable set is {0, 1}.',
+      panels: {
+        s: { values:["(","*",")",")"], highlight:[2], matched:[0,1], pointers:[{index:2,label:"i"}] },
+        range: { entries:[{key:"low",value:"0 — clamped up from -1",matched:true},{key:"high",value:1}] },
+        reach: { entries:[{key:"open counts",value:"{0, 1}",matched:true}] } } },
+    { description: 'i=3, the last character \')\'. low goes 0 to -1 and high goes 1 to 0. high is 0, still not negative, so the fail-fast passes. Clamp low back to 0, and the interval collapses to the single value {0}.',
+      panels: {
+        s: { values:["(","*",")",")"], highlight:[3], matched:[0,1,2], pointers:[{index:3,label:"i"}] },
+        range: { entries:[{key:"low",value:"0 — clamped up from -1",matched:true},{key:"high",value:0}] },
+        reach: { entries:[{key:"open counts",value:"{0}",matched:true}] } } },
+    { description: 'String consumed. low == 0, so zero open parens is reachable and the answer is true. The witness is the star read as \'(\', giving "(())" — read left to right, every closer has a partner and nothing is left dangling.',
+      panels: {
+        s: { values:["(","*",")",")"], matched:[0,1,2,3] },
+        range: { entries:[{key:"low",value:0,matched:true},{key:"high",value:0},{key:"answer",value:"low == 0 so true",matched:true}] },
+        reach: { entries:[{key:"open counts",value:"{0}",matched:true},{key:"witness reading",value:"star becomes ( so the string reads (())",matched:true}] } } },
+    { description: 'Why the final test is low == 0 and not high == 0. On "(*))" the two happen to coincide, hiding the difference — so switch to "(*)". There the run ends with low = 0 but high = 1, because high is the reading where the star became \'(\' , namely "(()", which really is unbalanced. Checking high would reject a valid string: I ran that variant and it returns false for "(*)" where the real code returns true.',
+      panels: {
+        s: { values:["(","*",")"], matched:[0,1,2] },
+        range: { entries:[{key:"low",value:"0 — star as empty gives ()",matched:true},{key:"high",value:"1 — star as ( so the string reads (() , unbalanced"},{key:"real code (low == 0)",value:"true",matched:true},{key:"buggy (high == 0)",value:"false — wrong"}] },
+        reach: { entries:[{key:"open counts",value:"{0, 1}"},{key:"is 0 in the interval?",value:"yes, so valid",matched:true}] } } },
+    { description: 'And why low must be clamped. Delete Math.max(low, 0) and the code goes wrong both ways. On "(*)" the unclamped low ends at -1 and it answers false, though the string is valid. On "*)((" the unclamped low drifts -1, -2, then the two openers lift it back to exactly 0, so it answers true — but the trailing "((" can never be closed, and the clamped code correctly ends with low = 2 and answers false.',
+      panels: {
+        s: { values:["*",")","(","("], highlight:[2,3], matched:[0,1] },
+        range: { entries:[{key:"clamped low path",value:"0, 0, 1, 2 so final low = 2, answer false",matched:true},{key:"unclamped low path",value:"-1, -2, -1, 0 so final low = 0, answer true — wrong"},{key:"high path",value:"1, 0, 1, 2 — never negative, so no fail-fast"}] },
+        reach: { entries:[{key:"real reachable counts at the end",value:"{2}"},{key:"is 0 in there?",value:"no — the trailing (( is unclosable"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

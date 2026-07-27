@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>125. Gas Station — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "125. Gas Station",
+  category: "Greedy",
+  difficulty: "Medium",
+  statement: "There are n gas stations arranged in a circle. At station i you can pick up <code>gas[i]</code> units of fuel, and driving from station i to the next one burns <code>cost[i]</code> units. Starting with an empty tank at a station of your choice, return the index you must start from to complete the whole loop once, or -1 if no such index exists. In other words, only the per-station surplus <code>gas[i] - cost[i]</code> matters, and you are looking for a rotation of that surplus sequence whose every running prefix stays non-negative.",
+  constraints: [
+    "n == gas.length == cost.length",
+    "1 &le; n &le; 10<sup>5</sup>",
+    "0 &le; gas[i], cost[i] &le; 10<sup>4</sup>",
+    "If a solution exists, the problem guarantees it is unique"
+  ],
+  examples: [
+    { input: "gas = [1,2,3,4,5], cost = [3,4,5,1,2]", output: "3", note: "Surplus is <code>[-2,-2,-2,3,3]</code>, total 0. Starting at 3 the tank reads 3, 6, 4, 2, 0 &mdash; it never dips, and finishing at exactly 0 is expected when the total surplus is 0." },
+    { input: "gas = [2,3,4], cost = [3,4,3]", output: "-1", note: "Surplus is <code>[-1,-1,1]</code> summing to -1. Every start burns the same total, so a negative total rules out all n starts at once, no simulation required." },
+    { input: "gas = [3,1,2,3], cost = [1,4,1,1]", output: "2", note: "Surplus <code>[2,-3,1,2]</code>, total 2. Brute force shows starts 2 <em>and</em> 3 both work here; the algorithm returns the smaller one. Multiple answers are possible whenever the total surplus is strictly positive." },
+    { input: "gas = [2], cost = [2]", output: "0", note: "A single station that exactly breaks even. Total surplus 0, the tank never goes below zero, and index 0 is returned &mdash; break-even is success, only a dip <em>below</em> zero is failure." }
+  ],
+  edgeCases: [
+    { case: "Deleting the total-surplus guard", handling: "The real trap: without it the second loop still returns something, and that something is wrong. Verified by running the guard-free variant on <code>gas = [2,3,4], cost = [3,4,3]</code> &mdash; it returns <strong>2</strong>, but brute force confirms <em>no</em> valid start exists there. The one-pass loop only ever answers the question &ldquo;<em>if</em> an answer exists, which index is it?&rdquo;, so the feasibility test has to happen separately." },
+    { case: "Break-even, total surplus exactly 0", handling: "<code>totalSurplus &lt; 0</code> is a strict comparison, so a total of exactly 0 proceeds to the search &mdash; correctly, since the tank is allowed to touch 0. That is the headline example: total 0, answer 3, and the tank lands on exactly 0 at the finish line. With <code>gas = [0,0,0], cost = [0,0,0]</code> the answer is 0." },
+    { case: "A dip at the very last station, which would make <code>start = n</code>", handling: "It looks like <code>start = i + 1</code> could produce an out-of-range index, but it cannot once <code>totalSurplus &ge; 0</code>: a dip at the final station means the run from the last candidate to the end is negative, and every earlier segment was negative too (that is why the candidate moved), so the total would have to be negative &mdash; contradiction. Confirmed empirically over 200,000 random gas/cost arrays: <code>start == n</code> never occurred, and the returned index was always a genuinely valid start." },
+    { case: "Assuming the valid start is always unique", handling: "It is guaranteed by the problem statement, and it is automatic when the total surplus is exactly 0, but it is <em>not</em> a mathematical fact for arbitrary input. With a strictly positive total there is often slack: <code>gas = [4,3], cost = [0,1]</code> makes both 0 and 1 valid, and <code>gas = [3,1,2,3], cost = [1,4,1,1]</code> makes 2 and 3 valid. Random testing over 300,000 arrays shows this code always returns the <em>smallest</em> valid start, which is a stronger and more useful property than the comment's claim of uniqueness." },
+    { case: "Fuel picked up before the dip is not carried over", handling: "When the tank dips, the code sets <code>tank = 0</code> rather than keeping the leftover. That is deliberate: the new candidate start <code>i + 1</code> begins with an empty tank by definition, so any surplus accumulated earlier belongs to a route that has already been ruled out. Keeping it would let a doomed prefix subsidise a later start and could return an index that fails in a real simulation." }
+  ],
+  keyInsight: "Reduce each station to its surplus <code>gas[i] - cost[i]</code>; the whole problem is then about running prefix sums of a circular sequence. Two facts make a single left-to-right pass sufficient. First, feasibility is global: any full circuit visits every station exactly once, so every start burns the same total &mdash; if the total surplus is negative no start can work, and if it is non-negative some start must. Second, and this is the non-obvious half: if the tank dips below zero at station i while starting from candidate c, then <em>every</em> start from c through i is doomed, not just c &mdash; for any k in that range the run from c to k-1 was non-negative (no dip happened there), so the run from k to i is at least as negative as the run from c to i, which is already below zero. That is the exchange argument: the whole failed window can be discarded in one move, the next candidate is i + 1 with a fresh tank, and no possible start is ever skipped.",
+  bruteForce: {
+    approach: "Try each of the n starting stations and simulate the full circle from it with a modular index, bailing out as soon as the tank goes negative; return the first start that survives.",
+    complexity: "O(n<sup>2</sup>) time, O(1) space &mdash; at n = 10<sup>5</sup> that is up to 10<sup>10</sup> station visits. The redundancy is glaring: when a start fails at station i, the brute force still re-simulates all the intermediate starts that the greedy argument proves are hopeless."
+  },
+  approach: "First sum <code>gas[i] - cost[i]</code> over all stations; if that total is negative, return -1 immediately, because no rotation can survive a circuit that consumes more than it supplies. Otherwise scan once with two variables: <code>start</code>, the current candidate, and <code>tank</code>, the running fuel level since that candidate. Add each station's surplus to <code>tank</code>, and whenever it drops below zero, move <code>start</code> to <code>i + 1</code> and reset <code>tank</code> to 0. The invariant is that at every moment, <code>tank</code> equals the fuel you would have on arriving at station i + 1 having begun empty at <code>start</code>, and every index before <code>start</code> has been proved unable to complete the loop. Because the total surplus is non-negative, the final candidate is guaranteed both to be in range and to survive the wrap-around, so it can be returned without a verification pass. Both loops can be fused into one if you accumulate the total surplus alongside the tank, at the cost of some clarity.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Two independent linear passes, so 2n additions and n comparisons in total, with no allocation beyond a couple of <code>int</code>s. The totals are safe in <code>int</code>: n = 10<sup>5</sup> stations with surpluses bounded by 10<sup>4</sup> keeps every partial sum within &plusmn;10<sup>9</sup>, comfortably inside <code>Integer.MAX_VALUE</code>."
+  },
+  panels: [
+    { id: "surplus", type: "bars", label: "surplus = gas[i] - cost[i] for gas = [1,2,3,4,5], cost = [3,4,5,1,2] — negative bars bottom out as stubs, so read the number below" },
+    { id: "state", type: "map", label: "tank and candidate start" }
+  ],
+  steps: [
+    { description: 'Collapse the two arrays into one: surplus[i] = gas[i] - cost[i] gives [-2, -2, -2, 3, 3]. Its total is 0, and since 0 is not negative the guard totalSurplus < 0 does not fire — some starting station must work. That settles feasibility globally, before any station is simulated.',
+      panels: {
+        surplus: { values:[-2,-2,-2,3,3] },
+        state: { entries:[{key:"total surplus",value:"0 (not negative, so an answer exists)",matched:true},{key:"start",value:0},{key:"tank",value:0}] } } },
+    { description: 'i=0: tank = 0 + (-2) = -2, which is below zero. Station 0 cannot even reach station 1 on an empty tank, so it is eliminated. Move the candidate to start = 1 and reset the tank to 0 — the new candidate begins empty by definition, so there is no leftover fuel to carry over.',
+      panels: {
+        surplus: { values:[-2,-2,-2,3,3], pointers:[{index:0,label:"i"}], highlight:[0] },
+        state: { entries:[{key:"i",value:0},{key:"tank",value:"-2 → dip"},{key:"start",value:"0 → 1",matched:true},{key:"tank after reset",value:0}] } } },
+    { description: 'i=1: tank = 0 + (-2) = -2, dipping again. Same conclusion, same move: start becomes 2 and the tank resets. Each dip here happens after a single station, so the doomed window is just one index wide this time.',
+      panels: {
+        surplus: { values:[-2,-2,-2,3,3], pointers:[{index:1,label:"i"}], highlight:[1] },
+        state: { entries:[{key:"i",value:1},{key:"tank",value:"-2 → dip"},{key:"start",value:"1 → 2",matched:true},{key:"tank after reset",value:0}] } } },
+    { description: 'i=2: tank = -2 once more, so start moves to 3 and the tank resets. Three stations have now been eliminated in three constant-time steps — the brute force would have simulated three entire circuits to learn the same thing.',
+      panels: {
+        surplus: { values:[-2,-2,-2,3,3], pointers:[{index:2,label:"i"}], highlight:[2] },
+        state: { entries:[{key:"i",value:2},{key:"tank",value:"-2 → dip"},{key:"start",value:"2 → 3",matched:true},{key:"tank after reset",value:0}] } } },
+    { description: 'i=3: tank = 0 + 3 = 3, comfortably above zero, so nothing happens — no dip, no candidate change. This is the first station where the candidate survives a step, and start stays at 3.',
+      panels: {
+        surplus: { values:[-2,-2,-2,3,3], pointers:[{index:3,label:"i"}], highlight:[3], matched:[3] },
+        state: { entries:[{key:"i",value:3},{key:"tank",value:3},{key:"start",value:3,matched:true}] } } },
+    { description: 'i=4: tank = 3 + 3 = 6, still healthy. The loop ends and start = 3 is returned without any verification lap, because a non-negative total surplus guarantees the surviving candidate also clears the wrap-around. Sanity check from station 3: the tank reads 3, 6, 4, 2, 0 — never negative, and exactly 0 at the finish, as a total surplus of 0 demands.',
+      panels: {
+        surplus: { values:[-2,-2,-2,3,3], pointers:[{index:4,label:"i"}], highlight:[4], matched:[3,4] },
+        state: { entries:[{key:"i",value:4},{key:"tank",value:6},{key:"start",value:"3  ← answer",matched:true}] } } },
+    { description: 'Now the non-obvious half of the argument, on gas = [3,1,2,3], cost = [1,4,1,1] with surplus [2, -3, 1, 2]. The tank goes 2, then -1 at i=1, so the candidate jumps from 0 straight to 2 — skipping index 1 entirely. That skip is justified, and verified: starting at 0 really does fail (tank 2 then -1 at station 1), and starting at 1 fails even harder (-3 immediately). In general the run from start to k-1 was non-negative, so the run from k to i can only be worse than the already-negative run from start to i.',
+      panels: {
+        surplus: { values:[2,-3,1,2], pointers:[{index:1,label:"dip at i"}], highlight:[0,1], matched:[2] },
+        state: { entries:[{key:"tank at i=0",value:2},{key:"tank at i=1",value:"-1 → dip"},{key:"start 0 simulated",value:"fails at station 1"},{key:"start 1 simulated",value:"fails at station 1"},{key:"next candidate",value:"i+1 = 2",matched:true}] } } },
+    { description: 'The trap, executed. On gas = [2,3,4], cost = [3,4,3] the surplus is [-1, -1, 1] with total -1, so the real code returns -1 straight away. Delete the guard and the identical one-pass loop instead returns 2: it dips at i=0 and i=1, lands on candidate 2, and never learns that station 2 cannot survive the wrap-around. Brute force confirms no valid start exists at all, so that 2 is pure fiction.',
+      panels: {
+        surplus: { values:[-1,-1,1], pointers:[{index:2,label:"bogus"}], highlight:[2] },
+        state: { entries:[{key:"total surplus",value:"-1 → return -1",matched:true},{key:"guard deleted",value:"returns 2 (wrong)"},{key:"brute force valid starts",value:"none"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

@@ -174,21 +174,21 @@ Status values: `todo`, `java-done`, `html-done`, `done`.
 
 | # | Problem | Java | HTML | Status |
 |---|---|---|---|---|
-| 121 | Regular Expression Matching | `RegularExpressionMatching.java` | `regular-expression-matching.html` | todo |
-| 122 | Maximum Subarray | `MaximumSubarray.java` | `maximum-subarray.html` | todo |
-| 123 | Jump Game | `JumpGame.java` | `jump-game.html` | todo |
-| 124 | Jump Game II | `JumpGameII.java` | `jump-game-ii.html` | todo |
-| 125 | Gas Station | `GasStation.java` | `gas-station.html` | todo |
-| 126 | Hand of Straights | `HandOfStraights.java` | `hand-of-straights.html` | todo |
-| 127 | Merge Triplets to Form Target Triplet | `MergeTriplets.java` | `merge-triplets-to-form-target-triplet.html` | todo |
-| 128 | Partition Labels | `PartitionLabels.java` | `partition-labels.html` | todo |
-| 129 | Valid Parenthesis String | `ValidParenthesisString.java` | `valid-parenthesis-string.html` | todo |
-| 130 | Insert Interval | `InsertInterval.java` | `insert-interval.html` | todo |
-| 131 | Merge Intervals | `MergeIntervals.java` | `merge-intervals.html` | todo |
-| 132 | Non Overlapping Intervals | `NonOverlappingIntervals.java` | `non-overlapping-intervals.html` | todo |
-| 133 | Meeting Rooms | `MeetingRooms.java` | `meeting-rooms.html` | todo |
-| 134 | Meeting Rooms II | `MeetingRoomsII.java` | `meeting-rooms-ii.html` | todo |
-| 135 | Minimum Interval to Include Each Query | `MinIntervalIncludeQuery.java` | `minimum-interval-to-include-each-query.html` | todo |
+| 121 | Regular Expression Matching | `RegularExpressionMatching.java` | `regular-expression-matching.html` | done |
+| 122 | Maximum Subarray | `MaximumSubarray.java` | `maximum-subarray.html` | done |
+| 123 | Jump Game | `JumpGame.java` | `jump-game.html` | done |
+| 124 | Jump Game II | `JumpGameII.java` | `jump-game-ii.html` | done |
+| 125 | Gas Station | `GasStation.java` | `gas-station.html` | done |
+| 126 | Hand of Straights | `HandOfStraights.java` | `hand-of-straights.html` | done |
+| 127 | Merge Triplets to Form Target Triplet | `MergeTriplets.java` | `merge-triplets-to-form-target-triplet.html` | done |
+| 128 | Partition Labels | `PartitionLabels.java` | `partition-labels.html` | done |
+| 129 | Valid Parenthesis String | `ValidParenthesisString.java` | `valid-parenthesis-string.html` | done |
+| 130 | Insert Interval | `InsertInterval.java` | `insert-interval.html` | done |
+| 131 | Merge Intervals | `MergeIntervals.java` | `merge-intervals.html` | done |
+| 132 | Non Overlapping Intervals | `NonOverlappingIntervals.java` | `non-overlapping-intervals.html` | done |
+| 133 | Meeting Rooms | `MeetingRooms.java` | `meeting-rooms.html` | done |
+| 134 | Meeting Rooms II | `MeetingRoomsII.java` | `meeting-rooms-ii.html` | done |
+| 135 | Minimum Interval to Include Each Query | `MinIntervalIncludeQuery.java` | `minimum-interval-to-include-each-query.html` | done |
 
 ## Day 10 (src/day10/, docs/day10/)
 

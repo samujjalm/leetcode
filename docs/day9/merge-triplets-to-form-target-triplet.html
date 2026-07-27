@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>127. Merge Triplets to Form Target Triplet — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "127. Merge Triplets to Form Target Triplet",
+  category: "Greedy",
+  difficulty: "Medium",
+  statement: "You have a list of triplets and a <code>target</code> triplet. A merge picks two triplets and replaces one of them with the element-wise <em>maximum</em> of the pair; you may merge as many times as you like. Decide whether <code>target</code> can end up in the list. In other words, is there a subset of triplets whose position-by-position maximum is exactly the target?",
+  constraints: [
+    "1 &le; triplets.length &le; 10<sup>5</sup>",
+    "triplets[i].length == target.length == 3",
+    "1 &le; triplets[i][j], target[j] &le; 1000"
+  ],
+  examples: [
+    { input: "triplets = [[2,5,3],[1,8,4],[1,7,5]], target = [2,7,5]", output: "true", note: "[1,8,4] is poison &mdash; its 8 exceeds the target's 7 and no later merge can pull a value back down. The other two survive: max([2,5,3], [1,7,5]) = [2,7,5] exactly." },
+    { input: "triplets = [[3,4,5],[4,5,6]], target = [3,2,5]", output: "false", note: "Both rows are poison (4 &gt; 2 in the first, 4 &gt; 3 in the second), so <code>found</code> stays [false, false, false]. With nothing usable there is no merge to even attempt." },
+    { input: "triplets = [[3,2,9],[1,1,5]], target = [3,2,5]", output: "false", note: "The cruel case. [3,2,9] would hand you positions 0 <em>and</em> 1 for free, but its 9 &gt; 5 poisons the whole row. Only [1,1,5] survives, supplying position 2 alone, so <code>found</code> ends as [false, false, true]." },
+    { input: "triplets = [[2,7,5]], target = [2,7,5]", output: "true", note: "A row that already equals the target needs no merging at all &mdash; one pass over that single row sets all three flags, and merging is optional, not mandatory." }
+  ],
+  edgeCases: [
+    { case: "Every triplet is poison", handling: "<code>found</code> is never written to and stays <code>[false, false, false]</code>, so the final <code>&amp;&amp;</code> returns false. This is the right answer, not a missed case: if no row can be used at all, the only reachable merges are among rows that already overshoot, and overshoot is permanent." },
+    { case: "A triplet already equal to the target", handling: "It passes the poison filter (nothing exceeds), and all three <code>t[i] == target[i]</code> tests fire on that single row, so <code>found</code> becomes all true after one iteration. Verified: <code>mergeTriplets([[2,7,5]], [2,7,5])</code> returns true." },
+    { case: "A usable triplet that matches nothing", handling: "A row like [1,1,1] against target [2,7,5] survives the filter but sets no flag, because the loop only marks a position on <code>t[i] == target[i]</code> &mdash; being merely <em>below</em> target is not enough. That is correct: max never raises a value to the target on its own, some row has to already hold it." },
+    { case: "Dropping the poison filter", handling: "The trap that silently passes the obvious tests. I ran the variant with the <code>continue</code> removed: on <code>[[3,2,9],[1,1,5]]</code> with target <code>[3,2,5]</code> it returns <code>true</code> where the real answer is <code>false</code>, because it happily credits positions 0 and 1 to the poisoned [3,2,9]. Note that the same bug is <em>invisible</em> on example 1 &mdash; both the correct and buggy versions return <code>true</code> there, since [1,8,4] has no exact match at any position anyway. A test suite built only from example 1 would never catch it." },
+    { case: "Believing you must search for the right subset", handling: "The conceptual trap. Merging is monotone (a value only ever goes up) and order-independent (max is associative and commutative), so merging <em>all</em> non-poison rows is never worse than merging some of them &mdash; extra rows can only fill positions, never overshoot, because they were already verified &le; target everywhere. So there is nothing to choose: no subsets, no DP, no backtracking. One linear pass with three booleans." }
+  ],
+  keyInsight: "A merge can only ever push values up, so once a triplet holds a value above the target at any position, that excess is permanent &mdash; every triplet it touches inherits it. That makes such rows poison: discard them outright and never look back. Among the rows that survive, every value is already &le; the corresponding target value, so merging all of them together is completely safe &mdash; the result can never overshoot &mdash; and the merged value at position i is just the largest value any survivor holds there. The greedy choice is therefore not a choice at all: take every survivor, and the answer is simply whether each of the three target values is <em>attained exactly</em> by at least one survivor.",
+  bruteForce: {
+    approach: "Try every subset of the triplets, compute the element-wise maximum of each subset, and check whether any equals the target. Or, equivalently, simulate the merge operation as a search over sequences of pairwise merges.",
+    complexity: "O(2<sup>n</sup> &middot; 3) for the subset enumeration &mdash; hopeless at n = 10<sup>5</sup>. The search over merge <em>sequences</em> is worse still. Both collapse to O(n) once you notice that merging is monotone and order-independent, so the single best subset is always \"everything that isn't poison\"."
+  },
+  approach: "Keep three booleans, <code>found[0..2]</code>, meaning \"some usable triplet already holds exactly target[i] at position i\". Sweep the triplets once. If a row exceeds the target at <em>any</em> of the three positions, skip it entirely with <code>continue</code> &mdash; the invariant is that a merged value is a maximum, so an over-target value can never be reduced, and any merge involving that row is contaminated forever. Otherwise the row is within budget everywhere, so merging it in is harmless; for each position where it hits the target value exactly, set that flag. Because every survivor is safe to include, the maximal merge is simply \"all survivors\", and the answer is <code>found[0] &amp;&amp; found[1] &amp;&amp; found[2]</code> &mdash; each of the three target values must be supplied by someone.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "One pass over the n triplets doing a fixed three comparisons for the poison test and three more for the match test. The only state is a three-element boolean array, which is constant size regardless of input."
+  },
+  panels: [
+    { id: "trips", type: "array", label: "triplets — highlighted row is being inspected, matched rows contributed a target value" },
+    { id: "status", type: "map", label: "verdict per row against target [2,7,5]" },
+    { id: "found", type: "map", label: "found[] — is each target position supplied by some usable row?" }
+  ],
+  steps: [
+    { description: "target = [2,7,5]. Because merging only takes maximums, any row holding a value above 2, 7 or 5 at the matching position is unusable forever. Start with all three found flags false and nothing judged yet.",
+      panels: {
+        trips: { values:["[2,5,3]","[1,8,4]","[1,7,5]"] },
+        status: { entries:[{key:"[2,5,3]",value:"not judged"},{key:"[1,8,4]",value:"not judged"},{key:"[1,7,5]",value:"not judged"}] },
+        found: { entries:[{key:"pos 0 (needs 2)",value:false},{key:"pos 1 (needs 7)",value:false},{key:"pos 2 (needs 5)",value:false}] } } },
+    { description: "Row 0 = [2,5,3]. Poison test: 2 is at most 2, 5 is at most 7, 3 is at most 5 — every value is inside budget, so this row is usable. Merging it in can never push any position over target.",
+      panels: {
+        trips: { values:["[2,5,3]","[1,8,4]","[1,7,5]"], highlight:[0] },
+        status: { entries:[{key:"[2,5,3]",value:"usable — 2 <= 2, 5 <= 7, 3 <= 5",matched:true},{key:"[1,8,4]",value:"not judged"},{key:"[1,7,5]",value:"not judged"}] },
+        found: { entries:[{key:"pos 0 (needs 2)",value:false},{key:"pos 1 (needs 7)",value:false},{key:"pos 2 (needs 5)",value:false}] } } },
+    { description: "Still row 0 — now the exact-match test. Position 0 holds 2 and the target wants 2, so found[0] becomes true. Positions 1 and 2 hold 5 and 3, which are below target; being below contributes nothing, because max can only be lifted by a row that already holds the value.",
+      panels: {
+        trips: { values:["[2,5,3]","[1,8,4]","[1,7,5]"], highlight:[0], matched:[0] },
+        status: { entries:[{key:"[2,5,3]",value:"usable — supplies pos 0",matched:true},{key:"[1,8,4]",value:"not judged"},{key:"[1,7,5]",value:"not judged"}] },
+        found: { entries:[{key:"pos 0 (needs 2)",value:true,matched:true},{key:"pos 1 (needs 7)",value:false},{key:"pos 2 (needs 5)",value:false}] } } },
+    { description: "Row 1 = [1,8,4]. Position 1 holds 8 but the target only allows 7. Poison. Skip the whole row with continue — not just position 1. Once 8 enters a merge, that position stays at least 8 no matter what else is merged in, so the row is unusable in its entirety.",
+      panels: {
+        trips: { values:["[2,5,3]","[1,8,4]","[1,7,5]"], highlight:[1], matched:[0] },
+        status: { entries:[{key:"[2,5,3]",value:"usable — supplies pos 0",matched:true},{key:"[1,8,4]",value:"POISON — 8 > 7 at pos 1"},{key:"[1,7,5]",value:"not judged"}] },
+        found: { entries:[{key:"pos 0 (needs 2)",value:true,matched:true},{key:"pos 1 (needs 7)",value:false},{key:"pos 2 (needs 5)",value:false}] } } },
+    { description: "Row 2 = [1,7,5]. Poison test: 1 is at most 2, 7 is at most 7, 5 is at most 5 — all inside budget, including two values sitting exactly on the ceiling. Usable.",
+      panels: {
+        trips: { values:["[2,5,3]","[1,8,4]","[1,7,5]"], highlight:[2], matched:[0] },
+        status: { entries:[{key:"[2,5,3]",value:"usable — supplies pos 0",matched:true},{key:"[1,8,4]",value:"POISON — 8 > 7 at pos 1"},{key:"[1,7,5]",value:"usable — 1 <= 2, 7 <= 7, 5 <= 5",matched:true}] },
+        found: { entries:[{key:"pos 0 (needs 2)",value:true,matched:true},{key:"pos 1 (needs 7)",value:false},{key:"pos 2 (needs 5)",value:false}] } } },
+    { description: "Still row 2 — exact-match test. Position 1 holds 7 == 7, so found[1] becomes true. Position 2 holds 5 == 5, so found[2] becomes true. Position 0 holds 1, below the target's 2, so no contribution there.",
+      panels: {
+        trips: { values:["[2,5,3]","[1,8,4]","[1,7,5]"], highlight:[2], matched:[0,2] },
+        status: { entries:[{key:"[2,5,3]",value:"usable — supplies pos 0",matched:true},{key:"[1,8,4]",value:"POISON — 8 > 7 at pos 1"},{key:"[1,7,5]",value:"usable — supplies pos 1 and pos 2",matched:true}] },
+        found: { entries:[{key:"pos 0 (needs 2)",value:true,matched:true},{key:"pos 1 (needs 7)",value:true,matched:true},{key:"pos 2 (needs 5)",value:true,matched:true}] } } },
+    { description: "Sweep over. All three flags are true, so return true. Concretely, merging the two survivors gives [max(2,1), max(5,7), max(3,5)] = [2,7,5] — the target, hit exactly. Notice the algorithm never had to decide which pair to merge.",
+      panels: {
+        trips: { values:["[2,5,3]","[1,8,4]","[1,7,5]"], matched:[0,2] },
+        status: { entries:[{key:"merge of survivors",value:"[2,7,5] — equals target",matched:true}] },
+        found: { entries:[{key:"pos 0",value:true,matched:true},{key:"pos 1",value:true,matched:true},{key:"pos 2",value:true,matched:true},{key:"answer",value:"true",matched:true}] } } },
+    { description: "Contrast: triplets = [[3,2,9],[1,1,5]] with target = [3,2,5], verified to be false. [3,2,9] looks generous — it holds 3 and 2 exactly, which would supply two positions at once — but its 9 exceeds the target's 5, so it is poison and is discarded whole. Only [1,1,5] survives, supplying position 2 alone, so found = [false, false, true] and the answer is false. Delete the poison filter and this exact input wrongly returns true.",
+      panels: {
+        trips: { values:["[3,2,9]","[1,1,5]"], highlight:[0], matched:[1] },
+        status: { entries:[{key:"[3,2,9]",value:"POISON — 9 > 5 at pos 2, so its 3 and 2 are unreachable"},{key:"[1,1,5]",value:"usable — supplies pos 2 only",matched:true}] },
+        found: { entries:[{key:"pos 0 (needs 3)",value:false},{key:"pos 1 (needs 2)",value:false},{key:"pos 2 (needs 5)",value:true,matched:true},{key:"answer",value:"false"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

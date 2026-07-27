@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>134. Meeting Rooms II — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "134. Meeting Rooms II",
+  category: "Intervals",
+  difficulty: "Medium",
+  statement: "Given a list of meeting time intervals <code>[start, end]</code>, return the minimum number of rooms needed to hold them all. In other words, find the largest number of meetings that are ever running <em>at the same instant</em> &mdash; that peak is exactly how many rooms you must book. A meeting that starts the moment another ends can reuse its room.",
+  constraints: [
+    "0 &le; intervals.length &le; 10<sup>4</sup> &mdash; an empty list needs 0 rooms, which the loop condition <code>s &lt; n</code> produces without any guard",
+    "intervals[i].length == 2 and start<sub>i</sub> &le; end<sub>i</sub>",
+    "The input is not assumed sorted &mdash; each of the two extracted arrays is sorted independently"
+  ],
+  examples: [
+    { input: "intervals = [[0,30],[5,10],[15,20]]", output: "2", note: "0&ndash;30 occupies a room all day. 5&ndash;10 needs a second one. By 15 the 5&ndash;10 meeting has ended, so 15&ndash;20 reuses that room rather than opening a third &mdash; the peak is 2." },
+    { input: "intervals = [[7,10],[2,4]]", output: "1", note: "2&ndash;4 is done before 7&ndash;10 begins, so one room serves both. The unsorted input costs nothing here: <code>starts</code> becomes [2,7] and <code>ends</code> becomes [4,10] because each array is sorted on its own." },
+    { input: "intervals = [[1,2],[2,3]]", output: "1", note: "The sweep test is the strict <code>starts[s] &lt; ends[e]</code>, and 2 &lt; 2 is false, so the room is freed <em>before</em> the second meeting is admitted. Using <code>&lt;=</code> here would answer 2." },
+    { input: "intervals = [[1,5],[2,6],[3,7]]", output: "3", note: "At time 3 all three are simultaneously live, so no reuse is possible and every meeting needs its own room. The sweep opens three rooms before any end is reached." }
+  ],
+  edgeCases: [
+    { case: "Back-to-back meetings, e.g. [[1,2],[2,3]]", handling: "The real trap. <code>starts[s] &lt; ends[e]</code> is strict, so when a start ties with an end the <code>else</code> branch runs first and the room is recycled. Running the <code>&lt;=</code> variant on <code>[[1,2],[2,3]]</code> returns <strong>2</strong> instead of <strong>1</strong> &mdash; it books a second room for a meeting that could have walked into the one just vacated. On <code>[[0,30],[5,10],[15,20]]</code> the same bug is invisible: both versions print 2, so the tie is the only input that exposes it." },
+    { case: "The else branch does not advance s", handling: "When a room frees up, only <code>rooms--</code> and <code>e++</code> happen &mdash; <code>s</code> stays put, so the very same start is re-tested against the <em>next</em> end. That is what let 15 free one room and then still open one in the trace. Advancing <code>s</code> there would silently skip a meeting." },
+    { case: "Empty input", handling: "<code>n = 0</code>, so <code>while (s &lt; n)</code> is false on the first evaluation and the method returns <code>maxRooms</code> = 0. Crucially <code>ends[e]</code> is never read &mdash; had the loop been written as a do-while or guarded on <code>e</code>, an empty array would throw." },
+    { case: "Does e ever run off the end of ends[]?", handling: "No, and no bounds check is needed. The invariant is <code>rooms == s - e</code> and <code>rooms</code> never goes negative, so <code>e &le; s &lt; n</code> at every read of <code>ends[e]</code>. Fuzzing 200,000 random inputs confirmed it: <code>rooms</code> never dipped below 0 and <code>e</code> never exceeded <code>s</code>. The result also matched an independent sweep-line reference on every case." },
+    { case: "Returning rooms instead of maxRooms", handling: "<code>rooms</code> is the <em>current</em> occupancy and its final value is meaningless &mdash; in the featured trace it ends at 2 only by coincidence, and on <code>[[7,10],[2,4]]</code> it dips to 0 mid-sweep. The answer is the high-water mark, so <code>maxRooms = Math.max(maxRooms, rooms)</code> is taken in the open branch (the only place <code>rooms</code> can rise) and that is what gets returned." }
+  ],
+  keyInsight: "The elegant move is to throw the pairing away: pull all the starts into one array and all the ends into another, then sort each <strong>independently</strong>. Which end belongs to which start stops mattering, because the question &quot;how many rooms?&quot; only asks how many meetings are open at once &mdash; and that is pure counting over a timeline of events. Two pointers then sweep those event lists in time order: a start that lands before the earliest unmatched end means one more meeting opened while others were still running, so occupancy rises; otherwise a room frees first, so occupancy falls. The peak occupancy the sweep ever sees is the answer.",
+  bruteForce: {
+    approach: "Note that occupancy only ever rises at a start time, so the peak must occur at one of them. For each interval i, scan every interval j and count those with <code>start[j] &lt;= start[i] &lt; end[j]</code>; the largest count over all i is the number of rooms.",
+    complexity: "O(n<sup>2</sup>) time, O(1) space. It is correct and needs no sorting, but it recomputes the whole occupancy from scratch at every start time. Sorting the two event lists once lets a single sweep maintain that occupancy incrementally, dropping it to O(n log n)."
+  },
+  approach: "Copy the starts into one array and the ends into another, then sort both. Sweep with two pointers, <code>s</code> over starts and <code>e</code> over ends, keeping <code>rooms</code> as the current occupancy and <code>maxRooms</code> as the peak. On each turn, if <code>starts[s] &lt; ends[e]</code> the next event in time is a meeting beginning while at least one other is still live, so increment <code>rooms</code>, advance <code>s</code>, and refresh the peak. Otherwise the next event is a meeting finishing, so decrement <code>rooms</code> and advance <code>e</code> only &mdash; leaving <code>s</code> alone so the pending start is re-tested against the next end. The loop condition is <code>s &lt; n</code> and nothing else: once every start has been processed, occupancy can only fall, so no later event can raise the peak. The invariant is that <code>rooms</code> always equals <code>s - e</code>, the number of meetings begun but not yet ended, which is exactly the occupancy at the moment the sweep has reached.",
+  complexity: {
+    time: "O(n log n)",
+    space: "O(n)",
+    explanation: "Two sorts of n primitives dominate; the sweep itself is O(n) because every turn advances either <code>s</code> or <code>e</code> and neither ever moves backwards. Space is the two extracted arrays &mdash; O(n) &mdash; and the original input is left untouched, since only its numbers were copied out."
+  },
+  panels: [
+    { id: "starts", type: "array", label: "starts, sorted — pointer s" },
+    { id: "ends", type: "array", label: "ends, sorted — pointer e" },
+    { id: "state", type: "map", label: "occupancy" }
+  ],
+  steps: [
+    { description: "Input [[0,30],[5,10],[15,20]]. Pull the starts out as [0,5,15] and the ends as [30,10,20], then sort each separately: starts [0,5,15], ends [10,20,30]. Notice 10 is now first among the ends even though it belonged to the second meeting — the pairing is gone on purpose.",
+      panels: {
+        starts: { values: [0, 5, 15] },
+        ends: { values: [10, 20, 30] },
+        state: { entries: [{ key: "rooms", value: 0 }, { key: "maxRooms", value: 0 }, { key: "s", value: 0 }, { key: "e", value: 0 }] } } },
+    { description: "starts[0]=0 versus ends[0]=10. Is 0 < 10? Yes — a meeting begins before anything has finished, so open a room: rooms=1, maxRooms=1, s advances to 1.",
+      panels: {
+        starts: { values: [0, 5, 15], matched: [0], highlight: [0], pointers: [{ index: 0, label: "s" }] },
+        ends: { values: [10, 20, 30], highlight: [0], pointers: [{ index: 0, label: "e" }] },
+        state: { entries: [{ key: "0 < 10", value: "open a room" }, { key: "rooms", value: 1 }, { key: "maxRooms", value: 1, matched: true }] } } },
+    { description: "starts[1]=5 versus ends[0]=10 — still the same earliest end. 5 < 10, so a second meeting starts while the first is running: rooms=2, maxRooms=2, s advances to 2.",
+      panels: {
+        starts: { values: [0, 5, 15], matched: [0], highlight: [1], pointers: [{ index: 1, label: "s" }] },
+        ends: { values: [10, 20, 30], highlight: [0], pointers: [{ index: 0, label: "e" }] },
+        state: { entries: [{ key: "5 < 10", value: "open a room" }, { key: "rooms", value: 2 }, { key: "maxRooms", value: 2, matched: true }] } } },
+    { description: "starts[2]=15 versus ends[0]=10. Now 15 < 10 is false, so the next event in time is an ending: rooms drops to 1 and e advances to 1. Note s does NOT move — the meeting starting at 15 has not been placed yet.",
+      panels: {
+        starts: { values: [0, 5, 15], matched: [0, 1], highlight: [2], pointers: [{ index: 2, label: "s (held)" }] },
+        ends: { values: [10, 20, 30], matched: [0], pointers: [{ index: 1, label: "e" }] },
+        state: { entries: [{ key: "15 >= 10", value: "free a room" }, { key: "rooms", value: 1 }, { key: "maxRooms", value: 2 }] } } },
+    { description: "The held start is re-tested against the new earliest end: starts[2]=15 versus ends[1]=20. 15 < 20, so open a room — and it is the room just vacated at time 10. rooms=2, maxRooms stays 2, s advances to 3.",
+      panels: {
+        starts: { values: [0, 5, 15], matched: [0, 1, 2], highlight: [2], pointers: [{ index: 2, label: "s" }] },
+        ends: { values: [10, 20, 30], matched: [0], highlight: [1], pointers: [{ index: 1, label: "e" }] },
+        state: { entries: [{ key: "15 < 20", value: "reuse the freed room" }, { key: "rooms", value: 2 }, { key: "maxRooms", value: 2, matched: true }] } } },
+    { description: "s has reached 3 = n, so the loop exits. Two ends (20 and 30) were never consumed and that is fine: with no starts left, occupancy can only fall, so the peak is already known. Answer: maxRooms = 2.",
+      panels: {
+        starts: { values: [0, 5, 15], matched: [0, 1, 2] },
+        ends: { values: [10, 20, 30], matched: [0], highlight: [1, 2] },
+        state: { entries: [{ key: "s", value: "3 — past the end" }, { key: "rooms", value: "2 (irrelevant)" }, { key: "answer", value: "maxRooms = 2", matched: true }] } } },
+    { description: "Back-to-back case [[1,2],[2,3]]: starts [1,2], ends [2,3]. First, 1 < 2 opens a room (rooms=1, max=1). Then starts[1]=2 versus ends[0]=2 — 2 < 2 is false, so the room is freed (rooms=0, e=1). Finally 2 < 3 opens a room again (rooms=1, max=1). Answer: 1 room, reused.",
+      panels: {
+        starts: { values: [1, 2], matched: [0, 1], pointers: [{ index: 1, label: "s" }] },
+        ends: { values: [2, 3], matched: [0], highlight: [1], pointers: [{ index: 1, label: "e" }] },
+        state: { entries: [{ key: "2 < 2", value: "false → free first" }, { key: "rooms", value: 1 }, { key: "answer", value: 1, matched: true }] } } },
+    { description: "Swap the strict < for <= and the tie flips: 1 <= 2 opens a room, then 2 <= 2 also opens a room, so rooms hits 2 and the variant returns 2. That was run and it does print 2. The correct answers are 2, 1, 1 and 3 for the four examples — and 2 for the featured trace.",
+      panels: {
+        starts: { values: [1, 2], highlight: [0, 1] },
+        ends: { values: [2, 3], highlight: [0] },
+        state: { entries: [{ key: "2 <= 2 (buggy)", value: "open → rooms 2" }, { key: "2 < 2 (correct)", value: "free → rooms 1", matched: true }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

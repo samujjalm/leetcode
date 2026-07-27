@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>123. Jump Game — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "123. Jump Game",
+  category: "Greedy",
+  difficulty: "Medium",
+  statement: "You start at index 0 of an array where <code>nums[i]</code> is the <em>maximum</em> jump length from index i &mdash; you may jump any distance from 1 up to that value. Return whether the last index is reachable. In other words, the numbers are budgets rather than exact distances, and the only question is reachability, not how many jumps it takes.",
+  constraints: [
+    "1 &le; nums.length &le; 10<sup>4</sup>",
+    "0 &le; nums[i] &le; 10<sup>5</sup>",
+    "You always begin at index 0"
+  ],
+  examples: [
+    { input: "nums = [2,3,1,1,4]", output: "true", note: "Jump 1 to index 1, then 3 to index 4. Many routes work; the algorithm never picks one, it only proves that at least one exists." },
+    { input: "nums = [3,2,1,0,4]", output: "false", note: "Index 3 holds a 0, and nothing before it can leap <em>past</em> index 3 &mdash; the best any earlier index manages is a reach of exactly 3. The 0 is a wall." },
+    { input: "nums = [0]", output: "true", note: "You are already standing on the last index, so no jump is required. The 0 is irrelevant." },
+    { input: "nums = [2,5,0,0]", output: "true", note: "Two zeros, yet still reachable: index 1 has a budget of 5 and jumps straight over both. A zero only matters if nothing can clear it." }
+  ],
+  edgeCases: [
+    { case: "Single element, <code>nums = [0]</code>", handling: "The real trap. <code>goal</code> is initialised to <code>nums.length - 1 = 0</code>, the loop starts at index -1 and never runs, and <code>goal == 0</code> is already true. Any implementation that instead asks &ldquo;can I jump out of index 0?&rdquo; answers false, because the budget there is 0 &mdash; but no jump is needed when start and finish are the same square. Verified: <code>canJump([0])</code> returns <code>true</code>." },
+    { case: "Leading zero with something after it, <code>[0,1]</code>", handling: "Here the same 0 really is fatal. <code>goal</code> starts at 1, the only iteration checks index 0 where <code>0 + 0 = 0 &lt; 1</code>, so the goal never moves and the method returns false. The difference from <code>[0]</code> is purely whether the goal is somewhere else." },
+    { case: "A jump that overshoots the end of the array", handling: "<code>i + nums[i]</code> can exceed the last index &mdash; in <code>[2,5,0,0]</code> index 1 computes a reach of 6 for a length-4 array. That never causes trouble because the value is only ever <em>compared</em> against <code>goal</code>, never used to index into <code>nums</code>, and the test is <code>&gt;=</code>. No clamping is needed." },
+    { case: "Using <code>==</code> instead of <code>&gt;=</code> in the reach test", handling: "Tempting, and badly wrong: overshooting a goal is just as good as landing on it. Verified by running the variant <code>if (i + nums[i] == goal)</code>: on <code>[2,1,1,1]</code> it returns <strong>false</strong> where the correct answer is <strong>true</strong>, and on <code>[2,5,0,0]</code> it also returns <strong>false</strong> instead of true. It happens to agree on <code>[2,3,1,1,4]</code>, which is exactly why the bug survives casual testing." },
+    { case: "Large budgets vs. <code>int</code> arithmetic", handling: "<code>nums[i]</code> can be 10<sup>5</sup> while <code>i</code> is at most 10<sup>4</sup>, so <code>i + nums[i]</code> peaks near 1.1 &times; 10<sup>5</sup> &mdash; nowhere near overflowing an <code>int</code>. The backwards formulation also means the sum is recomputed from scratch every iteration rather than accumulated, so there is nothing to drift." }
+  ],
+  keyInsight: "Walk backwards and keep a single <code>goal</code>: the leftmost index currently known to reach the end. If index i can reach the goal, then <em>reaching i is exactly as good as reaching the goal</em>, because from i the goal is one guaranteed hop away &mdash; so the problem can be safely rewritten as the smaller question &ldquo;can we reach i?&rdquo; and the goal slides left to i. That is the exchange argument: any route that reaches the old goal must pass through some index that could see it, so replacing the goal never discards a solution, and no alternative global plan can beat a goal that has moved as far left as possible. Since only the leftmost such index matters, one integer of state is enough, and the answer is simply whether the goal ever slides all the way to 0.",
+  bruteForce: {
+    approach: "Depth-first search from index 0, trying every jump length from 1 to <code>nums[i]</code> and recursing, returning true the moment index <code>n - 1</code> is hit.",
+    complexity: "O(n<sup>n</sup>) in the worst case without memoisation &mdash; each index fans out to up to n successors, and the same index is re-explored along countless prefixes. Memoising per index makes it O(n<sup>2</sup>), still too slow at n = 10<sup>4</sup> when reachability can be settled with one backwards sweep."
+  },
+  approach: "Set <code>goal = nums.length - 1</code> and scan i from <code>nums.length - 2</code> down to 0. At each index test <code>i + nums[i] &gt;= goal</code>; if it holds, the goal moves to i, otherwise the goal stays put. Return <code>goal == 0</code>. The invariant is that after examining index i, <code>goal</code> is the smallest index in <code>[i, n-1]</code> from which the last index is reachable &mdash; which holds because a new candidate is only accepted when it can reach the current goal, and the current goal is by induction already a reachable-to-the-end index. That single test is complete: no index needs to be reconsidered later, since indices are visited in decreasing order and a goal only ever moves left. Reaching index 0 as the goal therefore means the start itself can reach the end, and a goal stuck above 0 means some gap ahead of the start is uncrossable.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "One backwards pass, one comparison and at most one assignment per index. The only state is the single <code>goal</code> integer &mdash; no DP array, no visited set, no queue."
+  },
+  panels: [
+    { id: "nums", type: "bars", label: "nums = [2,3,1,1,4] — bar height is the jump budget at that index" },
+    { id: "state", type: "map", label: "goal tracking" }
+  ],
+  steps: [
+    { description: 'Start from the answer and work backwards. goal = nums.length - 1 = 4: index 4 trivially reaches itself, so it is the first index known to be good. The loop will begin at index 3, one before the goal.',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:4,label:"goal"}], matched:[4] },
+        state: { entries:[{key:"goal",value:4},{key:"question",value:"can we reach index 4?"}] } } },
+    { description: 'i=3, budget 1. Reach = 3 + 1 = 4, which is >= goal 4, so index 3 can hand off to the end. Reaching index 3 is therefore just as good as reaching index 4, and the goal slides left to 3. Nothing about index 4 needs remembering any more.',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:3,label:"i"}], highlight:[3], matched:[4] },
+        state: { entries:[{key:"i",value:3},{key:"reach",value:"3 + 1 = 4"},{key:"reach >= goal?",value:"yes",matched:true},{key:"goal",value:"4 → 3",matched:true}] } } },
+    { description: 'i=2, budget 1. Reach = 2 + 1 = 3, which is >= goal 3, so the goal slides again to 2. The question has shrunk twice already: it is now merely "can we reach index 2?".',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:2,label:"i"}], highlight:[2], matched:[3,4] },
+        state: { entries:[{key:"i",value:2},{key:"reach",value:"2 + 1 = 3"},{key:"reach >= goal?",value:"yes",matched:true},{key:"goal",value:"3 → 2",matched:true}] } } },
+    { description: 'i=1, budget 3. Reach = 1 + 3 = 4, which sails past goal 2 — and overshooting is perfectly fine, since you may jump any distance up to the budget, so landing exactly on 2 is always available. The goal slides to 1. This is precisely where an == test instead of >= would have failed.',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:1,label:"i"}], highlight:[1], matched:[2,3,4] },
+        state: { entries:[{key:"i",value:1},{key:"reach",value:"1 + 3 = 4"},{key:"reach >= goal?",value:"yes, 4 >= 2",matched:true},{key:"goal",value:"2 → 1",matched:true}] } } },
+    { description: 'i=0, budget 2. Reach = 0 + 2 = 2, which is >= goal 1, so the goal slides to 0. The loop is finished: every index from 0 to 4 has been folded into a single verdict.',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:0,label:"i"}], highlight:[0], matched:[1,2,3,4] },
+        state: { entries:[{key:"i",value:0},{key:"reach",value:"0 + 2 = 2"},{key:"reach >= goal?",value:"yes",matched:true},{key:"goal",value:"1 → 0",matched:true}] } } },
+    { description: 'goal == 0, so return true. Notice the algorithm never produced a route — it proved one exists. Unwinding the slides gives one: 0 to 1, then 1 to 4. And the greedy is safe because at every step the goal was replaced by an index that provably reaches it, so no solution was ever thrown away.',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:0,label:"goal"}], matched:[0,1,2,3,4] },
+        state: { entries:[{key:"goal",value:0},{key:"goal == 0",value:"true  ← answer",matched:true}] } } },
+    { description: 'Contrast with [3,2,1,0,4], where goal starts at 4. i=3 has budget 0 so its reach is 3, short of 4. i=2 reaches 3, i=1 reaches 3, i=0 reaches 3 — all short of 4, because index 3 is a wall no earlier index can clear. The goal never moves, and the method returns false.',
+      panels: {
+        nums: { values:[3,2,1,0,4], pointers:[{index:3,label:"wall"}], highlight:[0,1,2,3], matched:[4] },
+        state: { entries:[{key:"goal",value:"4 (never moved)"},{key:"best reach from 0,1,2,3",value:"3, 3, 3, 3"},{key:"goal == 0",value:"false  ← answer"}] } } },
+    { description: 'The single-element trap: nums = [0] returns true. goal is initialised to nums.length - 1 = 0, the backwards loop starts at index -1 and never executes, and the final check goal == 0 already holds. A "can I jump out of index 0?" formulation would wrongly answer false — the start is the finish, so no jump is needed. Compare [0,1], which really is false: there the goal is index 1 and index 0 has a reach of 0.',
+      panels: {
+        nums: { values:[0], pointers:[{index:0,label:"start = goal"}], matched:[0] },
+        state: { entries:[{key:"goal",value:"0 (seeded, loop never ran)"},{key:"canJump([0])",value:"true",matched:true},{key:"canJump([0,1])",value:"false"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

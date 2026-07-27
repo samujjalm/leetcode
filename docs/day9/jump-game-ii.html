@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>124. Jump Game II — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "124. Jump Game II",
+  category: "Greedy",
+  difficulty: "Medium",
+  statement: "You start at index 0, and <code>nums[i]</code> is the <em>maximum</em> jump length from index i. Return the minimum number of jumps needed to reach the last index, which the test data guarantees is reachable. In other words, this is a shortest-path question on a graph where every index has an edge to each of the next <code>nums[i]</code> indices, so the answer is a count of hops, not a route.",
+  constraints: [
+    "1 &le; nums.length &le; 10<sup>4</sup>",
+    "0 &le; nums[i] &le; 1000",
+    "It is guaranteed that the last index can be reached"
+  ],
+  examples: [
+    { input: "nums = [2,3,1,1,4]", output: "2", note: "Hop 0&rarr;1, then 1&rarr;4. One jump is impossible because index 0 only reaches as far as index 2." },
+    { input: "nums = [2,3,0,1,4]", output: "2", note: "Same answer despite the dead <code>0</code> at index 2 &mdash; index 1 is in the same level and already reaches the end, so the useless index is simply never taken." },
+    { input: "nums = [0]", output: "0", note: "Already standing on the last index, so zero jumps. The loop condition <code>right &lt; nums.length - 1</code> is false immediately." },
+    { input: "nums = [1,1,1,1]", output: "3", note: "Every budget is 1, so each level advances the frontier by exactly one index and three jumps are unavoidable. Verified against the real code." }
+  ],
+  edgeCases: [
+    { case: "Single element array", handling: "<code>right</code> starts at 0 and the loop guard is <code>right &lt; nums.length - 1</code>, i.e. <code>0 &lt; 0</code>, which is false. The method returns <code>jumps = 0</code> without ever entering the body. Verified: <code>jump([0])</code> returns 0 &mdash; no jump is needed when the start is the finish." },
+    { case: "<code>right</code> shooting past the end of the array", handling: "<code>farthest</code> is an index sum with no clamping, so the window edge can land beyond the last index: <code>jump([3,1,1])</code> sets <code>right = 3</code> on a length-3 array and returns 1. That is safe only because the loop condition is re-tested before the inner scan runs again &mdash; the out-of-range <code>right</code> is compared, never used to index <code>nums</code>." },
+    { case: "A dead <code>0</code> inside the current window", handling: "Harmless, because <code>farthest</code> is a <em>maximum over the whole window</em>, not a choice of one index. On <code>[2,3,0,1,4]</code> the window <code>[1,2]</code> sees reach 4 from index 1 and reach 2 from index 2, keeps 4, and the answer stays 2. The algorithm never commits to a landing spot, so it cannot be lured onto the zero." },
+    { case: "Greedily hopping to the farthest single index", handling: "The featured trap, and it really does break. Running the variant that always jumps to <code>i + nums[i]</code>: on <code>[2,3,0,1,4]</code> it hops 0&nbsp;&rarr;&nbsp;2, lands on the <code>0</code>, and gets stuck, returning <strong>-1</strong> instead of <strong>2</strong>. On <code>[2,3,1,1,4]</code> it does not even get stuck, it just wastes a hop: 0&nbsp;&rarr;&nbsp;2&nbsp;&rarr;&nbsp;3&nbsp;&rarr;&nbsp;4, returning <strong>3</strong> instead of <strong>2</strong>. The correct greedy maximises the <em>frontier of a level</em>, not the distance of a single hop." },
+    { case: "An unreachable last index", handling: "The code leans entirely on the problem guarantee. Feed it <code>[1,0,1]</code> and the window degenerates to <code>left &gt; right</code>, the inner loop scans nothing, <code>farthest</code> stays 0, and <code>right</code> collapses back to 0 forever &mdash; verified with an iteration cap, it was still looping after 50 rounds with <code>jumps = 50, left = 1, right = 0</code>. It is an infinite loop, not a wrong answer, so a defensive version needs a no-progress check such as <code>if (farthest &lt;= right) return -1;</code>." }
+  ],
+  keyInsight: "Treat the jumps as breadth-first search levels: <code>[left, right]</code> is the set of indices reachable in exactly the current number of jumps, and the next level is everything reachable from anywhere inside that window. The greedy choice &mdash; take the maximum <code>i + nums[i]</code> over the window &mdash; is safe precisely because it is not a choice at all: since any distance up to a budget is allowed, the union of everything reachable from the window is the contiguous block <code>[right + 1, farthest]</code>, so the maximum <em>is</em> the exact frontier and no individual landing spot is ever committed to. That yields the exchange argument for optimality: an optimal route using k jumps must have its j-th landing inside the j-th window (by induction on j, since the windows contain every index reachable in j jumps), so no route can reach the last index in fewer levels than this frontier takes. Counting windows therefore counts minimum jumps.",
+  bruteForce: {
+    approach: "Depth-first search from index 0 trying every jump length, taking the minimum depth at which the last index appears. Memoising per index turns it into the classic O(n<sup>2</sup>) DP: <code>dp[i] = 1 + min(dp[i+1..i+nums[i]])</code>.",
+    complexity: "Exponential unmemoised; O(n<sup>2</sup>) once cached, since each of n indices scans up to n successors. At n = 10<sup>4</sup> that is 10<sup>8</sup> transitions to compute what one linear sweep of level frontiers already knows."
+  },
+  approach: "Keep three integers: <code>jumps</code>, and the current level window <code>[left, right]</code>, both starting at 0 so the window is just the start index. While <code>right</code> has not yet reached the last index, scan every index in <code>[left, right]</code> and record <code>farthest = max(i + nums[i])</code> &mdash; the furthest any member of this level can throw you. Then advance one level: <code>left = right + 1</code>, <code>right = farthest</code>, and increment <code>jumps</code>. The invariant is that at the top of each iteration, <code>[left, right]</code> is exactly the set of indices whose minimum jump count equals <code>jumps</code>, which holds because the old window covered every index at the previous count and the new window covers the contiguous remainder they open up. The loop therefore exits at the first level whose window covers the last index, and <code>jumps</code> is that level number, which is the shortest-path distance. Note that the windows are disjoint and consecutive, so the inner scan visits each index at most once across the entire run.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "The nested loop looks quadratic but is not: successive windows are <code>[left, right]</code> with <code>left = previous right + 1</code>, so they tile the array without overlap and the inner loop performs at most n iterations in total. Only three <code>int</code>s of state are kept, no queue and no visited array &mdash; the sorted structure of the index line replaces the BFS queue."
+  },
+  panels: [
+    { id: "nums", type: "bars", label: "nums = [2,3,1,1,4] — bar height is the jump budget at that index" },
+    { id: "state", type: "map", label: "BFS level state" }
+  ],
+  steps: [
+    { description: 'Seed the first level: jumps=0, left=0, right=0. The window [0,0] is exactly the set of indices reachable with zero jumps, namely the start. The loop guard right < nums.length - 1 reads 0 < 4, so there is work to do.',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:0,label:"left=right"}], highlight:[0] },
+        state: { entries:[{key:"jumps",value:0},{key:"window",value:"[0, 0]"},{key:"reachable in 0 jumps",value:"index 0"}] } } },
+    { description: 'Scan the window [0,0] to find its frontier. Only index 0 is in it: reach = 0 + 2 = 2, so farthest = 2. Everything in [1,2] is therefore reachable in one jump, and nothing beyond index 2 is.',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:0,label:"i"}], highlight:[0], matched:[1,2] },
+        state: { entries:[{key:"jumps",value:0},{key:"window",value:"[0, 0]"},{key:"i=0 reach",value:2},{key:"farthest",value:2,matched:true}] } } },
+    { description: 'Commit the level: left = right + 1 = 1, right = farthest = 2, jumps = 1. The new window [1,2] holds every index whose minimum jump count is exactly 1. Notice no landing spot was picked — both index 1 and index 2 are live options carried forward together. The guard 2 < 4 still holds, so continue.',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:1,label:"left"},{index:2,label:"right"}], highlight:[1,2], matched:[0] },
+        state: { entries:[{key:"jumps",value:1,matched:true},{key:"window",value:"[1, 2]"},{key:"reachable in 1 jump",value:"indices 1 and 2"}] } } },
+    { description: 'Scan the new window, first member i=1 with budget 3: reach = 1 + 3 = 4, so farthest = 4. That already covers the last index, but the algorithm keeps scanning the rest of the level rather than stopping — the frontier is a max over the whole window.',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:1,label:"i"}], highlight:[1], matched:[0] },
+        state: { entries:[{key:"jumps",value:1},{key:"window",value:"[1, 2]"},{key:"i=1 reach",value:4},{key:"farthest",value:4,matched:true}] } } },
+    { description: 'Second member i=2 with budget 1: reach = 2 + 1 = 3, which does not beat 4, so farthest stays 4. This is the step that makes the greedy safe — a weak index inside the level cannot drag the frontier back, because max only ever keeps the best option available at this jump count.',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:2,label:"i"}], highlight:[2], matched:[0] },
+        state: { entries:[{key:"jumps",value:1},{key:"i=2 reach",value:3},{key:"farthest",value:"4 (unchanged)",matched:true}] } } },
+    { description: 'Commit the second level: left = 3, right = 4, jumps = 2. Now the guard right < nums.length - 1 reads 4 < 4, which is false, so the loop exits and the answer is 2. The last index sits in the level-2 window, meaning its shortest distance from the start is two jumps.',
+      panels: {
+        nums: { values:[2,3,1,1,4], pointers:[{index:3,label:"left"},{index:4,label:"right"}], highlight:[3,4], matched:[0,1,2] },
+        state: { entries:[{key:"jumps",value:"2  ← answer",matched:true},{key:"window",value:"[3, 4]"},{key:"guard 4 < 4",value:"false, loop exits"}] } } },
+    { description: 'Contrast [2,3,0,1,4], where index 2 is a dead end. Level 0 is [0,0] with farthest 2, so level 1 is [1,2] exactly as before. Scanning that level gives reach 4 from index 1 and only reach 2 from the zero-budget index 2; the max is still 4, so level 2 is [3,4] and the answer is still 2. The zero is inside the window and simply loses the max.',
+      panels: {
+        nums: { values:[2,3,0,1,4], pointers:[{index:2,label:"dead 0"}], highlight:[1,2], matched:[0] },
+        state: { entries:[{key:"level 1 window",value:"[1, 2]"},{key:"i=1 reach",value:4},{key:"i=2 reach",value:"2 (loses)"},{key:"jumps",value:"2  ← answer",matched:true}] } } },
+    { description: 'The featured trap, run for real. Replace the level scan with "always jump to i + nums[i]" and on [2,3,0,1,4] it hops 0 to 2, lands on the zero, and cannot move: the variant returns -1 instead of 2. On [2,3,1,1,4] the same variant does not get stuck but still overpays, hopping 0 to 2 to 3 to 4 and returning 3 instead of 2. Maximising one hop is not the same as maximising a level frontier.',
+      panels: {
+        nums: { values:[2,3,0,1,4], pointers:[{index:0,label:"start"},{index:2,label:"stuck"}], highlight:[0,2] },
+        state: { entries:[{key:"naive on [2,3,0,1,4]",value:"-1 (stuck)"},{key:"naive on [2,3,1,1,4]",value:"3 (one hop too many)"},{key:"correct answer both",value:2,matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

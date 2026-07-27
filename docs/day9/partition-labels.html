@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>128. Partition Labels — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "128. Partition Labels",
+  category: "Greedy",
+  difficulty: "Medium",
+  statement: "Given a lowercase string <code>s</code>, cut it into as many contiguous parts as possible so that every letter appears in <em>at most one</em> part. Return the size of each part in order. In other words, once a letter shows up in a part, every other copy of that letter anywhere in the string must land in that same part &mdash; so a part cannot end until all its letters are finished.",
+  constraints: [
+    "1 &le; s.length &le; 500",
+    "s consists of lowercase English letters only",
+    "The parts must be contiguous and must concatenate back to s exactly"
+  ],
+  examples: [
+    { input: 's = "ababcbacadefegdehijhklij"', output: "[9, 7, 8]", note: '"ababcbaca" | "defegde" | "hijhklij". The first cut cannot come before index 8 because \'a\' recurs there; cutting at index 5 instead would split \'a\' across two parts.' },
+    { input: 's = "eccbbbbdec"', output: "[10]", note: "One part covering everything. 'e' at index 0 recurs at index 8 and 'c' at index 1 recurs at index 9 &mdash; the final character &mdash; so <code>end</code> is dragged to 9 on the second character and never releases." },
+    { input: 's = "abc"', output: "[1, 1, 1]", note: "No letter repeats, so every letter's last index equals its only index and <code>i == end</code> fires on every single character. This is the maximum possible number of parts." },
+    { input: 's = "abac"', output: "[3, 1]", note: "'a' recurs at index 2, so the part cannot close until index 2 &mdash; and 'b' at index 1 gets trapped inside it even though 'b' never repeats. A letter can be dragged into a bigger part by its neighbours." }
+  ],
+  edgeCases: [
+    { case: "No letter repeats", handling: 'Each letter\'s <code>lastIndex</code> equals its position, so <code>end</code> never runs ahead of <code>i</code> and every index is a cut point. Verified: <code>partitionLabels("abc")</code> returns <code>[1, 1, 1]</code>, and <code>partitionLabels("a")</code> returns <code>[1]</code>.' },
+    { case: "One part swallows the whole string", handling: 'Happens as soon as some letter in the first stretch has its last occurrence at <code>s.length() - 1</code>. Verified: <code>"eccbbbbdec"</code> returns <code>[10]</code>. Note it is <em>\'c\'</em> that does the damage here, not \'e\': \'e\' only pushes <code>end</code> to 8, but the \'c\' at index 1 has <code>lastIndex</code> 9, so from i = 1 onward <code>end</code> is pinned at the final index.' },
+    { case: "Writing <code>end = lastIndex[c]</code> instead of <code>end = Math.max(end, lastIndex[c])</code>", handling: 'The real trap, and it is not subtle once you run it. A bare assignment lets a <em>later</em>, shorter-reaching letter shrink the boundary that an earlier letter already demanded. I ran that variant: <code>"ababcbacadefegdehijhklij"</code> comes back as <code>[6, 2, 1, 3, 2, 1, 1, 4, 1, 1, 1, 1]</code> instead of <code>[9, 7, 8]</code>, and <code>"eccbbbbdec"</code> comes back as <code>[7, 1, 1, 1]</code> instead of <code>[10]</code>. In the first case the damage happens at i = 5, where \'b\' (last index 5) overwrites the <code>end = 8</code> that \'a\' had established, so the code cuts at 5 and splits \'a\' across two parts.' },
+    { case: "No flush after the loop", handling: 'There is deliberately no \'add whatever is left over\' step after the <code>for</code> loop, and none is needed. The final character\'s <code>lastIndex</code> is exactly <code>s.length() - 1</code>, so <code>end</code> can never exceed the last index, and on the final iteration <code>Math.max</code> forces <code>end == s.length() - 1 == i</code>. The last cut therefore always fires, which is why the returned sizes always sum to <code>s.length()</code>.' },
+    { case: "Non-lowercase input", handling: 'The <code>int[26]</code> table plus <code>s.charAt(i) - \'a\'</code> hard-codes the constraint that input is lowercase a&ndash;z. Feed it anything else and it does not misbehave quietly, it blows up: I ran <code>partitionLabels("aAa")</code> and got <code>java.lang.ArrayIndexOutOfBoundsException: Index -32 out of bounds for length 26</code>, because \'A\' &minus; \'a\' is &minus;32. Fine given the constraints, but worth knowing that the 26-slot array <em>is</em> the assumption.' }
+  ],
+  keyInsight: "A part is only allowed to close once every letter inside it has already had its <em>last</em> occurrence &mdash; otherwise a stray copy would appear in a later part. That makes the boundary computable in advance: precompute each letter's final index in one pass, then sweep left to right keeping <code>end</code> = the furthest final index seen so far. The greedy cut at the first <code>i == end</code> is safe because cutting <em>earlier</em> is illegal (some letter still recurs beyond <code>i</code>) and cutting <em>later</em> can only merge two legal parts into one, which strictly reduces the count &mdash; so the earliest legal cut is always part of a maximum-count solution. That is why a single left-to-right pass with one running maximum beats any search over cut positions.",
+  bruteForce: {
+    approach: "Try every set of cut positions &mdash; 2<sup>n&minus;1</sup> of them &mdash; and for each, verify that no letter spans two parts, keeping the set with the most parts. A milder version: for each candidate part start, expand the end one character at a time, and after each expansion rescan the rest of the string to check no letter inside the part reappears outside it.",
+    complexity: "O(2<sup>n</sup> &middot; n) for full enumeration. The expand-and-rescan version is O(n<sup>2</sup>) or O(n<sup>2</sup> &middot; 26), because every extension re-derives information that a single <code>lastIndex</code> table already captures. Precomputing last occurrences replaces every one of those rescans with an array read."
+  },
+  approach: "Walk the string once filling <code>int[26] lastIndex</code>, so <code>lastIndex[c]</code> is the final position of letter c &mdash; later writes simply overwrite earlier ones, which is exactly the 'last' semantics we want. Then sweep again with two markers, <code>start</code> (where the current part began) and <code>end</code> (the furthest index the current part is obliged to reach). At each index, <code>end = Math.max(end, lastIndex[s.charAt(i)])</code>: the invariant is that <code>end</code> is always at least the last occurrence of <em>every</em> letter seen since <code>start</code>, which is precisely the condition for the part to be self-contained. The <code>Math.max</code> is load-bearing &mdash; a plain assignment would let a short-reaching letter retract a boundary an earlier letter demanded. When <code>i == end</code>, nothing inside the current part recurs later, so record the size <code>end - start + 1</code> and reset <code>start = i + 1</code>.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Two independent left-to-right passes over the string, each doing constant work per character &mdash; one array write, or one array read plus a comparison. The <code>int[26]</code> table is fixed-size no matter how long the string is, so the extra space is constant (the output list is not counted)."
+  },
+  panels: [
+    { id: "s", type: "array", label: "s — pointer i is the scan position, pointer end is the furthest index the current part must reach" },
+    { id: "last", type: "map", label: "lastIndex — final occurrence of each letter, precomputed in pass 1" },
+    { id: "sizes", type: "array", label: "partition sizes recorded so far" }
+  ],
+  steps: [
+    { description: 'Pass 1 fills lastIndex by simply overwriting on every occurrence, so what survives is each letter\'s final position: a=8, b=5, c=7, d=14, e=15, f=11, g=13, h=19, i=22, j=23, k=20, l=21. Then start=0, end=0, sizes empty.',
+      panels: {
+        s: { values:["a","b","a","b","c","b","a","c","a","d","e","f","e","g","d","e","h","i","j","h","k","l","i","j"] },
+        last: { entries:[{key:"a",value:8},{key:"b",value:5},{key:"c",value:7},{key:"d",value:14},{key:"e",value:15},{key:"f",value:11},{key:"g",value:13},{key:"h",value:19},{key:"i",value:22},{key:"j",value:23},{key:"k",value:20},{key:"l",value:21}] },
+        sizes: { values:[] } } },
+    { description: "i=0, letter 'a'. lastIndex['a'] is 8, so end jumps from 0 to 8. The very first character already pins the part open through index 8 — no cut before there is legal, because an 'a' is waiting at 8.",
+      panels: {
+        s: { values:["a","b","a","b","c","b","a","c","a","d","e","f","e","g","d","e","h","i","j","h","k","l","i","j"], highlight:[0], pointers:[{index:0,label:"i"},{index:8,label:"end"}] },
+        last: { entries:[{key:"a",value:8,matched:true},{key:"b",value:5},{key:"c",value:7},{key:"d",value:14},{key:"e",value:15},{key:"f",value:11},{key:"g",value:13},{key:"h",value:19},{key:"i",value:22},{key:"j",value:23},{key:"k",value:20},{key:"l",value:21}] },
+        sizes: { values:[] } } },
+    { description: "i=1 through 7: letters b, a, b, c, b, a, c with last indices 5, 8, 5, 7, 5, 8, 7. Every one is at or below 8, so Math.max leaves end at 8 the whole way. This is where a bare assignment would break — at i=5 the letter 'b' has last index 5, and assigning would drop end to 5 and cut right there.",
+      panels: {
+        s: { values:["a","b","a","b","c","b","a","c","a","d","e","f","e","g","d","e","h","i","j","h","k","l","i","j"], highlight:[1,2,3,4,5,6,7], pointers:[{index:7,label:"i"},{index:8,label:"end"}] },
+        last: { entries:[{key:"a",value:8,matched:true},{key:"b",value:5},{key:"c",value:7},{key:"end stays",value:"8 — max(8, 5) = 8, max(8, 7) = 8"}] },
+        sizes: { values:[] } } },
+    { description: "i=8, letter 'a' again, last index 8, so end stays 8 — and now i == end. Nothing inside indices 0..8 reappears after 8, so cut: size = end - start + 1 = 8 - 0 + 1 = 9. Record 9 and set start = 9. First part is \"ababcbaca\".",
+      panels: {
+        s: { values:["a","b","a","b","c","b","a","c","a","d","e","f","e","g","d","e","h","i","j","h","k","l","i","j"], matched:[0,1,2,3,4,5,6,7,8], pointers:[{index:8,label:"i = end — CUT"}] },
+        last: { entries:[{key:"a",value:8,matched:true},{key:"b",value:5,matched:true},{key:"c",value:7,matched:true},{key:"all done by",value:"8"}] },
+        sizes: { values:[9], matched:[0] } } },
+    { description: "i=9 'd' pushes end to 14. i=10 'e' pushes it to 15. i=11 'f' has last index 11, which is behind 15, so Math.max keeps 15 — the crucial moment. i=12 'e' (15), i=13 'g' (13), i=14 'd' (14) all leave end at 15.",
+      panels: {
+        s: { values:["a","b","a","b","c","b","a","c","a","d","e","f","e","g","d","e","h","i","j","h","k","l","i","j"], matched:[0,1,2,3,4,5,6,7,8], highlight:[9,10,11,12,13,14], pointers:[{index:14,label:"i"},{index:15,label:"end"}] },
+        last: { entries:[{key:"d",value:14},{key:"e",value:15,matched:true},{key:"f",value:11},{key:"g",value:13},{key:"end",value:"15 — max(15, 11) keeps 15, it does not shrink"}] },
+        sizes: { values:[9], matched:[0] } } },
+    { description: "i=15, letter 'e', last index 15. end stays 15 and i == end, so cut: size = 15 - 9 + 1 = 7. Record 7 and set start = 16. Second part is \"defegde\" — note it contains no letter from the first part and no letter from what follows.",
+      panels: {
+        s: { values:["a","b","a","b","c","b","a","c","a","d","e","f","e","g","d","e","h","i","j","h","k","l","i","j"], matched:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], pointers:[{index:15,label:"i = end — CUT"}] },
+        last: { entries:[{key:"d",value:14,matched:true},{key:"e",value:15,matched:true},{key:"f",value:11,matched:true},{key:"g",value:13,matched:true}] },
+        sizes: { values:[9,7], matched:[0,1] } } },
+    { description: "i=16 'h' sets end to 19, i=17 'i' to 22, i=18 'j' to 23 — the very last index of the string. From there i=19 'h' (19), 20 'k' (20), 21 'l' (21), 22 'i' (22) are all behind 23, so end holds. At i=23, letter 'j', i == end: cut with size 23 - 16 + 1 = 8. Answer: [9, 7, 8].",
+      panels: {
+        s: { values:["a","b","a","b","c","b","a","c","a","d","e","f","e","g","d","e","h","i","j","h","k","l","i","j"], matched:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23], pointers:[{index:23,label:"i = end — CUT"}] },
+        last: { entries:[{key:"h",value:19,matched:true},{key:"i",value:22,matched:true},{key:"j",value:23,matched:true},{key:"k",value:20,matched:true},{key:"l",value:21,matched:true}] },
+        sizes: { values:[9,7,8], matched:[0,1,2] } } },
+    { description: 'Contrast: s = "eccbbbbdec", verified to return [10] — a single part. i=0 \'e\' sets end to 8, then i=1 \'c\' sets it to 9, the final index. Every later letter (b at 6, d at 7, e at 8) is behind 9, so end never moves again and i only meets it at i=9. One recurring letter near the end is enough to forbid every cut.',
+      panels: {
+        s: { values:["e","c","c","b","b","b","b","d","e","c"], matched:[0,1,2,3,4,5,6,7,8,9], pointers:[{index:1,label:"i=1 sets end"},{index:9,label:"end = 9 — CUT only here"}] },
+        last: { entries:[{key:"b",value:6},{key:"c",value:9,matched:true},{key:"d",value:7},{key:"e",value:8}] },
+        sizes: { values:[10], matched:[0] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

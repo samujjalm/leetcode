@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>131. Merge Intervals — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "131. Merge Intervals",
+  category: "Intervals",
+  difficulty: "Medium",
+  statement: "Given a list of intervals <code>[start, end]</code>, merge every group that overlaps and return the resulting non-overlapping list. In other words, collapse each cluster of intervals that touch or overlap into the single smallest interval that spans the whole cluster, and hand back those blocks. Intervals that merely touch at an endpoint, like <code>[1,4]</code> and <code>[4,5]</code>, count as overlapping here.",
+  constraints: [
+    "0 &le; intervals.length &le; 10<sup>4</sup> &mdash; this implementation guards the empty array explicitly and returns an empty result",
+    "intervals[i].length == 2 and start<sub>i</sub> &le; end<sub>i</sub>",
+    "The output may be returned in any order; sorting by start is what this solution produces naturally"
+  ],
+  examples: [
+    { input: "intervals = [[1,3],[2,6],[8,10],[15,18]]", output: "[[1,6],[8,10],[15,18]]", note: "[1,3] and [2,6] share the range 2&ndash;3, so they collapse into [1,6]. 8 is past 6, so [8,10] opens a fresh block, and 15 is past 10, so [15,18] opens another." },
+    { input: "intervals = [[1,10],[2,3]]", output: "[[1,10]]", note: "[2,3] sits entirely inside [1,10], so the merged block must stay [1,10]. This is the case that forces <code>Math.max</code> &mdash; blindly assigning the incoming end would shrink the block to [1,3]." },
+    { input: "intervals = [[1,4],[4,5]]", output: "[[1,5]]", note: "The overlap test is <code>&lt;=</code>, so touching at 4 is treated as overlapping and the two merge. Contrast Meeting Rooms, where the same touch is deliberately <em>not</em> a conflict." },
+    { input: "intervals = []", output: "[]", note: "The length-0 guard fires before any indexing, so <code>intervals[0]</code> is never read." }
+  ],
+  edgeCases: [
+    { case: "Empty input", handling: "<code>if (intervals.length == 0) return new int[0][]</code> runs first. Without it, seeding <code>current</code> from <code>intervals[0][0]</code> would throw <code>ArrayIndexOutOfBoundsException</code> &mdash; the algorithm structurally needs a first interval to exist." },
+    { case: "A fully contained interval, e.g. [2,3] inside [1,10]", handling: "The real trap. <code>current[1] = Math.max(current[1], intervals[i][1])</code> keeps the larger end. Replace it with <code>current[1] = intervals[i][1]</code> and <code>[[1,10],[2,3]]</code> returns <code>[[1,3]]</code> instead of <code>[[1,10]]</code> &mdash; the block silently <em>shrinks</em> and coverage is lost. Sorting by start does not protect you here, because sorting by start says nothing about the order of ends." },
+    { case: "Intervals that only touch, e.g. [1,4] and [4,5]", handling: "The test is <code>intervals[i][0] &lt;= current[1]</code>, non-strict, so 4 &le; 4 merges them into [1,5]. If this problem wanted touching intervals kept apart, the single character to change would be that <code>&lt;=</code> to <code>&lt;</code>." },
+    { case: "The last block", handling: "The loop only emits <code>current</code> when it hits a <em>gap</em>, so the final block never gets emitted inside the loop. The <code>merged.add(current)</code> after the loop is what flushes it. Drop that line and every answer loses its last interval." },
+    { case: "Zero-width intervals, e.g. [[5,5],[5,7]]", handling: "Nothing special is needed: 5 &le; 5 overlaps, <code>Math.max(5, 7)</code> gives 7, and the result is <code>[[5,7]]</code>. Because the comparisons are all on raw ints, a degenerate interval behaves like any other." }
+  ],
+  keyInsight: "Sort by <strong>start</strong>. That single choice guarantees that any interval overlapping the block currently being built must <em>begin</em> before that block ends &mdash; so an interval can only ever overlap the most recent block, never an older one that was already emitted. That collapses the problem from &quot;compare every interval against every block&quot; to &quot;compare each interval against one running block&quot;, which is exactly one pass. Sorting by end would break this: the block you need to check would no longer be the last one you touched.",
+  bruteForce: {
+    approach: "Repeatedly scan all pairs of intervals looking for an overlap; whenever you find one, replace the pair with their union and start the scan over. Stop when a full pass finds no overlapping pair.",
+    complexity: "O(n<sup>3</sup>) time in the worst case &mdash; each pass is O(n<sup>2</sup>) pair comparisons, and each merge only removes one interval, so up to n passes are needed. It is also fiddly to get right, because merging changes the list you are iterating over. Sorting first (O(n log n)) removes the need to rescan at all."
+  },
+  approach: "Guard the empty array, then sort the intervals by start. Seed a running block <code>current</code> with a copy of the first interval, and walk the rest in order. For each interval, if its start is <code>&lt;=</code> <code>current[1]</code> it overlaps the running block, so absorb it by setting <code>current[1] = Math.max(current[1], intervals[i][1])</code> &mdash; the max is essential because the incoming interval may be entirely inside the block. Otherwise there is a gap, so the block is final: push <code>current</code> onto the result and start a new block at this interval. The invariant is that <code>current</code> is always the union of every interval seen so far that is still growable, and everything already in <code>merged</code> is finished and can never be touched again. After the loop, flush the last <code>current</code>, since a block is only emitted when a gap appears and the final block has no gap after it.",
+  complexity: {
+    time: "O(n log n)",
+    space: "O(n)",
+    explanation: "The sort dominates at O(n log n); the merging pass itself is a single O(n) walk with constant work per interval. Space is O(n) for the output list (plus whatever the sort uses internally) &mdash; the merge state is just one two-element array."
+  },
+  panels: [
+    { id: "input", type: "array", label: "intervals, sorted by start — highlight = interval being tested" },
+    { id: "merged", type: "array", label: "merged output (blocks that are final)" },
+    { id: "state", type: "map", label: "running block" }
+  ],
+  steps: [
+    { description: "Sort by start. For [[1,3],[2,6],[8,10],[15,18]] the input already happens to be in start order, so nothing moves — but the sort is what licenses everything below: from here on, any interval that overlaps the running block must start before that block ends.",
+      panels: {
+        input: { values: ["[1,3]", "[2,6]", "[8,10]", "[15,18]"] },
+        merged: { values: [] },
+        state: { entries: [{ key: "current", value: "not seeded yet" }, { key: "merged", value: "0 blocks" }] } } },
+    { description: "Seed the running block from interval 0: current = [1,3]. It is a fresh copy, not the input array itself, so extending it later cannot corrupt the input.",
+      panels: {
+        input: { values: ["[1,3]", "[2,6]", "[8,10]", "[15,18]"], matched: [0], pointers: [{ index: 0, label: "seed" }] },
+        merged: { values: [] },
+        state: { entries: [{ key: "current", value: "[1,3]", matched: true }, { key: "merged", value: "0 blocks" }] } } },
+    { description: "i=1, interval [2,6]. Its start 2 is ≤ the block end 3, so it overlaps — absorb it. New end = max(3, 6) = 6, so current becomes [1,6]. Note the block grew but was not replaced: the start stays 1.",
+      panels: {
+        input: { values: ["[1,3]", "[2,6]", "[8,10]", "[15,18]"], matched: [0], highlight: [1], pointers: [{ index: 1, label: "i" }] },
+        merged: { values: [] },
+        state: { entries: [{ key: "current", value: "[1,6]", matched: true }, { key: "why", value: "2 ≤ 3 → overlap, end = max(3,6)" }] } } },
+    { description: "i=2, interval [8,10]. Start 8 is > the block end 6, so there is a real gap. The block [1,6] can never grow again — every remaining interval starts at 8 or later — so emit it and open a new block at [8,10].",
+      panels: {
+        input: { values: ["[1,3]", "[2,6]", "[8,10]", "[15,18]"], matched: [0, 1], highlight: [2], pointers: [{ index: 2, label: "i" }] },
+        merged: { values: ["[1,6]"], matched: [0] },
+        state: { entries: [{ key: "current", value: "[8,10]", matched: true }, { key: "why", value: "8 > 6 → gap, emit [1,6]" }] } } },
+    { description: "i=3, interval [15,18]. Start 15 is > the block end 10 — another gap. Emit [8,10] and open a new block at [15,18].",
+      panels: {
+        input: { values: ["[1,3]", "[2,6]", "[8,10]", "[15,18]"], matched: [0, 1, 2], highlight: [3], pointers: [{ index: 3, label: "i" }] },
+        merged: { values: ["[1,6]", "[8,10]"], matched: [0, 1] },
+        state: { entries: [{ key: "current", value: "[15,18]", matched: true }, { key: "why", value: "15 > 10 → gap, emit [8,10]" }] } } },
+    { description: "The loop is done, but [15,18] was never emitted — blocks are only emitted when a gap appears, and nothing follows the last block. The merged.add(current) after the loop flushes it. Answer: [[1,6],[8,10],[15,18]].",
+      panels: {
+        input: { values: ["[1,3]", "[2,6]", "[8,10]", "[15,18]"], matched: [0, 1, 2, 3] },
+        merged: { values: ["[1,6]", "[8,10]", "[15,18]"], matched: [0, 1, 2] },
+        state: { entries: [{ key: "current", value: "flushed" }, { key: "answer", value: "[[1,6],[8,10],[15,18]]", matched: true }] } } },
+    { description: "Now the trap, on [[1,10],[2,3]]. Seed current = [1,10]. At i=1, [2,3] starts at 2 ≤ 10, so it overlaps — but it is entirely INSIDE the block. max(10, 3) = 10, so current stays [1,10] and the answer is [[1,10]].",
+      panels: {
+        input: { values: ["[1,10]", "[2,3]"], matched: [0], highlight: [1], pointers: [{ index: 1, label: "i" }] },
+        merged: { values: [] },
+        state: { entries: [{ key: "current", value: "[1,10]", matched: true }, { key: "max(10,3)", value: "10 — block unchanged" }] } } },
+    { description: "Same input with Math.max removed — current[1] = intervals[i][1] — and the block SHRINKS from [1,10] to [1,3]. Real output of that variant: [[1,3]], which no longer covers 4 through 10. On the first example the bug is invisible (it still prints [[1,6],[8,10],[15,18]]), because there every incoming end happened to be larger. Final answer for [[1,10],[2,3]] is [[1,10]].",
+      panels: {
+        input: { values: ["[1,10]", "[2,3]"], matched: [0], highlight: [1], pointers: [{ index: 1, label: "i" }] },
+        merged: { values: ["[1,3]"], highlight: [0] },
+        state: { entries: [{ key: "buggy current", value: "[1,3] — coverage lost" }, { key: "correct", value: "[1,10]", matched: true }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

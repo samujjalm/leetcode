@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>130. Insert Interval — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "130. Insert Interval",
+  category: "Intervals",
+  difficulty: "Medium",
+  statement: "You are given a list of intervals that is already sorted by start and already pairwise non-overlapping, plus one <code>newInterval</code>. Insert it and merge whatever it touches, returning a list that is still sorted and still non-overlapping. In other words, the answer is the same list with the block of intervals that intersect <code>newInterval</code> collapsed into a single widened interval.",
+  constraints: [
+    "0 &le; intervals.length &le; 10<sup>4</sup>",
+    "intervals[i].length == newInterval.length == 2",
+    "0 &le; start &le; end &le; 10<sup>5</sup>",
+    "intervals is sorted by start in ascending order and contains no overlaps",
+    "Intervals that merely touch, e.g. [1,3] and [3,5], count as overlapping for merging purposes"
+  ],
+  examples: [
+    { input: "intervals = [[1,3],[6,9]], newInterval = [2,5]", output: "[[1,5],[6,9]]", note: "[2,5] overlaps [1,3], so <code>start</code> widens <em>down</em> to 1 via <code>Math.min</code> while <code>end</code> stays 5. [6,9] starts at 6 &gt; 5, so it is disjoint and copied untouched." },
+    { input: "intervals = [[1,2],[3,5],[6,7],[8,10],[12,16]], newInterval = [4,8]", output: "[[1,2],[3,10],[12,16]]", note: "Three existing intervals get absorbed. Crucially [8,10] pushes <code>end</code> out to 10 &mdash; past the new interval's own right edge of 8 &mdash; which is why <code>end</code> must be updated with <code>Math.max</code> and not simply assigned." },
+    { input: "intervals = [], newInterval = [5,7]", output: "[[5,7]]", note: "With <code>n = 0</code> all three <code>while</code> loops fall through immediately and the only thing appended is the new interval. No empty-list special case is needed anywhere." },
+    { input: "intervals = [[3,5],[7,9]], newInterval = [1,2]", output: "[[1,2],[3,5],[7,9]]", note: "The new interval lands before everything. Phase 1 copies nothing because 5 is not &lt; 1; phase 2 absorbs nothing because 3 &gt; 2; phase 3 copies both. The merged block is appended in exactly the right slot without any index arithmetic." }
+  ],
+  edgeCases: [
+    { case: "Empty input list", handling: "<code>n = 0</code>, so every loop condition <code>i &lt; n</code> is false from the start. The method appends <code>[start, end]</code> &mdash; still the untouched <code>newInterval</code> &mdash; and returns. Verified: <code>insert([], [5,7])</code> returns <code>[[5,7]]</code>." },
+    { case: "New interval strictly after everything", handling: "Phase 1 copies the entire list, because every interval ends before <code>newInterval[0]</code>, and then phases 2 and 3 have nothing left. Verified: <code>insert([[1,5]], [6,8])</code> returns <code>[[1,5],[6,8]]</code> &mdash; the new interval is appended last, which is correct order for free." },
+    { case: "New interval strictly before everything", handling: "The mirror case, and the one that shows why the phase ordering matters. Verified: <code>insert([[3,5],[7,9]], [1,2])</code> returns <code>[[1,2],[3,5],[7,9]]</code>. Phase 1 copies nothing, phase 2 absorbs nothing, so <code>result</code> is empty when the merged block is appended &mdash; and it lands in position 0, which is exactly right. The block always slots in correctly because phase 1 emits only intervals that finish before it and phase 3 emits only intervals that begin after it." },
+    { case: "Using <code>intervals[i][0] &lt; end</code> instead of <code>&lt;= end</code>", handling: "The real trap: touching intervals must merge. I ran the strict-<code>&lt;</code> variant on <code>[[1,2],[3,5],[6,7],[8,10],[12,16]]</code> with <code>[4,8]</code> and got <code>[[1,2],[3,8],[8,10],[12,16]]</code> instead of <code>[[1,2],[3,10],[12,16]]</code>. Look at the output: <code>[3,8]</code> and <code>[8,10]</code> share the point 8, so the returned list is not even a valid non-overlapping list. The bug only surfaces when some interval starts at exactly the current <code>end</code>, so it hides on most test inputs." },
+    { case: "Writing <code>end = intervals[i][1]</code> instead of <code>end = Math.max(end, intervals[i][1])</code>", handling: "The other real trap, and it fails silently rather than loudly. I ran that variant on the same input and got <code>[[1,2],[3,5],[6,7],[8,10],[12,16]]</code> &mdash; the original list, with the inserted <code>[4,8]</code> effectively vanished. What happens: absorbing <code>[3,5]</code> assigns <code>end = 5</code>, shrinking the block below the new interval's own end of 8, so <code>[6,7]</code> no longer looks like an overlap and the loop stops after one step. <code>Math.max</code> is what keeps <code>end</code> monotone." }
+  ],
+  keyInsight: "Because the input is sorted by start and has no internal overlaps, the intervals that touch <code>newInterval</code> form one <em>contiguous run</em> in the array &mdash; they cannot be scattered. That turns insertion into three sequential phases over a single left-to-right pass: copy the intervals that finish before the new one begins, absorb the contiguous run while widening the bounds, then copy the rest verbatim. No sort is required, which is the whole reason this is O(n) rather than the O(n log n) of the general merge-intervals problem &mdash; the sortedness you were handed is the algorithm's entire budget. Within phase 2, both bounds must be taken as extremes rather than assigned, since an absorbed interval may reach further left than <code>newInterval[0]</code> (needing <code>Math.min</code>) or further right than <code>newInterval[1]</code> (needing <code>Math.max</code>).",
+  bruteForce: {
+    approach: "Append <code>newInterval</code> to the list, sort everything by start, then run the generic merge-intervals sweep: walk the sorted list keeping a current block and either extend it or flush it and start a new one.",
+    complexity: "O(n log n) time because of the sort, plus O(n) for the sweep. It is correct and short, but it throws away the guarantee you were given &mdash; the list was <em>already</em> sorted, and re-sorting n items to place one of them is the wasteful part. The three-phase pass gets the same answer in O(n) with no comparison sort at all."
+  },
+  approach: "Phase 1: while the current interval ends strictly before <code>newInterval[0]</code>, it cannot possibly touch the new interval, so copy it into the result unchanged. Phase 2: seed <code>start = newInterval[0]</code> and <code>end = newInterval[1]</code>, then while <code>intervals[i][0] &lt;= end</code>, absorb that interval &mdash; the <code>&lt;=</code> rather than <code>&lt;</code> is deliberate, because two intervals that merely touch at a point still merge into one. Widen with <code>start = Math.min(start, intervals[i][0])</code> and <code>end = Math.max(end, intervals[i][1])</code>; the <code>Math.max</code> matters because an absorbed interval can extend past the new interval's own end, and dropping it would let <code>end</code> shrink and cut the run short. The invariant is that <code>[start, end]</code> is always the union of <code>newInterval</code> with every interval absorbed so far, and because the list is sorted this union stays a single interval rather than fragmenting. Append that block once the loop stops, then phase 3 copies every remaining interval, all of which start strictly after <code>end</code> and so need no further work.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "The index <code>i</code> only ever moves forward, and every interval is examined by exactly one of the three loops, so the total work is linear &mdash; no sort, because the input was already sorted by start. Space is O(n) for the output list, which the problem demands; the algorithm itself keeps only <code>i</code>, <code>start</code> and <code>end</code>."
+  },
+  panels: [
+    { id: "intervals", type: "array", label: "intervals — pointer i is the scan position, matched intervals are already consumed" },
+    { id: "merged", type: "map", label: "the growing merged block and which phase we are in" },
+    { id: "result", type: "array", label: "result list being built, in order" }
+  ],
+  steps: [
+    { description: "intervals = [[1,2],[3,5],[6,7],[8,10],[12,16]], newInterval = [4,8]. The input is already sorted by start and has no overlaps, so no sort is needed — that guarantee is what makes one left-to-right pass enough. i = 0, result empty.",
+      panels: {
+        intervals: { values:["[1,2]","[3,5]","[6,7]","[8,10]","[12,16]"], pointers:[{index:0,label:"i"}] },
+        merged: { entries:[{key:"newInterval",value:"[4,8]"},{key:"phase",value:"1 — copy what ends before 4"}] },
+        result: { values:[] } } },
+    { description: "Phase 1: intervals[0] = [1,2] ends at 2, and 2 < 4, so it finishes strictly before the new interval begins. It can never touch it, so copy it into the result verbatim and advance i to 1.",
+      panels: {
+        intervals: { values:["[1,2]","[3,5]","[6,7]","[8,10]","[12,16]"], matched:[0], pointers:[{index:1,label:"i"}] },
+        merged: { entries:[{key:"newInterval",value:"[4,8]"},{key:"phase",value:"1 — copy what ends before 4"}] },
+        result: { values:["[1,2]"], matched:[0] } } },
+    { description: "Phase 1 stops: intervals[1] = [3,5] ends at 5, which is not < 4, so it reaches into the new interval. Seed the merged block with start = 4 and end = 8 and switch to phase 2. Note phase 1 compared against newInterval[0], not against the widened start, which does not exist yet.",
+      panels: {
+        intervals: { values:["[1,2]","[3,5]","[6,7]","[8,10]","[12,16]"], matched:[0], highlight:[1], pointers:[{index:1,label:"i"}] },
+        merged: { entries:[{key:"start",value:4},{key:"end",value:8},{key:"phase",value:"2 — absorb overlappers",matched:true}] },
+        result: { values:["[1,2]"], matched:[0] } } },
+    { description: "Phase 2: [3,5] starts at 3 and 3 <= end (8), so it overlaps. start = Math.min(4, 3) = 3 — the block now reaches further left than the interval we set out to insert, which is why min is needed and not a plain assignment. end = Math.max(8, 5) = 8, unchanged. i becomes 2.",
+      panels: {
+        intervals: { values:["[1,2]","[3,5]","[6,7]","[8,10]","[12,16]"], matched:[0,1], pointers:[{index:2,label:"i"}] },
+        merged: { entries:[{key:"start",value:"3 — widened left by min",matched:true},{key:"end",value:8},{key:"block",value:"[3,8]"}] },
+        result: { values:["[1,2]"], matched:[0] } } },
+    { description: "Phase 2: [6,7] starts at 6 <= 8, so it overlaps too — in fact it sits entirely inside the block. start stays 3, and end = Math.max(8, 7) = 8, so nothing changes except that the interval is consumed. i becomes 3.",
+      panels: {
+        intervals: { values:["[1,2]","[3,5]","[6,7]","[8,10]","[12,16]"], matched:[0,1,2], pointers:[{index:3,label:"i"}] },
+        merged: { entries:[{key:"start",value:3},{key:"end",value:"8 — max(8, 7) keeps 8"},{key:"block",value:"[3,8]"}] },
+        result: { values:["[1,2]"], matched:[0] } } },
+    { description: "Phase 2: [8,10] starts at exactly 8, and 8 <= 8 is true — touching counts as overlapping, which is precisely what the <= buys over a strict <. Then end = Math.max(8, 10) = 10: an absorbed interval has pushed the block past the new interval's own right edge. i becomes 4.",
+      panels: {
+        intervals: { values:["[1,2]","[3,5]","[6,7]","[8,10]","[12,16]"], matched:[0,1,2,3], highlight:[3], pointers:[{index:4,label:"i"}] },
+        merged: { entries:[{key:"start",value:3},{key:"end",value:"10 — max(8, 10) grew past 8",matched:true},{key:"block",value:"[3,10]",matched:true}] },
+        result: { values:["[1,2]"], matched:[0] } } },
+    { description: "Phase 2 stops: [12,16] starts at 12, and 12 <= 10 is false, so it is disjoint from the block. Append the finished merged block [3,10] to the result. Because the list was sorted, everything absorbed formed one contiguous run — the loop never had to jump around.",
+      panels: {
+        intervals: { values:["[1,2]","[3,5]","[6,7]","[8,10]","[12,16]"], matched:[0,1,2,3], pointers:[{index:4,label:"i — disjoint"}] },
+        merged: { entries:[{key:"block appended",value:"[3,10]",matched:true},{key:"phase",value:"3 — copy the remainder"}] },
+        result: { values:["[1,2]","[3,10]"], matched:[0,1] } } },
+    { description: "Phase 3: copy [12,16] verbatim, since it starts strictly after end = 10 and cannot need merging. i reaches n and the loop ends. Answer: [[1,2],[3,10],[12,16]] — still sorted by start, still non-overlapping, with three original intervals collapsed into one.",
+      panels: {
+        intervals: { values:["[1,2]","[3,5]","[6,7]","[8,10]","[12,16]"], matched:[0,1,2,3,4] },
+        merged: { entries:[{key:"start",value:3},{key:"end",value:10},{key:"answer",value:"[[1,2], [3,10], [12,16]]",matched:true}] },
+        result: { values:["[1,2]","[3,10]","[12,16]"], matched:[0,1,2] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

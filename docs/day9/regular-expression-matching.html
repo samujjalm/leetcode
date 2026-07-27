@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>121. Regular Expression Matching — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "121. Regular Expression Matching",
+  category: "2-D Dynamic Programming",
+  difficulty: "Hard",
+  statement: "Given an input string <code>s</code> and a pattern <code>p</code> that may contain <code>'.'</code> and <code>'*'</code>, decide whether the pattern matches the <em>entire</em> string &mdash; a partial match does not count. <code>'.'</code> stands for exactly one character of any kind; <code>'*'</code> repeats the single character immediately before it zero or more times. In other words, you must decide whether there is <em>some</em> choice of repetition counts that consumes all of <code>s</code> and all of <code>p</code> at the same moment.",
+  constraints: [
+    "1 &le; s.length &le; 20",
+    "1 &le; p.length &le; 20",
+    "s contains only lowercase English letters",
+    "p contains lowercase English letters plus <code>'.'</code> and <code>'*'</code>",
+    "Every <code>'*'</code> is preceded by a valid character, so a pattern never begins with <code>'*'</code>"
+  ],
+  examples: [
+    { input: 's = "aa", p = "a"', output: "false", note: "The pattern describes exactly one <code>'a'</code>, and a match must cover <em>all</em> of s &mdash; the second <code>'a'</code> is left over, so it fails." },
+    { input: 's = "aa", p = "a*"', output: "true", note: "<code>a*</code> takes its &ldquo;consume one and stay&rdquo; branch twice, then its &ldquo;zero occurrences&rdquo; branch, landing on the end of s and the end of p together." },
+    { input: 's = "aab", p = "c*a*b"', output: "true", note: "<code>c*</code> takes zero c&rsquo;s, <code>a*</code> takes two a&rsquo;s, then the literal <code>b</code> matches. This is the exact trace in the walkthrough below." },
+    { input: 's = "ab", p = "a*"', output: "false", note: "The real run returns <code>false</code>. <code>a*</code> can only ever repeat <code>'a'</code>, so nothing in the pattern is able to consume the <code>'b'</code> &mdash; this is <strong>not</strong> a shell glob." }
+  ],
+  edgeCases: [
+    { case: "Both strings run out together", handling: "<code>dp[s.length()][p.length()] = true</code> is the single seed, and it encodes the entire definition of success: empty suffix of s matches empty suffix of p. Every other cell is derived from it. Forget this one assignment and a fresh <code>boolean[][]</code> stays all-false, so every input returns false." },
+    { case: "Pattern runs out while s still has characters", handling: "That is column <code>j == p.length()</code> for any <code>i &lt; s.length()</code>. The inner loop starts at <code>p.length() - 1</code>, so those cells are <em>never assigned</em> &mdash; Java's default <code>false</code> is already the correct answer, and the code relies on it silently. Leftover input with no pattern left can never match." },
+    { case: "s runs out while the pattern still has characters", handling: "This is why the outer loop starts at <code>i = s.length()</code> rather than <code>s.length() - 1</code>. Row <code>i == s.length()</code> is genuinely computed, because patterns like <code>a*b*</code> <em>can</em> match the empty string via their zero-occurrence branches. Verified: <code>isMatch(\"\", \"a*\")</code> returns <code>true</code>." },
+    { case: "Treating <code>'*'</code> as a wildcard for any text", handling: "The real trap. <code>.*</code> does behave like a glob because <code>'.'</code> matches anything, but <code>a*</code> only repeats the letter <code>'a'</code>. Verified with the real code: <code>isMatch(\"ab\", \".*\")</code> is <code>true</code> while <code>isMatch(\"ab\", \"a*\")</code> is <code>false</code>. The <code>*</code> binds to <em>one</em> preceding character, never to a sequence." },
+    { case: "Short-circuit evaluation is load-bearing", handling: "<code>firstMatches</code> begins with <code>i &lt; s.length()</code>, and the branches read <code>firstMatches &amp;&amp; dp[i + 1][j]</code>. On the last row <code>i + 1</code> is one past the end of <code>dp</code>, so correctness depends on <code>&amp;&amp;</code> refusing to evaluate its right side. Swapping <code>&amp;&amp;</code> for the eager <code>&amp;</code> and running <code>isMatch(\"aab\", \"c*a*b\")</code> throws <code>java.lang.ArrayIndexOutOfBoundsException: Index 4 out of bounds for length 4</code>." }
+  ],
+  keyInsight: "Define the subproblem on <em>suffixes</em>: <code>dp[i][j]</code> asks whether <code>s[i..]</code> matches <code>p[j..]</code>. Because a <code>'*'</code> always binds to the character before it, the pattern must be read in two-character groups, which the code handles by peeking at <code>p[j + 1]</code> instead of looking back. When that peek finds a <code>'*'</code>, the group <code>x*</code> offers exactly two independent moves: use zero copies and jump the pattern forward by two (<code>dp[i][j + 2]</code>), or use one copy, advance s by one, and <em>stay on the same pattern index</em> (<code>dp[i + 1][j]</code>) &mdash; and staying put is what silently allows two, three, or a hundred copies. Everything else is a single ordinary character comparison followed by <code>dp[i + 1][j + 1]</code>.",
+  bruteForce: {
+    approach: "Recurse on (i, j). If <code>p[j + 1]</code> is a <code>'*'</code>, try skipping the group and also try consuming one character of s, exploring both subtrees; otherwise compare one character and recurse. It is the same recurrence, just without a table.",
+    complexity: "Exponential &mdash; roughly O(2<sup>n+m</sup>) in the worst case, because a pattern such as <code>a*a*a*a*a*b</code> against <code>\"aaaaaaaaaaaaaaaaaaaab\"</code> can split the run of a&rsquo;s among the star groups in exponentially many ways, and every split re-solves the same (i, j) pairs. There are only (n+1)&times;(m+1) distinct states, so caching them is pure profit."
+  },
+  approach: "Allocate <code>dp[s.length() + 1][p.length() + 1]</code> and set only <code>dp[s.length()][p.length()] = true</code>. Then fill from the bottom-right corner towards the top-left, decreasing i in the outer loop and j in the inner loop, so that the three cells any state can depend on &mdash; <code>dp[i][j + 2]</code>, <code>dp[i + 1][j]</code> and <code>dp[i + 1][j + 1]</code> &mdash; are always already final. At each cell compute <code>firstMatches</code>: s must still have a character left, and <code>p[j]</code> must either equal it or be <code>'.'</code>. If <code>p[j + 1]</code> is a <code>'*'</code>, the cell is the OR of the zero-occurrence branch <code>dp[i][j + 2]</code> and the one-more-occurrence branch <code>firstMatches &amp;&amp; dp[i + 1][j]</code>; otherwise it is simply <code>firstMatches &amp;&amp; dp[i + 1][j + 1]</code>. The invariant that makes this correct is that <code>dp[i][j]</code> is true exactly when some legal expansion of <code>p[j..]</code> consumes precisely <code>s[i..]</code>, so the answer is <code>dp[0][0]</code>. Note that cells whose own <code>p[j]</code> is a <code>'*'</code> compute nonsense (they compare <code>'*'</code> against a letter), but they are harmless because nothing ever reads them: the star branch always jumps from j to j + 2, and the plain branch only runs when <code>p[j + 1]</code> is not a <code>'*'</code>.",
+  complexity: {
+    time: "O(n &times; m)",
+    space: "O(n &times; m)",
+    explanation: "One pass over a table with (n + 1) &times; (m + 1) cells doing constant work each, where n = s.length() and m = p.length(). The space can be squeezed to O(m) by keeping only rows i and i + 1, since no cell reaches further back than one row."
+  },
+  panels: [
+    { id: "s", type: "array", label: 's = "aab" — the last cell is the virtual end position (s used up)' },
+    { id: "p", type: "array", label: 'p = "c*a*b" — the last cell is the virtual end position (pattern used up)' },
+    { id: "dp", type: "grid", label: 'dp[i][j] = does s[i..] match p[j..]?  rows are i top to bottom, columns are j left to right. · = not computed yet' }
+  ],
+  steps: [
+    { description: 'Set up the table: one row per position in s plus one row meaning "s is used up", and one column per position in p plus one column meaning "pattern is used up". Exactly one cell is seeded true — dp[3][5], both used up at the same moment. The rest of a fresh boolean[][] is false, which is already correct for the whole last column: characters left in s with no pattern left can never match, and the loops never even write there.',
+      panels: {
+        s: { values:["a","a","b","(end)"], pointers:[{index:3,label:"i=3"}], matched:[3] },
+        p: { values:["c","*","a","*","b","(end)"], pointers:[{index:5,label:"j=5"}], matched:[5] },
+        dp: { values:[["·","·","·","·","·","F"],["·","·","·","·","·","F"],["·","·","·","·","·","F"],["·","·","·","·","·","T"]], matched:["3,5"] } } },
+    { description: 'Row i=3, s is exhausted. The guard i < s.length() makes firstMatches false for every j here, so every plain cell is false and every star cell keeps only its zero-occurrences branch. dp[3][4] is false (a literal b cannot match nothing), so dp[3][2] = dp[3][4] = false and dp[3][0] = dp[3][2] = false: "c*a*b" still insists on that b. The row settles as F F F F F T.',
+      panels: {
+        s: { values:["a","a","b","(end)"], pointers:[{index:3,label:"i=3"}], matched:[3] },
+        p: { values:["c","*","a","*","b","(end)"] },
+        dp: { values:[["·","·","·","·","·","F"],["·","·","·","·","·","F"],["·","·","·","·","·","F"],["F","F","F","F","F","T"]], highlight:["3,0","3,1","3,2","3,3","3,4"], matched:["3,5"] } } },
+    { description: 'Row i=2, the suffix is "b". At j=4 the pattern is the literal b, it equals s[2], and the rest is dp[3][5]=true, so dp[2][4]=true. At j=2 the peek finds a star, and the zero-occurrences branch dp[2][4] is already true, so dp[2][2]=true: skip "a*" entirely. Same at j=0 via dp[2][2], giving dp[2][0]=true. The odd-looking F cells at j=3 and j=1 sit on the star characters themselves — they compare \'*\' to a letter and are pure junk, but no branch ever reads them.',
+      panels: {
+        s: { values:["a","a","b","(end)"], pointers:[{index:2,label:"i=2"}], matched:[3] },
+        p: { values:["c","*","a","*","b","(end)"], pointers:[{index:4,label:"j=4"}], highlight:[0,2,4] },
+        dp: { values:[["·","·","·","·","·","F"],["·","·","·","·","·","F"],["T","F","T","F","T","F"],["F","F","F","F","F","T"]], highlight:["2,0","2,1","2,2","2,3","2,4"], matched:["3,5"] } } },
+    { description: 'Row i=1, the suffix is "ab", and here the star finally earns its keep. At j=2 the group is "a*". Zero-occurrences would leave pattern "b" against "ab": dp[1][4] is false. But firstMatches holds because p[2]=\'a\' equals s[1]=\'a\', so the other branch reads dp[2][2] — consume this one \'a\' and stay on the same pattern index — and that cell is already true. So dp[1][2]=true.',
+      panels: {
+        s: { values:["a","a","b","(end)"], pointers:[{index:1,label:"i=1"}], highlight:[1], matched:[3] },
+        p: { values:["c","*","a","*","b","(end)"], pointers:[{index:2,label:"j=2"}], highlight:[2,3] },
+        dp: { values:[["·","·","·","·","·","F"],["·","·","T","F","F","F"],["T","F","T","F","T","F"],["F","F","F","F","F","T"]], highlight:["1,2","1,4","2,2"], matched:["3,5"] } } },
+    { description: 'Finish row i=1. At j=0 the group is "c*", and firstMatches is false because \'c\' is not \'a\' — so the consume-one branch is dead and only the zero-occurrences branch survives: dp[1][0] = dp[1][2] = true. That is the code proving "ab" matches "c*a*b" by using no c at all. Row i=1 is T F T F F F.',
+      panels: {
+        s: { values:["a","a","b","(end)"], pointers:[{index:1,label:"i=1"}], matched:[3] },
+        p: { values:["c","*","a","*","b","(end)"], pointers:[{index:0,label:"j=0"}], highlight:[0,1] },
+        dp: { values:[["·","·","·","·","·","F"],["T","F","T","F","F","F"],["T","F","T","F","T","F"],["F","F","F","F","F","T"]], highlight:["1,0","1,1"], matched:["3,5"] } } },
+    { description: 'Row i=0, the full string "aab". At j=2 the star repeats: zero occurrences fails (dp[0][4] is false, since a lone b cannot match "aab"), but firstMatches holds and dp[1][2] is true, so dp[0][2]=true — one \'a\' consumed, pattern index unchanged. Then at j=0, "c*" again takes zero copies and inherits dp[0][2], so dp[0][0]=true.',
+      panels: {
+        s: { values:["a","a","b","(end)"], pointers:[{index:0,label:"i=0"}], highlight:[0], matched:[3] },
+        p: { values:["c","*","a","*","b","(end)"], pointers:[{index:2,label:"j=2"}], highlight:[0,2] },
+        dp: { values:[["T","F","T","F","F","F"],["T","F","T","F","F","F"],["T","F","T","F","T","F"],["F","F","F","F","F","T"]], highlight:["0,0","0,1","0,2","0,3","0,4"], matched:["3,5"] } } },
+    { description: 'Return dp[0][0] = true. The green cells are the chain that proves it, read top-left to bottom-right: dp[0][0] took zero c\'s to reach dp[0][2]; dp[0][2] ate one \'a\' to reach dp[1][2]; dp[1][2] ate the second \'a\' to reach dp[2][2]; dp[2][2] then dropped "a*" to reach dp[2][4]; and dp[2][4] matched the literal b into the seed dp[3][5]. That is exactly the expansion c*→"" , a*→"aa", b→"b".',
+      panels: {
+        s: { values:["a","a","b","(end)"], matched:[0,1,2,3] },
+        p: { values:["c","*","a","*","b","(end)"], matched:[0,1,2,3,4,5] },
+        dp: { values:[["T","F","T","F","F","F"],["T","F","T","F","F","F"],["T","F","T","F","T","F"],["F","F","F","F","F","T"]], matched:["0,0","0,2","1,2","2,2","2,4","3,5"] } } },
+    { description: 'The trap, traced for real: s="ab" against p="a*" returns false, not true. dp[2][0] is true (empty s needs zero a\'s), but dp[1][0] asks whether "b" matches "a*" — the zero branch is dp[1][2], false because the pattern is gone while \'b\' remains, and the consume branch needs \'a\' to equal \'b\'. So dp[1][0] is false, and at dp[0][0] the consume branch leads straight into that false cell. A star repeats one specific character; only ".*" swallows arbitrary text.',
+      panels: {
+        s: { values:["a","b","(end)"], pointers:[{index:1,label:"the b"}], highlight:[1] },
+        p: { values:["a","*","(end)"], pointers:[{index:0,label:"j=0"}], highlight:[0,1] },
+        dp: { values:[["F","F","F"],["F","F","F"],["T","F","T"]], highlight:["0,0"], matched:["2,0","2,2"] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

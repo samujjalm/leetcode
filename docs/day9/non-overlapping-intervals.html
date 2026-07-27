@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>132. Non Overlapping Intervals — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "132. Non Overlapping Intervals",
+  category: "Intervals",
+  difficulty: "Medium",
+  statement: "Given a list of intervals <code>[start, end]</code>, return the minimum number of intervals you must remove so that none of the survivors overlap. In other words, find the largest set of mutually non-overlapping intervals you can keep, and report how many intervals that leaves on the floor. Intervals that merely touch at an endpoint, like <code>[1,2]</code> and <code>[2,3]</code>, do <em>not</em> overlap and can both be kept.",
+  constraints: [
+    "0 &le; intervals.length &le; 10<sup>5</sup> &mdash; an empty list needs 0 removals, which this code produces naturally (0 &minus; 0)",
+    "intervals[i].length == 2 and start<sub>i</sub> &lt; end<sub>i</sub>",
+    "<code>Arrays.sort</code> reorders the caller's array in place, so the input is not preserved"
+  ],
+  examples: [
+    { input: "intervals = [[1,2],[2,3],[3,4],[1,3]]", output: "1", note: "Removing [1,3] leaves [1,2], [2,3], [3,4], which chain end-to-end without overlapping. No single other removal works, and removing zero is impossible because [1,3] overlaps [2,3]." },
+    { input: "intervals = [[1,2],[1,2],[1,2]]", output: "2", note: "Three identical intervals all overlap each other, so at most one can survive: 3 &minus; 1 = 2. The greedy keeps the first, then rejects the other two because their start 1 is below the running <code>lastEnd</code> of 2." },
+    { input: "intervals = [[1,2],[2,3]]", output: "0", note: "The keep test is <code>interval[0] &gt;= lastEnd</code>, non-strict, so start 2 against <code>lastEnd</code> 2 is fine. Touching is not overlapping, and nothing needs removing." },
+    { input: "intervals = [[1,100],[2,3],[3,4],[4,5]]", output: "1", note: "Sorting by end puts the greedy on [2,3], [3,4], [4,5] &mdash; three keeps &mdash; and drops the single greedy giant [1,100]. Sorting by start instead would keep only [1,100] and answer 3." }
+  ],
+  edgeCases: [
+    { case: "Sorting by start instead of end", handling: "The real trap, and the whole point of the problem. On <code>[[1,100],[2,3],[3,4],[4,5]]</code> the start-sorted variant keeps only [1,100] (whose end of 100 then blocks everything) and returns <strong>3</strong>, while the end-sorted code returns <strong>1</strong>. Both were run: the featured example <code>[[1,2],[2,3],[3,4],[1,3]]</code> gives 1 either way, so the bug is <em>invisible</em> there &mdash; you need an input containing one long interval that swallows several short ones before the difference shows." },
+    { case: "Touching endpoints, e.g. [1,2] then [2,3]", handling: "<code>interval[0] &gt;= lastEnd</code> uses <code>&gt;=</code>, so a start landing exactly on the previous end is accepted. Tighten it to <code>&gt;</code> and <code>[[1,2],[2,3]]</code> returns 1 instead of 0 &mdash; it would erase an interval that never conflicted with anything." },
+    { case: "Seeding lastEnd", handling: "<code>lastEnd = Integer.MIN_VALUE</code> makes the very first interval unconditionally keepable, since any real start is &ge; it. Seeding with 0 would break inputs with negative starts, and there is no need for a special-case &quot;first iteration&quot; branch." },
+    { case: "Counting keeps instead of removals", handling: "The loop increments <code>kept</code> and the method returns <code>intervals.length - kept</code>. Trying to count removals directly forces you to decide <em>which</em> member of a conflicting pair to drop, which is exactly the hard part. Counting keeps sidesteps it: the greedy always keeps the earliest-ending candidate and everything else in that conflict is a removal by arithmetic." },
+    { case: "Duplicates and identical intervals", handling: "No de-duplication is needed. Identical intervals sort adjacently, the first is kept, and each subsequent copy fails <code>start &gt;= lastEnd</code> because its start equals the kept one's start, which is strictly below its own end. <code>[[1,2],[1,2],[1,2]]</code> gives 2." }
+  ],
+  keyInsight: "Sort by <strong>end</strong>, not start. The exchange argument: take any conflicting group and consider the interval that finishes earliest &mdash; swapping whatever you had chosen for that one leaves at least as much of the timeline free for everything after, so it is never a worse choice. That makes a single greedy pass optimal: walk in end order, keep an interval whenever its start clears the last kept end, and the invariant is that <code>lastEnd</code> is the smallest possible finish time for any set of <code>kept</code> non-overlapping intervals. Sorting by start would destroy this, because an interval can start first and still run long enough to block several others.",
+  bruteForce: {
+    approach: "Enumerate every subset of intervals, check each one for pairwise overlap, and keep the largest valid subset; the answer is n minus its size. The classic polynomial fallback is an LIS-style DP: sort by start and let <code>dp[i]</code> be the longest non-overlapping chain ending at interval i, filling it by scanning all j &lt; i.",
+    complexity: "O(2<sup>n</sup> &middot; n<sup>2</sup>) for the subset enumeration, and O(n<sup>2</sup>) for the DP. The DP is correct but does real work to discover what the end-sort already knows for free &mdash; that the best chain always extends the candidate finishing earliest &mdash; which is why the greedy beats it at O(n log n)."
+  },
+  approach: "Sort the intervals by end time. Track <code>kept</code>, a count, and <code>lastEnd</code>, the finish time of the most recently kept interval, seeded to <code>Integer.MIN_VALUE</code> so the first interval always qualifies. Walk the sorted list once: if <code>interval[0] &gt;= lastEnd</code> the interval starts at or after everything kept so far, so keep it and advance <code>lastEnd</code> to its end; otherwise it conflicts and is simply skipped, with no state change at all. Because the list is in end order, the interval you keep is always the earliest-finishing one still available, which by the exchange argument is never worse than any alternative &mdash; so the invariant &quot;<code>lastEnd</code> is the minimum achievable finish time for a chain of length <code>kept</code>&quot; holds at every step. Finally return <code>intervals.length - kept</code>: the maximum you can keep determines the minimum you must remove.",
+  complexity: {
+    time: "O(n log n)",
+    space: "O(1) extra",
+    explanation: "The end-sort dominates; the greedy pass is a single O(n) walk holding two ints. No auxiliary structure is allocated &mdash; the sort is in place on the caller's array, so beyond the sort's own internal working memory the algorithm is constant space."
+  },
+  panels: [
+    { id: "sorted", type: "array", label: "intervals sorted by END — highlight = under consideration" },
+    { id: "keptList", type: "array", label: "kept so far (non-overlapping chain)" },
+    { id: "state", type: "map", label: "greedy state" }
+  ],
+  steps: [
+    { description: "Input [[1,2],[2,3],[3,4],[1,3]]. Sort by END, giving [1,2], [2,3], [1,3], [3,4]. Note [2,3] lands before [1,3] even though both end at 3 — Java's object sort is stable, so their input order is preserved. Seed kept=0 and lastEnd=Integer.MIN_VALUE.",
+      panels: {
+        sorted: { values: ["[1,2]", "[2,3]", "[1,3]", "[3,4]"] },
+        keptList: { values: [] },
+        state: { entries: [{ key: "kept", value: 0 }, { key: "lastEnd", value: "Integer.MIN_VALUE" }] } } },
+    { description: "First interval [1,2]. Its start 1 clears lastEnd (any int does), so KEEP it: kept=1 and lastEnd advances to 2. The greedy is now committed to the earliest possible finish time of 2.",
+      panels: {
+        sorted: { values: ["[1,2]", "[2,3]", "[1,3]", "[3,4]"], highlight: [0], pointers: [{ index: 0, label: "keep" }] },
+        keptList: { values: ["[1,2]"], matched: [0] },
+        state: { entries: [{ key: "kept", value: 1 }, { key: "lastEnd", value: 2, matched: true }] } } },
+    { description: "[2,3]. Start 2 versus lastEnd 2 — the test is start >= lastEnd, so 2 >= 2 passes. Touching at an endpoint is not an overlap, so KEEP: kept=2, lastEnd=3.",
+      panels: {
+        sorted: { values: ["[1,2]", "[2,3]", "[1,3]", "[3,4]"], matched: [0], highlight: [1], pointers: [{ index: 1, label: "keep" }] },
+        keptList: { values: ["[1,2]", "[2,3]"], matched: [0, 1] },
+        state: { entries: [{ key: "kept", value: 2 }, { key: "lastEnd", value: 3, matched: true }] } } },
+    { description: "[1,3]. Start 1 < lastEnd 3, so it genuinely overlaps [2,3] — CONFLICT. Skip it and change nothing: kept stays 2, lastEnd stays 3. This is the one interval that ends up removed.",
+      panels: {
+        sorted: { values: ["[1,2]", "[2,3]", "[1,3]", "[3,4]"], matched: [0, 1], highlight: [2], pointers: [{ index: 2, label: "erase" }] },
+        keptList: { values: ["[1,2]", "[2,3]"], matched: [0, 1] },
+        state: { entries: [{ key: "kept", value: 2 }, { key: "lastEnd", value: 3 }, { key: "decision", value: "1 < 3 → skip" }] } } },
+    { description: "[3,4]. Start 3 >= lastEnd 3, so KEEP: kept=3, lastEnd=4. Notice the skipped [1,3] left no trace — a rejected interval never touches lastEnd, so it cannot poison later decisions.",
+      panels: {
+        sorted: { values: ["[1,2]", "[2,3]", "[1,3]", "[3,4]"], matched: [0, 1], highlight: [3], pointers: [{ index: 3, label: "keep" }] },
+        keptList: { values: ["[1,2]", "[2,3]", "[3,4]"], matched: [0, 1, 2] },
+        state: { entries: [{ key: "kept", value: 3 }, { key: "lastEnd", value: 4, matched: true }] } } },
+    { description: "List exhausted. The largest non-overlapping chain has 3 intervals, so the minimum removals = 4 - 3 = 1. Answer: 1.",
+      panels: {
+        sorted: { values: ["[1,2]", "[2,3]", "[1,3]", "[3,4]"], matched: [0, 1, 3], highlight: [2] },
+        keptList: { values: ["[1,2]", "[2,3]", "[3,4]"], matched: [0, 1, 2] },
+        state: { entries: [{ key: "kept", value: 3 }, { key: "answer", value: "4 - 3 = 1", matched: true }] } } },
+    { description: "Why END and not START. Take [[1,100],[2,3],[3,4],[4,5]] and sort by START: [1,100] comes first, gets kept, and drags lastEnd to 100 — which then rejects [2,3], [3,4] and [4,5] in turn. kept=1, so that variant returns 3. Running it confirms: 3.",
+      panels: {
+        sorted: { values: ["[1,100]", "[2,3]", "[3,4]", "[4,5]"], matched: [0], highlight: [1, 2, 3], pointers: [{ index: 0, label: "greedy giant" }] },
+        keptList: { values: ["[1,100]"], matched: [0] },
+        state: { entries: [{ key: "sorted by", value: "START (buggy)" }, { key: "kept", value: 1 }, { key: "returns", value: "4 - 1 = 3 — wrong" }] } } },
+    { description: "Same intervals sorted by END: [2,3], [3,4], [4,5], [1,100]. The three short ones chain (lastEnd 3 → 4 → 5) and the giant [1,100] is rejected last because its start 1 < 5. kept=3, so the answer is 1 — and the featured example's answer is 1 as well.",
+      panels: {
+        sorted: { values: ["[2,3]", "[3,4]", "[4,5]", "[1,100]"], matched: [0, 1, 2], highlight: [3] },
+        keptList: { values: ["[2,3]", "[3,4]", "[4,5]"], matched: [0, 1, 2] },
+        state: { entries: [{ key: "sorted by", value: "END (correct)" }, { key: "kept", value: 3 }, { key: "answer", value: "4 - 3 = 1", matched: true }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

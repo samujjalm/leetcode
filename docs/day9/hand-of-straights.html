@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>126. Hand of Straights — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "126. Hand of Straights",
+  category: "Greedy",
+  difficulty: "Medium",
+  statement: "You are dealt a hand of integer-valued cards and a required <code>groupSize</code>. Decide whether the entire hand can be rearranged into groups of exactly <code>groupSize</code> <em>consecutive</em> cards &mdash; every card must be used, and no card may be left over. In other words, can the multiset of cards be partitioned into runs like [3,4,5] with nothing spare?",
+  constraints: [
+    "1 &le; hand.length &le; 10<sup>4</sup>",
+    "0 &le; hand[i] &le; 10<sup>9</sup>",
+    "1 &le; groupSize &le; hand.length",
+    "Cards may repeat &mdash; the hand is a multiset, not a set"
+  ],
+  examples: [
+    { input: "hand = [1,2,3,6,2,3,4,7,8], groupSize = 3", output: "true", note: "Splits into [1,2,3], [2,3,4] and [6,7,8]. The duplicate 2 and duplicate 3 each feed a <em>different</em> group &mdash; which is exactly why counts matter rather than a set of distinct values." },
+    { input: "hand = [1,2,3,4,5], groupSize = 4", output: "false", note: "5 cards cannot fill groups of 4: 5 % 4 = 1, so one card would always be orphaned. The up-front modulo check rejects this before a single group is attempted." },
+    { input: "hand = [1,2,3,4,5,6], groupSize = 2", output: "true", note: "[1,2], [3,4], [5,6]. Each time the smallest remaining card opens a fresh pair, and the run happens to be available." },
+    { input: "hand = [1,2,3,5], groupSize = 2", output: "false", note: "[1,2] forms fine, but then the smallest card left is 3 and there is no 4 anywhere in the hand &mdash; the run is broken, so no valid grouping exists at all." }
+  ],
+  edgeCases: [
+    { case: "hand.length not divisible by groupSize", handling: "<code>hand.length % groupSize != 0</code> returns false immediately. Be honest about what this buys: it is a <em>fast path</em>, not a correctness fix. Each successful loop iteration removes exactly <code>groupSize</code> cards, so a non-multiple would inevitably break a run later anyway &mdash; I ran the version with the check deleted and it still returned <code>false</code> for [1,2,3,4,5]/4, [1,2,3]/2 and [1,2,3,4,5,6,7]/3. What the check really saves is building the whole TreeMap for a hand that is doomed on arithmetic alone." },
+    { case: "Duplicate cards", handling: "The TreeMap stores <em>counts</em>, so [1,1,2,2,3,3] with groupSize 3 works: the first pass consumes one each of 1, 2, 3 and leaves <code>{1=1, 2=1, 3=1}</code>; <code>firstKey()</code> then returns 1 <em>again</em> and the second group forms. A <code>Set</code> or a plain de-duplicated sort would report a single run of 1&ndash;3 and get this wrong." },
+    { case: "groupSize == 1", handling: "Every card is its own group, so the answer is always true. The inner loop <code>for (card = start; card &lt; start + 1; card++)</code> runs exactly once, decrements that card, and moves on &mdash; no special casing needed." },
+    { case: "Declaring the lookup as <code>int</code> instead of <code>Integer</code>", handling: "The real Java trap. <code>Integer available = counts.get(card)</code> lets the code test <code>available == null</code> and return false. Write <code>int available = counts.get(card)</code> and Java auto-unboxes a null: I ran that variant on [1,2,3,5] with groupSize 2 and it threw <code>java.lang.NullPointerException: Cannot invoke \"java.lang.Integer.intValue()\" because the return value of \"java.util.TreeMap.get(Object)\" is null</code> instead of returning <code>false</code>. A missing card is normal input here, not an error." },
+    { case: "Iterating the TreeMap's keys while removing from it", handling: "The other real trap. It is tempting to write <code>for (Integer start : counts.keySet())</code> instead of the <code>while (!counts.isEmpty())</code> + <code>firstKey()</code> loop. I ran that variant on [1,2,3,6,2,3,4,7,8] with groupSize 3 and it threw <code>java.util.ConcurrentModificationException</code>, because the body calls <code>counts.remove(card)</code> mid-iteration. Re-querying <code>firstKey()</code> from scratch each round is what keeps the loop legal &mdash; and it is also what lets the same key be picked twice when it had a count above 1." }
+  ],
+  keyInsight: "The smallest card still in hand has no choice about its role: nothing smaller is left anywhere, so no other group can ever contain it as a middle or tail element &mdash; it <em>must</em> be the start of its group. That removes the search entirely. Because the start is forced, the rest of the group is forced too (start, start+1, ..., start+groupSize&minus;1), so if any of those cards is missing the whole hand is unsolvable &mdash; there is no alternative plan to fall back on, since any other plan would still have had to place that same smallest card at the head of a run. A <code>TreeMap</code> makes \"smallest remaining card\" an O(log n) lookup via <code>firstKey()</code>, and storing counts rather than positions means consuming a card is just a decrement.",
+  bruteForce: {
+    approach: "Enumerate every way to partition the multiset of cards into groups of size <code>groupSize</code> and check whether some partition has all groups consecutive. Even a smarter version &mdash; sort the array, keep a <code>used[]</code> flag array, and for each group scan left to right for the first unused card and then linear-scan forward for each successor &mdash; is quadratic.",
+    complexity: "Full enumeration is combinatorial, roughly n! / ((groupSize!)<sup>n/groupSize</sup> &middot; (n/groupSize)!) partitions. The sorted-array-with-flags version is O(n<sup>2</sup>) because every successor lookup rescans over already-consumed cards. The counting map replaces that scan with a hash/tree lookup."
+  },
+  approach: "Reject immediately if <code>hand.length % groupSize != 0</code>, since a leftover card can never be grouped. Otherwise tally the hand into a <code>TreeMap&lt;Integer, Integer&gt;</code> of card &rarr; count, which keeps the distinct card values in sorted order. Then loop while the map is non-empty: take <code>counts.firstKey()</code> as <code>start</code> &mdash; the invariant is that the smallest card remaining <em>always</em> has to open a group, because there is no smaller card left to sit in front of it. Consume exactly one copy each of <code>start</code> through <code>start + groupSize - 1</code>, removing a key outright when its count hits zero so that <code>firstKey()</code> stays meaningful. If any of those cards is absent, the forced run is broken and no grouping exists, so return false. When the map empties, every card has landed in a valid run.",
+  complexity: {
+    time: "O(n log n)",
+    space: "O(k)",
+    explanation: "Building the TreeMap is n insertions at O(log k) each. The outer loop runs n / groupSize times and each round performs groupSize map operations, so the loop does exactly n map operations in total &mdash; O(n log k) overall, which is O(n log n) in the worst case where every card is distinct. Space is O(k) for the k distinct card values, at most n."
+  },
+  panels: [
+    { id: "counts", type: "map", label: "remaining card counts — TreeMap keeps keys sorted, so firstKey() is the smallest card left" },
+    { id: "group", type: "array", label: "the group currently being formed" },
+    { id: "done", type: "map", label: "completed groups" }
+  ],
+  steps: [
+    { description: "hand = [1,2,3,6,2,3,4,7,8], groupSize = 3. First the cheap reject: 9 % 3 = 0, so the arithmetic at least permits 3 groups. Tally into a TreeMap — note 2 and 3 each appear twice. No group started yet.",
+      panels: {
+        counts: { entries:[{key:"1",value:1},{key:"2",value:2},{key:"3",value:2},{key:"4",value:1},{key:"6",value:1},{key:"7",value:1},{key:"8",value:1}] },
+        group: { values:[] },
+        done: { entries:[] } } },
+    { description: "firstKey() = 1. Nothing smaller than 1 exists anywhere in the hand, so 1 cannot be the middle or the tail of a run — it is forced to be a group's first card. That fixes the whole group as 1, 2, 3. Take one 1; its count drops to zero so the key is removed.",
+      panels: {
+        counts: { entries:[{key:"1",value:"0 — key removed"},{key:"2",value:2,matched:true},{key:"3",value:2},{key:"4",value:1},{key:"6",value:1},{key:"7",value:1},{key:"8",value:1}] },
+        group: { values:[1], matched:[0] },
+        done: { entries:[] } } },
+    { description: "Take one 2 (2 copies existed, now 1) and one 3 (2 copies, now 1). Both were present, so the forced run completes: [1,2,3] is a legal group. Six cards remain.",
+      panels: {
+        counts: { entries:[{key:"2",value:1},{key:"3",value:1},{key:"4",value:1},{key:"6",value:1},{key:"7",value:1},{key:"8",value:1}] },
+        group: { values:[1,2,3], matched:[0,1,2] },
+        done: { entries:[{key:"group 1",value:"[1,2,3]",matched:true}] } } },
+    { description: "firstKey() = 2 again — the leftover duplicate. Same argument applies: 2 is now the smallest card in hand, so it must open the next group, forcing 2, 3, 4. Take the 2; its count hits zero and the key goes.",
+      panels: {
+        counts: { entries:[{key:"3",value:1,matched:true},{key:"4",value:1},{key:"6",value:1},{key:"7",value:1},{key:"8",value:1}] },
+        group: { values:[2], matched:[0] },
+        done: { entries:[{key:"group 1",value:"[1,2,3]",matched:true}] } } },
+    { description: "Take 3 and then 4. Both present, so [2,3,4] is legal. There is no 5 in the hand at all — that is fine, because the group ended at 4 and nothing forced us to reach 5. Only cards inside a forced run have to exist.",
+      panels: {
+        counts: { entries:[{key:"6",value:1},{key:"7",value:1},{key:"8",value:1}] },
+        group: { values:[2,3,4], matched:[0,1,2] },
+        done: { entries:[{key:"group 1",value:"[1,2,3]",matched:true},{key:"group 2",value:"[2,3,4]",matched:true}] } } },
+    { description: "firstKey() = 6, so the last group is forced to be 6, 7, 8. Take 6 and 7 — both present, both counts drop to zero and their keys are removed.",
+      panels: {
+        counts: { entries:[{key:"8",value:1,matched:true}] },
+        group: { values:[6,7], matched:[0,1] },
+        done: { entries:[{key:"group 1",value:"[1,2,3]",matched:true},{key:"group 2",value:"[2,3,4]",matched:true}] } } },
+    { description: "Take the 8. The TreeMap is now empty, which is the loop's exit condition — every one of the 9 cards landed in a consecutive run of length 3. Return true.",
+      panels: {
+        counts: { entries:[] },
+        group: { values:[6,7,8], matched:[0,1,2] },
+        done: { entries:[{key:"group 1",value:"[1,2,3]",matched:true},{key:"group 2",value:"[2,3,4]",matched:true},{key:"group 3",value:"[6,7,8]",matched:true}] } } },
+    { description: "Contrast with hand = [1,2,3,5], groupSize = 2. 4 % 2 = 0 so the fast reject passes, and [1,2] forms cleanly. Then firstKey() = 3 forces the group 3, 4 — but counts.get(4) is null. Because 3 had no choice but to start a run, there is no other arrangement to try: return false.",
+      panels: {
+        counts: { entries:[{key:"3",value:"taken"},{key:"4",value:"missing — null"},{key:"5",value:1}] },
+        group: { values:[3,"4?"], highlight:[1], matched:[0] },
+        done: { entries:[{key:"group 1",value:"[1,2]",matched:true},{key:"group 2",value:"broken — return false"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

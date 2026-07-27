@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>135. Minimum Interval to Include Each Query — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "135. Minimum Interval to Include Each Query",
+  category: "Intervals",
+  difficulty: "Hard",
+  statement: "You are given intervals <code>[left, right]</code> that are <em>inclusive</em> on both ends, and a list of query points. For each query, return the size of the <strong>smallest</strong> interval that contains it, where size is <code>right - left + 1</code>, or <code>-1</code> if no interval contains it. In other words, for every query point pick out the tightest interval covering that point and report how wide it is, answering in the same order the queries were given.",
+  constraints: [
+    "1 &le; intervals.length &le; 10<sup>5</sup>, 1 &le; queries.length &le; 10<sup>5</sup>",
+    "intervals[i] = [left<sub>i</sub>, right<sub>i</sub>] with left<sub>i</sub> &le; right<sub>i</sub> &mdash; both endpoints count as covered",
+    "Answers must come back aligned to the <strong>input</strong> order of <code>queries</code>, even though the algorithm processes them sorted",
+    "<code>Arrays.sort</code> reorders the caller's <code>intervals</code> array in place; <code>queries</code> is left untouched"
+  ],
+  examples: [
+    { input: "intervals = [[1,4],[2,4],[3,6],[4,4]], queries = [2,3,4,5]", output: "[3,3,1,4]", note: "Query 2 is covered by [1,4] (size 4) and [2,4] (size 3), so the tightest is 3. Query 4 is covered by [4,4], size 1, which is as tight as it gets. Query 5 lies outside every interval except [3,6], giving 6 &minus; 3 + 1 = 4." },
+    { input: "intervals = [[2,3],[2,5],[1,8],[20,25]], queries = [2,19,5,22]", output: "[2,-1,4,6]", note: "Note the answers are in <em>input</em> order, not sorted-query order. 19 falls in the gap between 8 and 20, so nothing covers it and its slot stays &minus;1." },
+    { input: "intervals = [[1,4],[2,4],[3,6],[4,4]], queries = [5,2,3,4]", output: "[4,3,3,1]", note: "The same intervals with the queries shuffled. Internally they are still processed as 2, 3, 4, 5 &mdash; but each answer is written to the position its query came from, so the output is simply the previous example's answers permuted the same way." },
+    { input: "intervals = [[1,2]], queries = [5]", output: "[-1]", note: "The interval is admitted to the heap (its start 1 is &le; 5) and then immediately popped as expired, because its end 2 &lt; 5. The heap empties, so the pre-filled &minus;1 survives." }
+  ],
+  edgeCases: [
+    { case: "A query no interval covers", handling: "<code>Arrays.fill(result, -1)</code> pre-seeds every slot, and the final <code>if (!heap.isEmpty())</code> simply declines to write when nothing is left. So &minus;1 is the default rather than a special case &mdash; that is how <code>[[2,3],[2,5],[1,8],[20,25]]</code> with query 19 lands on &minus;1 while its neighbours get real answers." },
+    { case: "Writing answers back in the original order", handling: "The real trap. The code sorts an <code>Integer[] order</code> of query <em>indices</em> (boxed, because <code>Arrays.sort</code> cannot take a comparator for <code>int[]</code>) and then writes <code>result[qi]</code>, never <code>result[loopCounter]</code>. A variant that sorts the query <em>values</em> and writes sequentially returns <code>[2, 4, -1, 6]</code> on example 2, where the correct answer is <code>[2, -1, 4, 6]</code> &mdash; both were run. Example 1's queries are already ascending, so the bug is invisible there." },
+    { case: "Expiring before admitting instead of after", handling: "The admit loop must come first. Flip the two <code>while</code> loops and an interval admitted for this query is never checked for expiry, so a stale one can sit on top: on <code>intervals = [[1,2]]</code>, <code>queries = [5]</code> the flipped variant returns <code>[2]</code> instead of <code>[-1]</code>. Running it confirms that. On both featured examples the flipped order happens to agree, which is exactly why this bug survives casual testing." },
+    { case: "The interval pointer i never rewinds", handling: "<code>i</code> is declared outside the query loop and only ever moves forward, so each interval is offered to the heap at most once across the entire run. Combined with popping expired intervals <em>permanently</em> &mdash; safe because queries only grow, so an interval ending before this query cannot cover any later one &mdash; total heap traffic is O(n) pushes and O(n) pops, not O(n) per query." },
+    { case: "Keying the heap by end instead of size", handling: "The comparator is <code>Integer.compare(a[1] - a[0], b[1] - b[0])</code> &mdash; smallest <em>width</em> on top, not soonest end. A min-heap on end would hand you the interval that finishes first, which has nothing to do with being smallest. Note also the reported size is <code>end - start + 1</code> because both endpoints are inclusive: <code>[[4,4]]</code> with query 4 answers 1, not 0." }
+  ],
+  keyInsight: "Sort the <strong>queries ascending</strong> and the <strong>intervals by start</strong>, and the two lists sweep forward together exactly once. Ascending queries mean an interval becomes eligible the moment its start is reached and stays eligible until its end is passed &mdash; so intervals are pushed in start order and never revisited, and once one has expired it can be thrown away for good, because every later query is even larger. A min-heap keyed by interval <em>size</em> then keeps the smallest currently-covering interval on top, which is the answer for that query in O(1). The one bookkeeping detail that makes it usable is sorting query <em>indices</em> rather than query values, so each answer can be written back to the slot it came from.",
+  bruteForce: {
+    approach: "For each query, scan every interval and keep the smallest one whose <code>left &lt;= q &lt;= right</code>; report &minus;1 if none matched.",
+    complexity: "O(n &middot; m) time with n intervals and m queries &mdash; 10<sup>10</sup> operations at the stated limits, far too slow. The waste is that consecutive queries re-examine almost the same set of intervals; sweeping in sorted order lets an interval be added once and dropped once for the whole run instead of being reconsidered every time."
+  },
+  approach: "Build an index array <code>order</code> = 0..m&minus;1 and sort it by the query value it points at, so the queries can be visited ascending while their original positions stay recoverable. Sort the intervals by start, and prepare a min-heap ordered by interval size along with a result array pre-filled with &minus;1. For each query in ascending order, first push every interval whose start has been reached (<code>intervals[i][0] &lt;= q</code>), advancing the shared pointer <code>i</code> that never moves backwards; then pop from the top while <code>heap.peek()[1] &lt; q</code>, discarding intervals that have already ended. Those pops are permanent and that is the crux: since queries only grow, an interval too early for this query is too early for all the rest. The invariant after both loops is that the heap holds precisely the intervals covering <code>q</code>, ordered by width, so if it is non-empty the top gives <code>end - start + 1</code> straight into <code>result[qi]</code> &mdash; the original slot, not the loop position.",
+  complexity: {
+    time: "O(n log n + m log m + (n + m) log n)",
+    space: "O(n + m)",
+    explanation: "Sorting the intervals and the query-index array account for the first two terms. Every interval is pushed once and popped at most once, and every query does one O(log n) peek, giving the third. Space is the heap (up to n intervals), the boxed <code>order</code> array, and the result array."
+  },
+  panels: [
+    { id: "queries", type: "array", label: "queries in ORIGINAL order — pointer marks the one being answered" },
+    { id: "intervals", type: "array", label: "intervals sorted by start — matched = in heap, highlight = discarded" },
+    { id: "state", type: "map", label: "heap (smallest size on top) and result" }
+  ],
+  steps: [
+    { description: "Input intervals [[2,3],[2,5],[1,8],[20,25]] and queries [2,19,5,22]. Sort the query INDICES by their values (2, 5, 19, 22) giving order = [0, 2, 1, 3], and sort the intervals by start giving [1,8], [2,3], [2,5], [20,25]. Seed result to all -1, an empty heap, and i=0.",
+      panels: {
+        queries: { values: [2, 19, 5, 22] },
+        intervals: { values: ["[1,8]", "[2,3]", "[2,5]", "[20,25]"], pointers: [{ index: 0, label: "i" }] },
+        state: { entries: [{ key: "order", value: "0, 2, 1, 3" }, { key: "heap", value: "(empty)" }, { key: "result", value: "-1, -1, -1, -1" }] } } },
+    { description: "First in order: query index 0, value q=2. Admit every interval whose start is ≤ 2 — [1,8] (size 8), [2,3] (size 2), [2,5] (size 4). The next interval [20,25] starts at 20 > 2, so the admit loop stops and i rests at 3.",
+      panels: {
+        queries: { values: [2, 19, 5, 22], highlight: [0], pointers: [{ index: 0, label: "q = 2" }] },
+        intervals: { values: ["[1,8]", "[2,3]", "[2,5]", "[20,25]"], matched: [0, 1, 2], pointers: [{ index: 3, label: "i stops (20 > 2)" }] },
+        state: { entries: [{ key: "heap", value: "[2,3] size 2 · [2,5] size 4 · [1,8] size 8" }, { key: "result", value: "-1, -1, -1, -1" }] } } },
+    { description: "Now expire: the top is [2,3] and its end 3 is not below q=2, so nothing is discarded. The top is by definition the narrowest covering interval, so result[0] = 3 - 2 + 1 = 2. Note the write goes to slot 0 because this query came from position 0.",
+      panels: {
+        queries: { values: [2, 19, 5, 22], matched: [0], pointers: [{ index: 0, label: "answered" }] },
+        intervals: { values: ["[1,8]", "[2,3]", "[2,5]", "[20,25]"], matched: [0, 1, 2], pointers: [{ index: 1, label: "top" }] },
+        state: { entries: [{ key: "top", value: "[2,3] → size 2", matched: true }, { key: "result", value: "2, -1, -1, -1" }] } } },
+    { description: "Second in order: query index 2, value q=5. No interval to admit ([20,25] starts at 20). Expire: the top [2,3] ends at 3, and 3 < 5, so pop it — permanently. Every remaining query is 5 or larger, so [2,3] can never cover any of them.",
+      panels: {
+        queries: { values: [2, 19, 5, 22], matched: [0], highlight: [2], pointers: [{ index: 2, label: "q = 5" }] },
+        intervals: { values: ["[1,8]", "[2,3]", "[2,5]", "[20,25]"], matched: [0, 2], highlight: [1], pointers: [{ index: 3, label: "i (20 > 5)" }] },
+        state: { entries: [{ key: "popped", value: "[2,3] — end 3 < 5" }, { key: "heap", value: "[2,5] size 4 · [1,8] size 8" }] } } },
+    { description: "New top is [2,5], size 4, and its end 5 is not below q=5 — inclusive endpoints, so 5 is covered. result[2] = 5 - 2 + 1 = 4, written to slot 2, which is where the value 5 sat in the input.",
+      panels: {
+        queries: { values: [2, 19, 5, 22], matched: [0, 2], pointers: [{ index: 2, label: "answered" }] },
+        intervals: { values: ["[1,8]", "[2,3]", "[2,5]", "[20,25]"], matched: [0, 2], highlight: [1], pointers: [{ index: 2, label: "top" }] },
+        state: { entries: [{ key: "top", value: "[2,5] → size 4", matched: true }, { key: "result", value: "2, -1, 4, -1" }] } } },
+    { description: "Third in order: query index 1, value q=19. Still nothing to admit. Expire twice: [2,5] ends at 5 < 19, pop; [1,8] ends at 8 < 19, pop. The heap is now empty, so no write happens and result[1] keeps its seeded -1 — 19 sits in the gap between 8 and 20.",
+      panels: {
+        queries: { values: [2, 19, 5, 22], matched: [0, 2], highlight: [1], pointers: [{ index: 1, label: "q = 19" }] },
+        intervals: { values: ["[1,8]", "[2,3]", "[2,5]", "[20,25]"], highlight: [0, 1, 2], pointers: [{ index: 3, label: "i (20 > 19)" }] },
+        state: { entries: [{ key: "heap", value: "(empty)" }, { key: "result[1]", value: "stays -1" }, { key: "result", value: "2, -1, 4, -1" }] } } },
+    { description: "Last in order: query index 3, value q=22. Now [20,25] qualifies (start 20 ≤ 22), so admit it and i reaches 4. Its end 25 is not below 22, so it stays, and it is the only candidate: result[3] = 25 - 20 + 1 = 6.",
+      panels: {
+        queries: { values: [2, 19, 5, 22], matched: [0, 1, 2], highlight: [3], pointers: [{ index: 3, label: "q = 22" }] },
+        intervals: { values: ["[1,8]", "[2,3]", "[2,5]", "[20,25]"], matched: [3], highlight: [0, 1, 2], pointers: [{ index: 3, label: "top" }] },
+        state: { entries: [{ key: "heap", value: "[20,25] size 6" }, { key: "top", value: "[20,25] → size 6", matched: true }, { key: "result", value: "2, -1, 4, 6" }] } } },
+    { description: "All queries answered. Because every write targeted result[qi], the answer is aligned to the input: [2, -1, 4, 6]. Dropping the index bookkeeping and writing sequentially in sorted-query order prints [2, 4, -1, 6] instead — that variant was run. Final answer: [2, -1, 4, 6].",
+      panels: {
+        queries: { values: [2, 19, 5, 22], matched: [0, 1, 2, 3] },
+        intervals: { values: ["[1,8]", "[2,3]", "[2,5]", "[20,25]"], matched: [3], highlight: [0, 1, 2] },
+        state: { entries: [{ key: "answer", value: "2, -1, 4, 6", matched: true }, { key: "buggy sorted order", value: "2, 4, -1, 6" }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

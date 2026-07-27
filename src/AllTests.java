@@ -121,6 +121,22 @@ import day8.TargetSumTest;
 import day8.UniquePathsTest;
 import day8.WordBreakTest;
 
+import day9.GasStationTest;
+import day9.HandOfStraightsTest;
+import day9.InsertIntervalTest;
+import day9.JumpGameIITest;
+import day9.JumpGameTest;
+import day9.MaximumSubarrayTest;
+import day9.MeetingRoomsIITest;
+import day9.MeetingRoomsTest;
+import day9.MergeIntervalsTest;
+import day9.MergeTripletsTest;
+import day9.MinIntervalIncludeQueryTest;
+import day9.NonOverlappingIntervalsTest;
+import day9.PartitionLabelsTest;
+import day9.RegularExpressionMatchingTest;
+import day9.ValidParenthesisStringTest;
+
 public class AllTests {
     private static int failed = 0;
 
@@ -260,6 +276,23 @@ public class AllTests {
         run("DistinctSubsequencesTest", DistinctSubsequencesTest::main);
         run("EditDistanceTest", EditDistanceTest::main);
         run("BurstBalloonsTest", BurstBalloonsTest::main);
+
+        // Day 9
+        run("RegularExpressionMatchingTest", RegularExpressionMatchingTest::main);
+        run("MaximumSubarrayTest", MaximumSubarrayTest::main);
+        run("JumpGameTest", JumpGameTest::main);
+        run("JumpGameIITest", JumpGameIITest::main);
+        run("GasStationTest", GasStationTest::main);
+        run("HandOfStraightsTest", HandOfStraightsTest::main);
+        run("MergeTripletsTest", MergeTripletsTest::main);
+        run("PartitionLabelsTest", PartitionLabelsTest::main);
+        run("ValidParenthesisStringTest", ValidParenthesisStringTest::main);
+        run("InsertIntervalTest", InsertIntervalTest::main);
+        run("MergeIntervalsTest", MergeIntervalsTest::main);
+        run("NonOverlappingIntervalsTest", NonOverlappingIntervalsTest::main);
+        run("MeetingRoomsTest", MeetingRoomsTest::main);
+        run("MeetingRoomsIITest", MeetingRoomsIITest::main);
+        run("MinIntervalIncludeQueryTest", MinIntervalIncludeQueryTest::main);
 
         System.out.println(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
     }

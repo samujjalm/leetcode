@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>133. Meeting Rooms — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "133. Meeting Rooms",
+  category: "Intervals",
+  difficulty: "Easy",
+  statement: "Given a list of meeting time intervals <code>[start, end]</code>, decide whether one person could attend all of them. In other words, return <code>false</code> if any two meetings overlap in time and <code>true</code> if they can all be laid end-to-end without collision. A meeting that begins exactly when another finishes is fine &mdash; back-to-back is not a conflict.",
+  constraints: [
+    "0 &le; intervals.length &le; 10<sup>4</sup> &mdash; zero or one meeting is trivially attendable, and the loop simply never runs",
+    "intervals[i].length == 2 and start<sub>i</sub> &le; end<sub>i</sub>",
+    "The input is <strong>not</strong> guaranteed to be sorted &mdash; unlike Insert Interval, which hands you a pre-sorted list",
+    "<code>Arrays.sort</code> reorders the caller's array in place"
+  ],
+  examples: [
+    { input: "intervals = [[0,30],[5,10],[15,20]]", output: "false", note: "The 0&ndash;30 meeting swallows the whole morning: 5 falls inside it, so the very first adjacent comparison fails and the method returns immediately without ever looking at [15,20]." },
+    { input: "intervals = [[7,10],[2,4]]", output: "true", note: "2&ndash;4 finishes before 7&ndash;10 begins. But the input arrives out of order, so this is exactly the case where the sort is load-bearing: comparing the raw input would test 2 against 10 and wrongly report a clash." },
+    { input: "intervals = [[1,2],[2,3]]", output: "true", note: "Back-to-back. The comparison is <code>intervals[i][0] &lt; intervals[i-1][1]</code>, and 2 &lt; 2 is false, so no conflict is reported. Changing that <code>&lt;</code> to <code>&lt;=</code> would break this case." },
+    { input: "intervals = [[1,10],[2,3],[11,12]]", output: "false", note: "[2,3] is entirely inside [1,10]. Containment is still overlap: 2 &lt; 10 fires on the first comparison. The later, perfectly innocent [11,12] is irrelevant once any single conflict exists." }
+  ],
+  edgeCases: [
+    { case: "A meeting starting exactly when the previous ends", handling: "The real trap, and it is one character wide. The check is the strict <code>intervals[i][0] &lt; intervals[i - 1][1]</code>. Running the <code>&lt;=</code> variant on <code>[[1,2],[2,3]]</code> returns <strong>false</strong> where the correct answer is <strong>true</strong> &mdash; it rejects a schedule that a real person could attend without hurrying. Half-open intervals are the whole reason: the meeting occupies [start, end), so the instant <code>end</code> is already free." },
+    { case: "Input arriving unsorted", handling: "The sort is load-bearing here. Running the no-sort variant on <code>[[7,10],[2,4]]</code> returns <strong>false</strong> instead of <strong>true</strong>, because it compares the second meeting's start (2) against the first's end (10). Insert Interval gets a pre-sorted list and can skip this; this problem cannot." },
+    { case: "Zero or one meeting", handling: "The loop starts at <code>i = 1</code>, so with 0 or 1 intervals it never executes and the method falls straight through to <code>return true</code>. No length guard is needed, and no index is ever computed &mdash; <code>intervals[i - 1]</code> is only reachable once <code>i &ge; 1</code>." },
+    { case: "Non-adjacent pairs are never compared", handling: "Deliberate, and sound. If <code>start[i] &ge; end[i-1]</code> and <code>start[i+1] &ge; end[i]</code>, then since <code>start[i] &le; end[i]</code> we get <code>start[i+1] &ge; end[i] &ge; start[i] &ge; end[i-1]</code>, so i&minus;1 and i+1 cannot overlap either. The argument chains by induction across the whole list &mdash; but it leans on <code>start &le; end</code>, so a malformed reversed interval would quietly invalidate it." },
+    { case: "Zero-length meetings, e.g. [[1,1],[1,2]]", handling: "Returns <code>true</code>: after sorting, the comparison is 1 &lt; 1, which is false. A meeting occupying no time collides with nothing, and the strict comparison already handles that without a special case." }
+  ],
+  keyInsight: "Once the meetings are sorted by start time, only <strong>adjacent</strong> pairs can possibly conflict &mdash; so a single sweep comparing each meeting to the one immediately before it is enough. The reason is transitivity: if meeting i starts at or after meeting i&minus;1 ends, and meeting i+1 starts at or after meeting i ends, then i+1 starts after i&minus;1 ends too, so no distant pair needs checking. Sorting by start is the specific key that makes this work, because it lines the meetings up in the order a person would actually attend them. Without the sort, the adjacency shortcut is worthless and you are back to comparing all pairs.",
+  bruteForce: {
+    approach: "Compare every pair of meetings directly: for each i and each j &gt; i, report a conflict when <code>start[j] &lt; end[i]</code> and <code>start[i] &lt; end[j]</code>. Return false on the first hit, true if no pair overlaps.",
+    complexity: "O(n<sup>2</sup>) time, O(1) space. It is correct and needs no sort, but it re-checks pairs that sorting proves can never touch. Paying O(n log n) once to sort buys you the adjacency shortcut and drops the scan to a single O(n) pass."
+  },
+  approach: "Sort the meetings by start time, then walk from index 1 to the end comparing each meeting only with its immediate predecessor. If <code>intervals[i][0] &lt; intervals[i - 1][1]</code> the new meeting begins strictly before the previous one ends, which is a genuine overlap, so return <code>false</code> at once &mdash; a single conflict settles the whole question and there is no reason to keep scanning. The comparison is strict on purpose: a start equal to the previous end is back-to-back, not a clash. The invariant carried through the loop is that the first <code>i</code> meetings in sorted order are pairwise non-overlapping, which holds because each new meeting clears the latest end seen so far, and in start-sorted order the latest end so far is the previous meeting's end. Reach the end of the loop with no conflict and every pair is safe, so return <code>true</code>.",
+  complexity: {
+    time: "O(n log n)",
+    space: "O(1) extra",
+    explanation: "The sort dominates; the conflict scan is one O(n) pass with constant work per step and no allocation. The sort happens in place on the caller's array, so beyond the sort's own internal working memory nothing is stored."
+  },
+  panels: [
+    { id: "given", type: "array", label: "meetings as given (input order)" },
+    { id: "sorted", type: "array", label: "meetings sorted by start — highlight = pair being compared" },
+    { id: "state", type: "map", label: "comparison" }
+  ],
+  steps: [
+    { description: "Input [[0,30],[5,10],[15,20]]. Nothing is assumed about the order it arrives in, so step one is always the sort by start time.",
+      panels: {
+        given: { values: ["[0,30]", "[5,10]", "[15,20]"] },
+        sorted: { values: [] },
+        state: { entries: [{ key: "step", value: "sort by start" }] } } },
+    { description: "Sorted by start: [0,30], [5,10], [15,20] — this input happened to already be in order. Now every meeting only needs checking against the one before it.",
+      panels: {
+        given: { values: ["[0,30]", "[5,10]", "[15,20]"] },
+        sorted: { values: ["[0,30]", "[5,10]", "[15,20]"], matched: [0] },
+        state: { entries: [{ key: "sorted", value: "yes" }, { key: "i", value: "starts at 1" }] } } },
+    { description: "i=1: compare [5,10]'s start 5 against [0,30]'s end 30. Is 5 < 30? Yes — the second meeting begins while the first is still running, so return false immediately. [15,20] is never even examined.",
+      panels: {
+        given: { values: ["[0,30]", "[5,10]", "[15,20]"] },
+        sorted: { values: ["[0,30]", "[5,10]", "[15,20]"], highlight: [0, 1], pointers: [{ index: 1, label: "i" }] },
+        state: { entries: [{ key: "start[1]", value: 5 }, { key: "end[0]", value: 30 }, { key: "5 < 30", value: "true → return false", matched: true }] } } },
+    { description: "Second input [[7,10],[2,4]] — this one really is out of order. Skipping the sort and scanning the raw input compares [2,4]'s start 2 against [7,10]'s end 10: 2 < 10, so the no-sort variant returns false. Running it confirms that wrong answer.",
+      panels: {
+        given: { values: ["[7,10]", "[2,4]"], highlight: [0, 1] },
+        sorted: { values: [] },
+        state: { entries: [{ key: "no-sort compare", value: "start 2 vs end 10" }, { key: "2 < 10", value: "true → false — wrong" }] } } },
+    { description: "Sort first and the picture flips: [2,4], [7,10]. i=1 compares start 7 against end 4. Is 7 < 4? No — the morning meeting is long finished. No conflict, so the loop ends and the answer is true.",
+      panels: {
+        given: { values: ["[7,10]", "[2,4]"] },
+        sorted: { values: ["[2,4]", "[7,10]"], matched: [0], highlight: [1], pointers: [{ index: 1, label: "i" }] },
+        state: { entries: [{ key: "start[1]", value: 7 }, { key: "end[0]", value: 4 }, { key: "7 < 4", value: "false → no conflict", matched: true }] } } },
+    { description: "Why checking only neighbours is enough: with three sorted meetings, if start[1] ≥ end[0] and start[2] ≥ end[1], then because start[1] ≤ end[1] we get start[2] ≥ end[1] ≥ start[1] ≥ end[0]. Meeting 2 therefore clears meeting 0 for free — distant pairs can never sneak an overlap past the neighbour checks.",
+      panels: {
+        given: { values: ["[1,2]", "[3,4]", "[5,6]"] },
+        sorted: { values: ["[1,2]", "[3,4]", "[5,6]"], matched: [0, 1, 2] },
+        state: { entries: [{ key: "checked", value: "0 vs 1, then 1 vs 2" }, { key: "0 vs 2", value: "implied by transitivity" }] } } },
+    { description: "Third input [[1,2],[2,3]] — back-to-back. i=1 compares start 2 against end 2. Is 2 < 2? No, so no conflict is reported and the answer is true. A meeting occupies [start, end), leaving the endpoint itself free.",
+      panels: {
+        given: { values: ["[1,2]", "[2,3]"] },
+        sorted: { values: ["[1,2]", "[2,3]"], matched: [0], highlight: [1], pointers: [{ index: 1, label: "i" }] },
+        state: { entries: [{ key: "start[1]", value: 2 }, { key: "end[0]", value: 2 }, { key: "2 < 2", value: "false → true", matched: true }] } } },
+    { description: "The one-character trap: swap the strict < for <= and 2 <= 2 becomes true, so the same [[1,2],[2,3]] returns false. That variant was run and it does print false. Correct answers for the three inputs: false, true, true.",
+      panels: {
+        given: { values: ["[1,2]", "[2,3]"] },
+        sorted: { values: ["[1,2]", "[2,3]"], highlight: [0, 1] },
+        state: { entries: [{ key: "2 <= 2 (buggy)", value: "true → returns false" }, { key: "2 < 2 (correct)", value: "false → returns true", matched: true }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>
