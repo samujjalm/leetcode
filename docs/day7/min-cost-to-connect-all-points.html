@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>95. Min Cost to Connect All Points — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "95. Min Cost to Connect All Points",
+  category: "Advanced Graphs",
+  difficulty: "Medium",
+  statement: "Given <code>n</code> points on a 2D plane, you may connect any two of them at a cost equal to their Manhattan distance <code>|x1-x2| + |y1-y2|</code>. Return the minimum total cost to connect all points so that there is exactly one simple path between any two of them. In other words, build a <em>minimum spanning tree</em> over the complete graph whose vertices are the points and whose edge weights are Manhattan distances.",
+  constraints: [
+    "1 &le; points.length &le; 1000",
+    "-10<sup>6</sup> &le; x<sub>i</sub>, y<sub>i</sub> &le; 10<sup>6</sup>",
+    "All given points are distinct on LeetCode, though the algorithm does not require it"
+  ],
+  examples: [
+    { input: "points = [[0,0],[2,2],[3,10],[5,2],[7,0]]", output: "20", note: "the tree uses 0-1 (4), 1-3 (3), 3-4 (4) and 1-2 (9); four edges for five points, and reaching the far-away (3,10) costs 9 rather than the 13 a direct link from (0,0) would" },
+    { input: "points = [[3,12]]", output: "0", note: "one point is already connected to everything it needs to be — there is nothing to link, so no edges and no cost" },
+    { input: "points = [[0,0],[1,1],[1,0],[-1,1]]", output: "4", note: "a spanning tree over n points always has exactly n-1 edges, whatever the geometry — here three edges of cost 1, 1 and 2" }
+  ],
+  edgeCases: [
+    { case: "Counting a stale heap entry into the total", handling: "This is the trap. Every time a point joins the tree, the code offers an edge to <em>every</em> point still outside — so a point outside the tree accumulates one heap entry per tree member. In the worked example the heap ends up holding three separate cost-7 entries for points that are already in, and <code>if (inTree[cur[1]]) continue;</code> discards all three. Delete that guard and <code>total</code> becomes 11 + 7 + 7 + 7 = 32 instead of 20, while <code>connected</code> races to n by counting the same point repeatedly and the loop exits with a point still unlinked." },
+    { case: "A single point, or none", handling: "<code>if (n &lt;= 1) return 0;</code> short-circuits before any heap work. It is defensive rather than strictly required — with n = 1 the while loop would run once, add point 0 for cost 0, offer nothing, and exit at total 0 anyway — but it states the intent plainly and keeps an empty input from ever seeding a bogus <code>(0, 0)</code> entry." },
+    { case: "The seed entry <code>new int[]{0, 0}</code> has cost 0 on purpose", handling: "The first poll is not a real edge; it just chooses a root for the tree, so it must contribute nothing. <code>total</code> therefore stays 0 after the first iteration, and the n-1 genuine edges are added on iterations 2..n. Seeding a nonzero cost would inflate the answer by exactly that amount." },
+    { case: "Manhattan, not Euclidean — and no overflow", handling: "The cost is <code>Math.abs(dx) + Math.abs(dy)</code> with everything staying <code>int</code>, so there is no <code>sqrt</code> and no floating-point comparison to get wrong. With coordinates bounded by 10<sup>6</sup> the largest possible cost is 4 &times; 10<sup>6</sup>, comfortably inside <code>int</code>, which is what makes the subtraction comparator <code>a[0] - b[0]</code> safe here." },
+    { case: "The starting point is hard-coded to index 0", handling: "That is not a heuristic — the cut property guarantees Prim's produces a minimum spanning tree from <em>any</em> starting vertex, and the total weight of an MST is the same for all of them. Only the particular set of edges can differ, and only when several edges tie in cost, so there is no need to try each point as a start." }
+  ],
+  keyInsight: "No edge list is ever given: you get coordinates, and every one of the n(n-1)/2 pairs is a legal connection, so the graph is implicitly complete. That is the whole difficulty, and Prim's algorithm is the answer because it never needs the full edge list at once — at any moment it only needs the cheapest edge crossing the boundary between the tree built so far and everything outside it. Those boundary edges can be manufactured on demand straight from the coordinates as each point joins, so the edge set is generated lazily rather than sorted up front. The remaining subtlety is that a heap cannot retract an entry, so the same outside point ends up represented several times and every poll must first ask whether that point is already in the tree.",
+  bruteForce: {
+    approach: "Materialize all n(n-1)/2 Manhattan distances into an explicit edge array, sort it, and run Kruskal's algorithm with union-find, skipping any edge whose endpoints already share a root.",
+    complexity: "O(n&sup2; log n) with an O(n&sup2;) memory bill — for n = 1000 that is 499,500 edge objects held simultaneously, all of which must be built and sorted before the first one is used."
+  },
+  approach: "Track a boolean <code>inTree[]</code> and a min-heap of <code>(cost, point)</code> candidates, seeded with <code>(0, point 0)</code> so the tree starts rooted somewhere at no charge. Each iteration polls the cheapest candidate; if that point is already in the tree the entry is a leftover from an earlier round and is skipped without touching <code>total</code>, otherwise the point joins, its cost is added, and <code>connected</code> advances. Immediately after a point joins, loop over every point still outside and offer a fresh candidate edge computed on the spot from the Manhattan formula — this is where the implicit complete graph gets materialized one column at a time instead of all at once. The invariant is the cut property: at every step the heap's minimum live entry is the cheapest edge crossing from the tree to the rest, and taking that edge is always safe for some MST. The loop runs until <code>connected == n</code>, by which point exactly n-1 real edges have been paid for and any stale entries still in the heap are simply abandoned.",
+  complexity: {
+    time: "O(n&sup2; log n)",
+    space: "O(n&sup2;)",
+    explanation: "Each of the n joins offers up to n candidate edges, so O(n&sup2;) entries pass through the heap and each push or poll costs O(log n&sup2;) = O(log n). The heap is also the space bill; <code>inTree</code> is only O(n)."
+  },
+  panels: [
+    { id: "graph", type: "graph", label: "the five points, positioned to scale — a drawn edge is one the MST has bought" },
+    { id: "heap", type: "map", label: "candidate edges in the priority queue, shown in logical poll order (cheapest first) — Java's internal array is heap-ordered, not sorted" },
+    { id: "points", type: "array", label: "the points — a box lights up once that point is inTree" },
+    { id: "totals", type: "map", label: "running totals" }
+  ],
+  steps: [
+    { description: "points = [(0,0), (2,2), (3,10), (5,2), (7,0)]. Every pair is connectable, so this is a complete graph with 10 edges — all of them drawn here once, and never stored again. inTree is all false, total is 0, and the heap is seeded with (cost 0, point 0), which costs nothing because it picks a root rather than buying an edge.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:130},{id:1,val:1,x:32,y:104},{id:2,val:2,x:48,y:0},{id:3,val:3,x:80,y:104},{id:4,val:4,x:112,y:130}], edges:[{from:0,to:1},{from:0,to:2},{from:0,to:3},{from:0,to:4},{from:1,to:2},{from:1,to:3},{from:1,to:4},{from:2,to:3},{from:2,to:4},{from:3,to:4}] } },
+        heap: { entries:[{key:"point 0",value:"cost 0 (seed)",matched:true}] },
+        points: { values:["(0,0)","(2,2)","(3,10)","(5,2)","(7,0)"], highlight:[0] },
+        totals: { entries:[{key:"total",value:"0"},{key:"connected",value:"0 / 5"}] } } },
+    { description: "Poll (cost 0, point 0). inTree[0] is false, so it joins: total stays 0, connected becomes 1. Now offer an edge from point 0 to every point still outside — computed on demand, not looked up: (0,0)→(2,2) costs 4, →(3,10) costs 13, →(5,2) costs 7, →(7,0) costs 7. Four entries go on the heap.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:130},{id:1,val:1,x:32,y:104},{id:2,val:2,x:48,y:0},{id:3,val:3,x:80,y:104},{id:4,val:4,x:112,y:130}], edges: [] }, matched:[0] },
+        heap: { entries:[{key:"point 1",value:"cost 4"},{key:"point 3",value:"cost 7"},{key:"point 4",value:"cost 7"},{key:"point 2",value:"cost 13"}] },
+        points: { values:["(0,0)","(2,2)","(3,10)","(5,2)","(7,0)"], matched:[0] },
+        totals: { entries:[{key:"total",value:"0"},{key:"connected",value:"1 / 5"}] } } },
+    { description: "Poll (cost 4, point 1) — the cheapest edge crossing out of the tree. Point 1 is not in the tree, so it joins: total = 4, connected = 2, and the edge (0,0)–(2,2) is bought. Offer point 1's edges to the three remaining outsiders: cost 9 to point 2, cost 3 to point 3, cost 7 to point 4. Point 4 now has TWO entries in the heap, both cost 7 — duplicates are allowed and expected.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:130},{id:1,val:1,x:32,y:104},{id:2,val:2,x:48,y:0},{id:3,val:3,x:80,y:104},{id:4,val:4,x:112,y:130}], edges:[{from:0,to:1,active:true}] }, matched:[0,1] },
+        heap: { entries:[{key:"point 3",value:"cost 3"},{key:"point 3",value:"cost 7"},{key:"point 4",value:"cost 7"},{key:"point 4",value:"cost 7"},{key:"point 2",value:"cost 9"},{key:"point 2",value:"cost 13"}] },
+        points: { values:["(0,0)","(2,2)","(3,10)","(5,2)","(7,0)"], matched:[0,1] },
+        totals: { entries:[{key:"total",value:"4"},{key:"connected",value:"2 / 5"}] } } },
+    { description: "Poll (cost 3, point 3). Not in the tree, so it joins: total = 7, connected = 3, and (2,2)–(5,2) is bought. Offer point 3's edges to the two outsiders: cost 10 to point 2 and cost 4 to point 4. Notice the older cost-7 entry for point 3 is still sitting in the heap, now permanently obsolete.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:130},{id:1,val:1,x:32,y:104},{id:2,val:2,x:48,y:0},{id:3,val:3,x:80,y:104},{id:4,val:4,x:112,y:130}], edges:[{from:0,to:1,active:true},{from:1,to:3,active:true}] }, matched:[0,1,3] },
+        heap: { entries:[{key:"point 4",value:"cost 4"},{key:"point 3",value:"cost 7 (now stale)"},{key:"point 4",value:"cost 7"},{key:"point 4",value:"cost 7"},{key:"point 2",value:"cost 9"},{key:"point 2",value:"cost 10"},{key:"point 2",value:"cost 13"}] },
+        points: { values:["(0,0)","(2,2)","(3,10)","(5,2)","(7,0)"], matched:[0,1,3] },
+        totals: { entries:[{key:"total",value:"7"},{key:"connected",value:"3 / 5"}] } } },
+    { description: "Poll (cost 4, point 4). It joins: total = 11, connected = 4, and (5,2)–(7,0) is bought. Only point 2 — the far-off (3,10) — is still outside, so a single new candidate is offered: cost 14 from point 4. The heap now holds three entries for points already in the tree.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:130},{id:1,val:1,x:32,y:104},{id:2,val:2,x:48,y:0},{id:3,val:3,x:80,y:104},{id:4,val:4,x:112,y:130}], edges:[{from:0,to:1,active:true},{from:1,to:3,active:true},{from:3,to:4,active:true}] }, matched:[0,1,3,4], highlight:[2] },
+        heap: { entries:[{key:"point 3",value:"cost 7 (stale)"},{key:"point 4",value:"cost 7 (stale)"},{key:"point 4",value:"cost 7 (stale)"},{key:"point 2",value:"cost 9"},{key:"point 2",value:"cost 10"},{key:"point 2",value:"cost 13"},{key:"point 2",value:"cost 14"}] },
+        points: { values:["(0,0)","(2,2)","(3,10)","(5,2)","(7,0)"], matched:[0,1,3,4], highlight:[2] },
+        totals: { entries:[{key:"total",value:"11"},{key:"connected",value:"4 / 5"}] } } },
+    { description: "Three stale polls in a row. (cost 7, point 3): inTree[3] is already true, so continue — total untouched, connected untouched. Then (cost 7, point 4) twice, both skipped for the same reason. This is exactly the trap: adding those costs blindly would take the total from 11 to 32.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:130},{id:1,val:1,x:32,y:104},{id:2,val:2,x:48,y:0},{id:3,val:3,x:80,y:104},{id:4,val:4,x:112,y:130}], edges:[{from:0,to:1,active:true},{from:1,to:3,active:true},{from:3,to:4,active:true}] }, matched:[0,1,3,4] },
+        heap: { entries:[{key:"point 2",value:"cost 9"},{key:"point 2",value:"cost 10"},{key:"point 2",value:"cost 13"},{key:"point 2",value:"cost 14"}] },
+        points: { values:["(0,0)","(2,2)","(3,10)","(5,2)","(7,0)"], matched:[0,1,3,4] },
+        totals: { entries:[{key:"total",value:"11 (unchanged)",matched:true},{key:"connected",value:"4 / 5 (unchanged)",matched:true}] } } },
+    { description: "Poll (cost 9, point 2). Finally a live entry: point 2 joins via the edge from point 1, total = 11 + 9 = 20, connected = 5. Point 2 had four candidate edges queued — 9 from point 1, 10 from point 3, 13 from point 0 and 14 from point 4 — and the heap surfaced the cheapest of them, which is the cut property doing its job.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:130},{id:1,val:1,x:32,y:104},{id:2,val:2,x:48,y:0},{id:3,val:3,x:80,y:104},{id:4,val:4,x:112,y:130}], edges:[{from:0,to:1,active:true},{from:1,to:3,active:true},{from:3,to:4,active:true},{from:1,to:2,active:true}] }, matched:[0,1,2,3,4] },
+        heap: { entries:[{key:"point 2",value:"cost 10 (now stale)"},{key:"point 2",value:"cost 13 (now stale)"},{key:"point 2",value:"cost 14 (now stale)"}] },
+        points: { values:["(0,0)","(2,2)","(3,10)","(5,2)","(7,0)"], matched:[0,1,2,3,4] },
+        totals: { entries:[{key:"total",value:"20"},{key:"connected",value:"5 / 5"}] } } },
+    { description: "connected now equals n = 5, so the while loop exits with three stale entries still in the heap — never examined, and harmless. The tree bought exactly four edges for five points: 0-1 = 4, 1-3 = 3, 3-4 = 4, 1-2 = 9. Answer: 20.",
+      panels: {
+        graph: { tree: { nodes:[{id:0,val:0,x:0,y:130},{id:1,val:1,x:32,y:104},{id:2,val:2,x:48,y:0},{id:3,val:3,x:80,y:104},{id:4,val:4,x:112,y:130}], edges:[{from:0,to:1,active:true},{from:1,to:3,active:true},{from:3,to:4,active:true},{from:1,to:2,active:true}] }, matched:[0,1,2,3,4] },
+        heap: { entries:[{key:"point 2",value:"cost 10 (abandoned)"},{key:"point 2",value:"cost 13 (abandoned)"},{key:"point 2",value:"cost 14 (abandoned)"}] },
+        points: { values:["(0,0)","(2,2)","(3,10)","(5,2)","(7,0)"], matched:[0,1,2,3,4] },
+        totals: { entries:[{key:"total",value:"20",matched:true},{key:"edges bought",value:"0-1 = 4, 1-3 = 3, 3-4 = 4, 1-2 = 9",matched:true},{key:"count",value:"4 = n - 1"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

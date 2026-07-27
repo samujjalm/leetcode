@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>100. Min Cost Climbing Stairs — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "100. Min Cost Climbing Stairs",
+  category: "1-D Dynamic Programming",
+  difficulty: "Easy",
+  statement: "You are given an array <code>cost</code> where <code>cost[i]</code> is the fee charged for standing on step <code>i</code>; once paid, you may move up 1 or 2 steps. You may begin on either step 0 or step 1, and the goal is the floor just past the last step. Return the minimum total fee to reach the top. In other words, choose a subset of steps forming a path that never skips more than one step at a time, and minimise the sum of their fees &mdash; the step you land past the end is free.",
+  constraints: [
+    "2 &le; cost.length &le; 1000",
+    "0 &le; cost[i] &le; 999",
+    "The \"top\" is index cost.length, one past the final step, and costs nothing",
+    "You may start at index 0 or index 1 without paying for any step before it"
+  ],
+  examples: [
+    { input: "cost = [10,15,20]", output: "15", note: "start on step 1, pay 15, then take a double step straight over step 2 to the top — starting on step 0 would cost 10 + 15 = 25" },
+    { input: "cost = [1,100,1,1,1,100,1,1,100,1]", output: "6", note: "start on step 0 and double-step through indices 0, 2, 4, 6, then 7 and 9 — six 1s paid and every 100 avoided" },
+    { input: "cost = [5,9]", output: "5", note: "the shortest legal input: from step 0 a double step lands exactly on the top, so only the 5 is paid" }
+  ],
+  edgeCases: [
+    { case: "The two-element array, cost.length == 2", handling: "The loop runs for i = 1 then i = 0, leaving <code>oneAhead = cost[0]</code> and <code>twoAhead = cost[1]</code>, and the answer is just the cheaper of the two — each is a single payment followed by a double step onto the top. On <code>[5,9]</code> that is 5." },
+    { case: "Seeding both oneAhead and twoAhead to 0", handling: "These stand for dp at indices <code>n</code> and <code>n+1</code>: the top itself and the phantom slot one past it, both free. Seeding them to 0 is what lets the very first iteration compute <code>cost[n-1] + min(0, 0) = cost[n-1]</code> — the correct statement that the last step can always double-hop onto the top for nothing extra." },
+    { case: "Returning oneAhead alone instead of min(oneAhead, twoAhead) — the real trap", handling: "After the loop, <code>oneAhead</code> is dp[0] (forced start on step 0) and <code>twoAhead</code> is dp[1] (start on step 1). Returning <code>oneAhead</code> throws away the free choice of starting step: on <code>[10,15,20]</code> it yields <strong>25 instead of 15</strong>. It also hides well — on <code>[1,100,1,1,1,100,1,1,100,1]</code> dp[0] = 6 and dp[1] = 105, so <code>oneAhead</code> alone happens to be right there. A test suite covering only the long case would pass." },
+    { case: "Reading the fee as \"paid when you leave\" rather than \"paid when you stand\"", handling: "The recurrence <code>cost[i] + Math.min(oneAhead, twoAhead)</code> charges <code>cost[i]</code> unconditionally on arrival at i, and the top is never charged because the loop stops at <code>i = 0</code> and never evaluates a dp for index n. Shifting that by one — charging the destination instead — makes the top cost money and the starting step free, and every answer changes." },
+    { case: "Updating the rolling pair in the wrong order", handling: "<code>twoAhead = oneAhead;</code> must precede <code>oneAhead = current;</code>, exactly as in Climbing Stairs. Swap them and <code>twoAhead</code> takes on dp[i] instead of dp[i+1], so the next iteration compares a step against itself and the minimum becomes meaningless." }
+  ],
+  keyInsight: "Define dp[i] as \"the cheapest total to get from step i all the way to the top, including paying for i itself\". Framed that way the answer at each step depends only on steps <em>above</em> it, so filling the array right-to-left means both options &mdash; <code>dp[i+1]</code> and <code>dp[i+2]</code> &mdash; are already known when you arrive at i, and the recurrence <code>dp[i] = cost[i] + min(dp[i+1], dp[i+2])</code> needs no lookahead at all. The second half of the insight is the ending: the problem hands you a free choice of starting step, so the answer is not dp[0] but <code>min(dp[0], dp[1])</code>. Just like Climbing Stairs, only two values are ever live, so two ints replace the array.",
+  bruteForce: {
+    approach: "Recurse from both starting steps, at each step branching into \"move up 1\" and \"move up 2\" and adding the fee, returning 0 once the index reaches or passes the top, and take the smaller of the two starts.",
+    complexity: "O(2<sup>n</sup>) time and O(n) stack. Every step re-derives the entire staircase above it, and the branching is identical to the Fibonacci call tree — for n = 1000 it will never finish."
+  },
+  approach: "Sweep from the last index down to 0, maintaining two rolling values: <code>oneAhead</code> is dp[i+1] and <code>twoAhead</code> is dp[i+2], both seeded to 0 because standing at or beyond the top is free. At each index compute <code>current = cost[i] + Math.min(oneAhead, twoAhead)</code> &mdash; you must pay to stand on i, then take whichever of the two legal moves leads to the cheaper remainder &mdash; and slide the window with <code>twoAhead = oneAhead; oneAhead = current;</code>. The invariant is that at the top of each iteration <code>oneAhead</code> and <code>twoAhead</code> hold the finished answers for the two steps directly above i, which is exactly what the backward direction buys: no subproblem is ever consulted before it is solved. When the loop exits, the window has slid down past index 0, so <code>oneAhead = dp[0]</code> and <code>twoAhead = dp[1]</code>. Returning <code>Math.min(oneAhead, twoAhead)</code> then exercises the problem's free choice of starting step, and it is the only line that does.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "A single backward pass over cost with constant work per index, holding three ints — no dp array is allocated regardless of how long the staircase is."
+  },
+  panels: [
+    { id: "cost", type: "array", label: "cost[] — fee charged for standing on each step" },
+    { id: "dp", type: "array", label: "dp[i] — cheapest total from step i to the top (filled right to left)" },
+    { id: "roll", type: "map", label: "the two rolling values" }
+  ],
+  steps: [
+    { description: "cost = [10,15,20]. You pay when you STAND on a step, the top is index 3 (one past the end) and is free, and you may begin on step 0 or step 1. Define dp[i] as the cheapest total from step i to the top, including cost[i].",
+      panels: {
+        cost: { values: [10,15,20], pointers:[{index:0,label:"start?"},{index:1,label:"or start?"}] },
+        dp: { values: ["?","?","?"] },
+        roll: { entries: [{key:"goal",value:"min(dp[0], dp[1])"},{key:"rule",value:"dp[i] = cost[i] + min(dp[i+1], dp[i+2])"}] } } },
+    { description: "Seed the pair: oneAhead = dp[3] = 0 and twoAhead = dp[4] = 0. Index 3 is the top and index 4 is one imaginary slot past it; standing at or beyond the top costs nothing, which is what makes the first real iteration come out right.",
+      panels: {
+        cost: { values: [10,15,20] },
+        dp: { values: ["?","?","?"] },
+        roll: { entries: [{key:"oneAhead",value:"0 = dp[3], the top",matched:true},{key:"twoAhead",value:"0 = dp[4], past the top",matched:true}] } } },
+    { description: "i = 2: current = cost[2] + min(oneAhead=0, twoAhead=0) = 20 + 0 = 20. From step 2 you pay 20 and double-hop onto the top. Slide: twoAhead becomes the old oneAhead (0 = dp[3]), oneAhead becomes 20 = dp[2].",
+      panels: {
+        cost: { values: [10,15,20], highlight:[2], pointers:[{index:2,label:"i"}] },
+        dp: { values: ["?","?",20], matched:[2] },
+        roll: { entries: [{key:"current",value:"20 + min(0,0) = 20",matched:true},{key:"oneAhead",value:"20 = dp[2]"},{key:"twoAhead",value:"0 = dp[3]"}] } } },
+    { description: "i = 1: current = cost[1] + min(oneAhead=20, twoAhead=0) = 15 + 0 = 15. The minimum picks twoAhead, meaning: from step 1, step OVER step 2 entirely and land on the top — dodging the 20. Slide: twoAhead = 20 = dp[2], oneAhead = 15 = dp[1].",
+      panels: {
+        cost: { values: [10,15,20], highlight:[1], matched:[2], pointers:[{index:1,label:"i"}] },
+        dp: { values: ["?",15,20], matched:[1,2] },
+        roll: { entries: [{key:"current",value:"15 + min(20, 0) = 15",matched:true},{key:"oneAhead",value:"15 = dp[1]"},{key:"twoAhead",value:"20 = dp[2]"}] } } },
+    { description: "i = 0: current = cost[0] + min(oneAhead=15, twoAhead=20) = 10 + 15 = 25. This time the single step to index 1 wins. Slide: twoAhead = 15 = dp[1], oneAhead = 25 = dp[0]. The loop now ends because i drops below 0.",
+      panels: {
+        cost: { values: [10,15,20], highlight:[0], matched:[1,2], pointers:[{index:0,label:"i"}] },
+        dp: { values: [25,15,20], matched:[0,1,2] },
+        roll: { entries: [{key:"current",value:"10 + min(15, 20) = 25",matched:true},{key:"oneAhead",value:"25 = dp[0]"},{key:"twoAhead",value:"15 = dp[1]"}] } } },
+    { description: "The window has slid one past index 0, so oneAhead is dp[0] = 25 (forced start on step 0) and twoAhead is dp[1] = 15 (start on step 1). Return Math.min(25, 15) = 15 — you simply skip step 0 and its fee of 10 by starting one step up.",
+      panels: {
+        cost: { values: [10,15,20], matched:[1], pointers:[{index:1,label:"start here"}] },
+        dp: { values: [25,15,20], highlight:[0], matched:[1], pointers:[{index:0,label:"dp[0] = 25"},{index:1,label:"dp[1] = 15 ← min"}] },
+        roll: { entries: [{key:"oneAhead",value:"25 = dp[0]"},{key:"twoAhead",value:"15 = dp[1]"},{key:"return",value:"min(25, 15) = 15",matched:true}] } } },
+    { description: "The trap in numbers: returning oneAhead on its own would return 25 here — a 67% overcharge — because it silently assumes you must begin on step 0. Only the final Math.min exercises the free starting choice the problem grants.",
+      panels: {
+        cost: { values: [10,15,20], highlight:[0] },
+        dp: { values: [25,15,20], highlight:[0], matched:[1], pointers:[{index:0,label:"return oneAhead → 25 ✗"},{index:1,label:"min → 15 ✓"}] },
+        roll: { entries: [{key:"return oneAhead",value:"25 — WRONG"},{key:"return min(...)",value:"15 — correct",matched:true}] } } },
+    { description: "The longer case cost = [1,100,1,1,1,100,1,1,100,1] runs the same loop and produces dp = [6,105,5,5,4,102,3,2,100,1]; the answer is min(6, 105) = 6, taking steps 0, 2, 4, 6, 7 and 9 so that every 100 is stepped over. Verified answers: 15 for [10,15,20] and 6 for the long array.",
+      panels: {
+        cost: { values: [1,100,1,1,1,100,1,1,100,1], matched:[0,2,4,6,7,9], highlight:[1,5,8], pointers:[{index:0,label:"start"}] },
+        dp: { values: [6,105,5,5,4,102,3,2,100,1], matched:[0], pointers:[{index:0,label:"dp[0] = 6 ← min"},{index:1,label:"dp[1] = 105"}] },
+        roll: { entries: [{key:"oneAhead",value:"6 = dp[0]"},{key:"twoAhead",value:"105 = dp[1]"},{key:"return",value:"min(6, 105) = 6",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

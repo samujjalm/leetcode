@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>102. House Robber II — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "102. House Robber II",
+  category: "1-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Same alarm-wired houses as House Robber, except the street is now a <strong>circle</strong>: the last house is a neighbour of the first. Return the maximum you can rob without ever taking two adjacent houses, where “adjacent” now also means the pair <code>(nums[0], nums[n-1])</code>. In other words, it is the linear problem plus one extra forbidden pair &mdash; and that single extra constraint is what the whole solution is about.",
+  constraints: [
+    "1 &le; nums.length &le; 100",
+    "0 &le; nums[i] &le; 1000",
+    "Houses are arranged in a circle, so index 0 and index n-1 are adjacent"
+  ],
+  examples: [
+    { input: "nums = [2,3,2]", output: "3", note: "on a line you could take houses 0 and 2 for 4, but on a circle they touch, so the best legal haul is the single 3" },
+    { input: "nums = [1,2,3,1]", output: "4", note: "rob houses 0 and 2 for 1 + 3 = 4; they are not circular neighbours because house 3 sits between house 2 and house 0" },
+    { input: "nums = [3]", output: "3", note: "one house has no neighbour at all &mdash; the circle degenerates and the special guard returns it directly" },
+    { input: "nums = [2,7,9,3,1]", output: "11", note: "the linear answer 12 comes from houses 0, 2 and 4, but 0 and 4 are circular neighbours; the best legal plan is houses 0 and 2 for 2 + 9 = 11" }
+  ],
+  edgeCases: [
+    { case: "Exactly one house (the featured trap)", handling: "<code>nums.length == 1</code> gets its own <code>return nums[0];</code> guard, and it is genuinely required. Without it the two calls become <code>robRange(nums, 0, -1)</code> and <code>robRange(nums, 1, 0)</code>; in both, <code>start &gt; end</code>, so neither loop body ever runs and both return 0. Running the guard-less version on <code>[3]</code> gives <strong>0</strong> instead of 3. The bug is silent &mdash; no exception, just a wrong answer &mdash; because empty ranges are otherwise perfectly legal." },
+    { case: "Exactly two houses, e.g. [2,1]", handling: "Both houses are each other's neighbour twice over (left and right around the circle), so at most one can be robbed. The split produces <code>robRange(0,0) = 2</code> and <code>robRange(1,1) = 1</code>, each a single-element range, and the max is 2 &mdash; correct without any extra casing." },
+    { case: "Reusing the linear solver unchanged on a circle", handling: "Tempting and wrong. The plain House Robber scan on <code>[2,3,2]</code> returns <strong>4</strong>, which corresponds to robbing houses 0 and 2 &mdash; adjacent on a circle, so the alarm goes off. The two-range split exists precisely to make that plan unrepresentable: no single range ever contains both endpoints." },
+    { case: "Both ranges produce the same total", handling: "On <code>[2,3,2]</code> the run over houses 0..1 gives 3 and the run over houses 1..2 also gives 3, both by robbing the single house worth 3. <code>Math.max</code> returns 3 either way, so the answer does not depend on which range “won” &mdash; only on the better achievable total." },
+    { case: "Empty array", handling: "The length-1 guard does not fire, and the ranges become <code>robRange(nums, 0, -2)</code> and <code>robRange(nums, 1, -1)</code>. Both have <code>start &gt; end</code>, so no index is ever dereferenced and both return 0 &mdash; verified: no <code>ArrayIndexOutOfBoundsException</code>, result 0." }
+  ],
+  keyInsight: "A circle is a line plus exactly one extra conflict: houses 0 and n-1. So every legal plan must leave out at least one of those two houses &mdash; there is no third possibility. Once you <em>fix</em> which endpoint is sacrificed, the remaining houses form an ordinary straight row and the linear recurrence applies verbatim. Running the linear solver twice, once on <code>0..n-2</code> and once on <code>1..n-1</code>, therefore covers every legal plan, and no new recurrence has to be invented.",
+  bruteForce: {
+    approach: "Enumerate every subset of houses and reject any that contains two circularly-adjacent indices, keeping the largest surviving sum. Alternatively, recurse rob-or-skip at each house while dragging along a flag for “did I take house 0?”, which doubles the state and re-solves the same suffixes over and over.",
+    complexity: "O(2<sup>n</sup>) time. Memoising the recursion brings it to O(n) time / O(n) space; noticing that each answer depends only on the previous two collapses the memo into two integers, and handling the wrap-around by splitting into two linear runs avoids carrying the extra flag entirely &mdash; O(n) time, O(1) space."
+  },
+  approach: "The core recurrence is unchanged from House Robber: over any straight run of houses, <strong><code>best(i) = max(best(i-1), best(i-2) + nums[i])</code></strong>, carried in two rolling integers where <code>oneBack = best(i-1)</code> and <code>twoBack = best(i-2)</code>. What changes is the domain: <code>robRange(nums, start, end)</code> applies that scan to an arbitrary inclusive slice, re-initialising both totals to 0 so each run is genuinely independent. Because houses 0 and n-1 conflict, any legal selection omits one of them, so <code>max(robRange(0, n-2), robRange(1, n-1))</code> is an exhaustive case split &mdash; the first run can never pick the last house, the second can never pick the first. A plan that omits <em>both</em> endpoints is not missed either: it is a valid selection inside each range, so both runs already consider it. The one input that escapes the argument is a single house, where the two ranges are both empty and would report 0, which is why <code>nums.length == 1</code> is short-circuited up front.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Two passes, each over at most n-1 houses, so 2n constant-time steps overall. Each pass keeps only <code>twoBack</code> and <code>oneBack</code>, and the passes run one after the other, so total extra memory is a fixed handful of integers."
+  },
+  panels: [
+    { id: "houses", type: "bars", label: "house values — “x” marks the house this run is not allowed to touch" },
+    { id: "vars", type: "map", label: "rolling totals and range results" }
+  ],
+  steps: [
+    { description: "nums = [2,3,2], arranged in a circle: house 2 wraps around and touches house 0. On a straight line the best plan would be houses 0 and 2 for 2 + 2 = 4, but here those two are neighbours, so that plan is illegal. Every legal plan must therefore skip house 0, or skip house 2, or both.",
+      panels: {
+        houses: { values: [2,3,2] },
+        vars: { entries: [{key:"range A (0..1)", value:"not run yet"},{key:"range B (1..2)", value:"not run yet"}] } } },
+    { description: "Run A: robRange(nums, 0, 1) — houses 0 and 1 only, with the last house deliberately out of reach. Both rolling totals reset to 0. At i=0, value 2: skip = 0, rob = twoBack + 2 = 0 + 2 = 2, so current = 2. Slide: twoBack = 0, oneBack = 2.",
+      panels: {
+        houses: { values: [2,3,2], highlight: [0], pointers: [{index:0, label:"i"},{index:2, label:"x"}] },
+        vars: { entries: [{key:"twoBack", value:"0"},{key:"oneBack", value:"2", matched:true},{key:"range A (0..1)", value:"running"},{key:"range B (1..2)", value:"not run yet"}] } } },
+    { description: "Still in run A. i=1, value 3: skip = oneBack = 2, rob = twoBack + 3 = 0 + 3 = 3. current = max(2, 3) = 3, so the single house worth 3 beats the single house worth 2. Slide: twoBack = 2, oneBack = 3.",
+      panels: {
+        houses: { values: [2,3,2], highlight: [1], pointers: [{index:1, label:"i"},{index:2, label:"x"}] },
+        vars: { entries: [{key:"twoBack", value:"2"},{key:"oneBack", value:"3", matched:true},{key:"range A (0..1)", value:"running"},{key:"range B (1..2)", value:"not run yet"}] } } },
+    { description: "Run A ends and returns oneBack = 3, achieved by robbing house 1 alone. Note what it could NOT do: house 2 was never in the range, so the illegal 0 + 2 pairing was structurally impossible rather than filtered out afterwards.",
+      panels: {
+        houses: { values: [2,3,2], matched: [1], pointers: [{index:2, label:"x"}] },
+        vars: { entries: [{key:"range A (0..1)", value:"3", matched:true},{key:"range B (1..2)", value:"not run yet"}] } } },
+    { description: "Run B: robRange(nums, 1, 2) — houses 1 and 2, with house 0 now out of reach. Fresh twoBack = 0 and oneBack = 0. At i=1, value 3: skip = 0, rob = 0 + 3 = 3, current = 3. Slide: twoBack = 0, oneBack = 3.",
+      panels: {
+        houses: { values: [2,3,2], highlight: [1], pointers: [{index:1, label:"i"},{index:0, label:"x"}] },
+        vars: { entries: [{key:"twoBack", value:"0"},{key:"oneBack", value:"3", matched:true},{key:"range A (0..1)", value:"3"},{key:"range B (1..2)", value:"running"}] } } },
+    { description: "Still in run B. i=2, value 2: skip = oneBack = 3, rob = twoBack + 2 = 0 + 2 = 2. current = max(3, 2) = 3 — house 2 is not worth giving up house 1, and twoBack being 0 is what stops the code adding houses 1 and 2 together. Slide: twoBack = 3, oneBack = 3.",
+      panels: {
+        houses: { values: [2,3,2], highlight: [2], pointers: [{index:2, label:"i"},{index:0, label:"x"}] },
+        vars: { entries: [{key:"twoBack", value:"3"},{key:"oneBack", value:"3", matched:true},{key:"range A (0..1)", value:"3"},{key:"range B (1..2)", value:"running"}] } } },
+    { description: "Run B ends and also returns 3, again by robbing house 1 alone. The two runs tie here, which is fine — the split only has to guarantee that every legal plan is reachable from at least one of them, not that they disagree.",
+      panels: {
+        houses: { values: [2,3,2], matched: [1], pointers: [{index:0, label:"x"}] },
+        vars: { entries: [{key:"range A (0..1)", value:"3", matched:true},{key:"range B (1..2)", value:"3", matched:true}] } } },
+    { description: "Take the better of the two: max(3, 3) = 3. rob([2,3,2]) returns 3. The plain linear scan on this same array returns 4 by robbing houses 0 and 2 — a haul the circle forbids — which is exactly the difference the two-range split buys.",
+      panels: {
+        houses: { values: [2,3,2], matched: [1] },
+        vars: { entries: [{key:"range A (0..1)", value:"3"},{key:"range B (1..2)", value:"3"},{key:"answer", value:"3", matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

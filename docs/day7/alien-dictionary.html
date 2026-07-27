@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>97. Alien Dictionary — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "97. Alien Dictionary",
+  category: "Advanced Graphs",
+  difficulty: "Hard",
+  statement: "You are handed a list of words written in an alien language, sorted lexicographically according to that language's own unknown letter order. Recover any letter ordering consistent with the list, or return <code>\"\"</code> if the list is self-contradictory. In other words, the sorted list is a set of clues about which letter precedes which &mdash; collect those clues into a directed graph and topologically sort it.",
+  constraints: [
+    "1 &le; words.length &le; 100",
+    "1 &le; words[i].length &le; 100",
+    "words[i] consists of lowercase English letters only",
+    "If several valid orderings exist, returning any one of them is accepted"
+  ],
+  examples: [
+    { input: "words = [\"wrt\",\"wrf\",\"er\",\"ett\",\"rftt\"]", output: "\"wertf\"", note: "the four adjacent pairs give exactly four facts — t&lt;f, w&lt;e, r&lt;t, e&lt;r — which chain into the single ordering w→e→r→t→f" },
+    { input: "words = [\"z\",\"x\"]", output: "\"zx\"", note: "one pair, one fact: z comes before x, and no other letters exist to place" },
+    { input: "words = [\"abc\",\"ab\"]", output: "\"\"", note: "\"ab\" is a prefix of \"abc\", so no letter order can put the longer word first — the input is impossible, not merely ambiguous" },
+    { input: "words = [\"a\",\"b\",\"a\"]", output: "\"\"", note: "the pairs say a&lt;b and b&lt;a, a two-letter cycle; every letter keeps a non-zero in-degree so nothing is ever emitted" }
+  ],
+  edgeCases: [
+    { case: "A single word, e.g. [\"abc\"]", handling: "The pair loop <code>for (i = 0; i &lt; words.length - 1; i++)</code> never runs, so the graph has zero edges and every letter has in-degree 0. Kahn's queue starts with all three letters and emits them in whatever order the <code>HashMap</code> iterates &mdash; any permutation is a correct answer here, since one word constrains nothing." },
+    { case: "Letters that appear but are never constrained", handling: "The first loop registers every character of every word in both <code>graph</code> and <code>inDegree</code> <em>before</em> any comparison happens. Without that pre-pass, a letter appearing only inside a word and never at a differing position would be missing from the map, and the final <code>order.length() != inDegree.size()</code> check would compare against the wrong total." },
+    { case: "Comparing every position instead of breaking at the first difference — the real trap", handling: "For <code>\"wrt\"</code> vs <code>\"wrf\"</code> the only fact is t&lt;f at index 2. If the loop kept going past the first difference it would also \"learn\" bogus facts from later columns, because lexicographic order says nothing at all about characters after the first mismatch. That is what the <code>break</code> enforces: <strong>one adjacent pair yields at most one edge.</strong> Fabricated edges create cycles that aren't there and turn valid inputs into <code>\"\"</code>." },
+    { case: "A longer word listed before its own prefix", handling: "The explicit guard <code>if (a.length() &gt; b.length() &amp;&amp; a.startsWith(b)) return \"\";</code> catches <code>[\"abc\",\"ab\"]</code>. Without it, the inner loop over <code>min = 2</code> positions finds no differing character, silently records no fact, and the function happily returns some ordering for input that can never be sorted." },
+    { case: "Duplicate ordering facts, e.g. the pair w&lt;e appearing twice", handling: "The edge set is a <code>HashSet</code> and the in-degree is bumped only when <code>graph.get(a).add(b)</code> returns <code>true</code>. Incrementing unconditionally would inflate <code>inDegree[b]</code> above the number of distinct predecessors, so it would never reach 0, and a perfectly valid dictionary would report a phantom cycle." }
+  ],
+  keyInsight: "A sorted word list is not a letter order &mdash; it is a pile of <em>pairwise</em> hints, and the amount of information in it is far smaller than it looks. Comparing two adjacent words letter by letter, everything matches until the first mismatch, that one mismatch says \"this letter sorts before that letter\", and every column after it is pure noise: <code>\"wrt\" &lt; \"wrf\"</code> tells you t&lt;f and nothing whatsoever about the trailing letters. So <em>n</em> words yield at most <em>n-1</em> edges, and once you see them as edges the question \"what ordering fits all the clues?\" is literally the definition of a topological sort. The two ways an alien dictionary can be invalid map cleanly onto the two ways a topological sort can fail: a prefix violation (unsortable by any order) and a cycle (mutually contradictory clues).",
+  bruteForce: {
+    approach: "Generate every permutation of the distinct letters, and for each one re-sort the input word list using that permutation as the collating order, keeping the first permutation that reproduces the given list exactly.",
+    complexity: "O(k! &middot; n log n &middot; L) for k distinct letters &mdash; with all 26 letters present that is around 4&times;10&sup2;&sup6; permutations. It also gives no diagnosis: an invalid input just exhausts every permutation instead of pointing at the contradiction."
+  },
+  approach: "First register every character of every word as a node with in-degree 0, so unconstrained letters are not lost. Then walk adjacent word pairs; reject immediately if the earlier word is strictly longer than the later one and starts with it (a prefix can never sort after its extension), otherwise scan for the first index where they differ, add that single edge <code>a[j] → b[j]</code>, bump the target's in-degree only if the edge is new, and <code>break</code> &mdash; later columns carry no information. Now run Kahn's algorithm: seed a queue with every letter of in-degree 0, and repeatedly pop a letter, append it to the answer, and decrement each successor's in-degree, enqueueing any that hit 0. The invariant is that <em>a letter enters the queue only once all of its known predecessors have already been emitted</em>, so the string is always a valid prefix of some complete ordering. If a cycle exists, the letters on it never reach in-degree 0 and never get emitted, which is exactly what <code>order.length() != inDegree.size()</code> detects at the end.",
+  complexity: {
+    time: "O(C + k + E)",
+    space: "O(k + E)",
+    explanation: "C is the total number of characters across all words (the registration pass), k &le; 26 is the number of distinct letters, and E &le; words.length - 1 is the number of ordering facts. Each pair comparison stops at the first difference, and Kahn's sort touches every node and edge once. Space holds the adjacency sets, the in-degree map, and the queue."
+  },
+  panels: [
+    { id: "graph", type: "graph", label: "letter precedence graph — arrow points from the earlier letter to the later one" },
+    { id: "indeg", type: "map", label: "in-degree per letter (how many predecessors are still unemitted)" },
+    { id: "order", type: "array", label: "emitted order so far" }
+  ],
+  steps: [
+    { description: "words = [\"wrt\",\"wrf\",\"er\",\"ett\",\"rftt\"]. First pass: register every character seen anywhere — w, r, t, e, f — as a node with in-degree 0. No edges yet; we have not compared anything.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:"w",val:"w",x:0,y:0},{id:"e",val:"e",x:76,y:0},{id:"r",val:"r",x:152,y:0},{id:"t",val:"t",x:228,y:0},{id:"f",val:"f",x:304,y:0}], edges: [] } },
+        indeg: { entries: [{key:"w",value:0},{key:"e",value:0},{key:"r",value:0},{key:"t",value:0},{key:"f",value:0}] },
+        order: { values: [] } } },
+    { description: "Pair 1: \"wrt\" vs \"wrf\". Index 0: w == w. Index 1: r == r. Index 2: t ≠ f — the FIRST difference, so record the single fact t before f, set inDegree[f] = 1, and break. Nothing after index 2 would have meant anything.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:"w",val:"w",x:0,y:0},{id:"e",val:"e",x:76,y:0},{id:"r",val:"r",x:152,y:0},{id:"t",val:"t",x:228,y:0},{id:"f",val:"f",x:304,y:0}], edges: [{from:"t",to:"f",active:true}] }, highlight:["t","f"] },
+        indeg: { entries: [{key:"w",value:0},{key:"e",value:0},{key:"r",value:0},{key:"t",value:0},{key:"f",value:1,matched:true}] },
+        order: { values: [] } } },
+    { description: "Pair 2: \"wrf\" vs \"er\". They differ at index 0 already: w ≠ e, so the fact is w before e and inDegree[e] = 1. The r and f that follow are irrelevant — once the first column decides the order, the rest of the word is unconstrained.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:"w",val:"w",x:0,y:0},{id:"e",val:"e",x:76,y:0},{id:"r",val:"r",x:152,y:0},{id:"t",val:"t",x:228,y:0},{id:"f",val:"f",x:304,y:0}], edges: [{from:"t",to:"f"},{from:"w",to:"e",active:true}] }, highlight:["w","e"] },
+        indeg: { entries: [{key:"w",value:0},{key:"e",value:1,matched:true},{key:"r",value:0},{key:"t",value:0},{key:"f",value:1}] },
+        order: { values: [] } } },
+    { description: "Pair 3: \"er\" vs \"ett\". Index 0: e == e. Index 1: r ≠ t — first difference, so r before t and inDegree[t] = 1. The extra trailing t in \"ett\" is ignored.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:"w",val:"w",x:0,y:0},{id:"e",val:"e",x:76,y:0},{id:"r",val:"r",x:152,y:0},{id:"t",val:"t",x:228,y:0},{id:"f",val:"f",x:304,y:0}], edges: [{from:"t",to:"f"},{from:"w",to:"e"},{from:"r",to:"t",active:true}] }, highlight:["r","t"] },
+        indeg: { entries: [{key:"w",value:0},{key:"e",value:1},{key:"r",value:0},{key:"t",value:1,matched:true},{key:"f",value:1}] },
+        order: { values: [] } } },
+    { description: "Pair 4: \"ett\" vs \"rftt\". Index 0: e ≠ r, so e before r and inDegree[r] = 1. All four pairs are consumed. Four adjacent pairs produced exactly four edges, and only w still has in-degree 0.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:"w",val:"w",x:0,y:0},{id:"e",val:"e",x:76,y:0},{id:"r",val:"r",x:152,y:0},{id:"t",val:"t",x:228,y:0},{id:"f",val:"f",x:304,y:0}], edges: [{from:"t",to:"f"},{from:"w",to:"e"},{from:"r",to:"t"},{from:"e",to:"r",active:true}] }, highlight:["e","r"] },
+        indeg: { entries: [{key:"w",value:0,matched:true},{key:"e",value:1},{key:"r",value:1},{key:"t",value:1},{key:"f",value:1}] },
+        order: { values: [] } } },
+    { description: "Kahn's sort begins. Only w has in-degree 0, so the queue starts as [w]. Pop w, append it, and decrement its successor e to 0 — e joins the queue. Pop e, append it, decrement r to 0 — r joins the queue.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:"w",val:"w",x:0,y:0},{id:"e",val:"e",x:76,y:0},{id:"r",val:"r",x:152,y:0},{id:"t",val:"t",x:228,y:0},{id:"f",val:"f",x:304,y:0}], edges: [{from:"t",to:"f"},{from:"w",to:"e",active:true},{from:"r",to:"t"},{from:"e",to:"r",active:true}] }, matched:["w","e"], highlight:["r"], pointers:[{index:"r",label:"queued"}] },
+        indeg: { entries: [{key:"w",value:0},{key:"e",value:0},{key:"r",value:0,matched:true},{key:"t",value:1},{key:"f",value:1}] },
+        order: { values: ["w","e"], matched: [0,1] } } },
+    { description: "Pop r → \"wer\", which drops t to 0; pop t → \"wert\", which drops f to 0; pop f → \"wertf\". The queue is now empty. Each letter was emitted only after every predecessor of it had already been printed.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:"w",val:"w",x:0,y:0},{id:"e",val:"e",x:76,y:0},{id:"r",val:"r",x:152,y:0},{id:"t",val:"t",x:228,y:0},{id:"f",val:"f",x:304,y:0}], edges: [{from:"t",to:"f",active:true},{from:"w",to:"e",active:true},{from:"r",to:"t",active:true},{from:"e",to:"r",active:true}] }, matched:["w","e","r","t","f"] },
+        indeg: { entries: [{key:"w",value:0},{key:"e",value:0},{key:"r",value:0},{key:"t",value:0},{key:"f",value:0}] },
+        order: { values: ["w","e","r","t","f"], matched: [0,1,2,3,4] } } },
+    { description: "Final check: order.length() = 5 equals inDegree.size() = 5, so every letter was placed and the answer is \"wertf\". Contrast with [\"a\",\"b\",\"a\"], whose pairs give a→b and b→a: both letters keep in-degree 1, the queue starts EMPTY, nothing is ever emitted, and 0 ≠ 2 triggers the cycle guard — so that input returns \"\".",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:"a",val:"a",x:0,y:0},{id:"b",val:"b",x:100,y:0}], edges: [{from:"a",to:"b",active:true},{from:"b",to:"a",active:true}] }, highlight:["a","b"], pointers:[{index:"a",label:"in-deg 1"},{index:"b",label:"in-deg 1"}] },
+        indeg: { entries: [{key:"a",value:1},{key:"b",value:1}] },
+        order: { values: [] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

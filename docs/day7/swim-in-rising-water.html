@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>96. Swim in Rising Water — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "96. Swim in Rising Water",
+  category: "Advanced Graphs",
+  difficulty: "Hard",
+  statement: "You are given an <code>n &times; n</code> grid where <code>grid[r][c]</code> is the elevation of that square. At time <code>t</code> the water level is <code>t</code>, and you may move between two adjacent squares only once the water covers <em>both</em> of them &mdash; so you can step onto a square at time <code>t</code> only if its elevation is at most <code>t</code>. Return the least time at which you can swim from <code>(0,0)</code> to <code>(n-1,n-1)</code>. In other words, among all paths from corner to corner, find the one whose <em>highest</em> square is as low as possible, and return that height.",
+  constraints: [
+    "n == grid.length == grid[i].length",
+    "1 &le; n &le; 50",
+    "grid holds a permutation of 0 .. n*n-1, so every elevation is distinct",
+    "Movement is 4-directional (up, down, left, right)"
+  ],
+  examples: [
+    { input: "grid = [[0,2],[1,3]]", output: "3", note: "every corner-to-corner path must end by stepping onto (1,1) whose elevation is 3, so the water can never rise less than 3" },
+    { input: "grid = [[0,1,2,3,4],[24,23,22,21,5],[12,13,14,15,16],[11,17,18,19,20],[10,9,8,7,6]]", output: "16", note: "the snake path across the top, down the right edge, back along row 2 and around the bottom peaks at elevation 16 &mdash; every alternative crosses something higher" },
+    { input: "grid = [[0]]", output: "0", note: "start and destination are the same square, so the answer is just its own elevation" }
+  ],
+  edgeCases: [
+    { case: "1&times;1 grid", handling: "The heap is seeded with <code>{grid[0][0], 0, 0}</code> and the very first <code>poll()</code> already satisfies <code>cur[1] == n-1 &amp;&amp; cur[2] == n-1</code>, so the loop returns <code>grid[0][0]</code> before exploring anything." },
+    { case: "The start square is not elevation 0", handling: "The seed is <code>grid[0][0]</code>, not <code>0</code>, so the running maximum already includes the square you begin on. Seeding with a hard-coded <code>0</code> would under-report the answer whenever the corner itself is the tallest square on the route." },
+    { case: "Summing elevations instead of taking the max &mdash; the real trap", handling: "This looks like textbook Dijkstra, so the reflex is <code>cur[0] + grid[nr][nc]</code>. On <code>[[0,2],[1,3]]</code> that scores the two routes 0+1+3&nbsp;=&nbsp;4 and 0+2+3&nbsp;=&nbsp;5 and reports 4, but the true answer is 3. Waiting for water is not cumulative: once it has risen past a square you never pay for it again, so the cost of a path is <code>Math.max(cur[0], grid[nr][nc])</code>." },
+    { case: "Marking visited on push rather than on pop", handling: "The Java sets <code>visited[nr][nc] = true</code> at the moment of <code>heap.offer(...)</code>, so a square is never queued twice. That is safe <em>only</em> because the key is a maximum: a later route reaching the same square can never produce a smaller running max than the first one to enqueue it would &mdash; not true for additive Dijkstra, where early marking would be a genuine bug." },
+    { case: "A wall of very tall cells with one low gap", handling: "The heap simply keeps deferring the tall cells while it drains everything cheaper. In the 5&times;5 example the cells at elevations 21&ndash;24 sit unexplored in the heap for the entire run and are still there when the destination pops &mdash; the algorithm never has to touch them." }
+  ],
+  keyInsight: "The quantity to minimise is not the total of the elevations you cross but the single worst one, because water that has risen stays risen &mdash; clearing a height-16 ridge costs you nothing extra afterwards. That makes this a <em>minimax path</em> problem, and minimax paths obey exactly the same greedy rule Dijkstra relies on: if you always expand the frontier square with the smallest running maximum, the first time the destination is expanded that running maximum is optimal. So the entire adaptation is one character of arithmetic &mdash; replace the <code>+</code> in the relaxation with <code>Math.max</code>. Everything else, the priority queue, the visited grid, the pop-and-check loop, stays byte-for-byte the same as ordinary Dijkstra.",
+  bruteForce: {
+    approach: "Binary search the answer, or just try every time <code>t</code> from 0 upward: for each candidate <code>t</code>, run a BFS/DFS from (0,0) that may only enter squares with elevation &le; t, and return the first <code>t</code> that reaches the far corner.",
+    complexity: "O(n&sup2; &middot; n&sup2;) for the linear scan over t (up to n&sup2; distinct elevations, each requiring a full O(n&sup2;) flood fill), or O(n&sup2; log n) with binary search &mdash; correct, but it re-floods the same grid over and over instead of discovering the threshold in a single pass."
+  },
+  approach: "Run Dijkstra where the label on a square is the maximum elevation seen on the best route to it so far, seeded with <code>grid[0][0]</code> for the starting corner. A min-heap ordered by that label repeatedly pops the frontier square whose route peaks lowest; for each unvisited neighbour we push <code>Math.max(cur[0], grid[nr][nc])</code>, which is the peak of extending the current route by one step. The invariant is the usual Dijkstra one, restated for maxima: <em>when a square is popped, its label is the smallest possible peak of any path from (0,0) to it</em>. It holds because <code>Math.max</code> is monotone &mdash; extending a path can only keep the peak the same or raise it, never lower it &mdash; which is the only property Dijkstra's greedy argument actually needs, and it is why the additive version is not special. Squares are marked visited when pushed rather than when popped, which is safe here for the same monotonicity reason and keeps each square in the heap at most once. The moment <code>(n-1, n-1)</code> is popped, its label is the answer.",
+  complexity: {
+    time: "O(n&sup2; log n)",
+    space: "O(n&sup2;)",
+    explanation: "There are n&sup2; squares and each is pushed and popped at most once; every heap operation costs O(log n&sup2;) = O(2 log n) = O(log n). Space holds the n&times;n visited grid plus a heap that can grow to hold most of the grid at once."
+  },
+  panels: [
+    { id: "grid", type: "grid", label: "elevations — blue = settled (already popped), amber = waiting in the heap" },
+    { id: "heap", type: "map", label: "min-heap frontier — real internal array order, cell → running max" }
+  ],
+  steps: [
+    { description: "grid = [[0,2],[1,3]]. Seed the heap with the starting corner itself: {grid[0][0]=0, r=0, c=0}, and mark (0,0) visited immediately. The key stored alongside each cell is the highest elevation on the best-known route to it.",
+      panels: {
+        grid: { values: [[0,2],[1,3]], highlight: ["0,0"] },
+        heap: { entries: [{ key: "(0,0)", value: "max 0" }] } } },
+    { description: "Poll the smallest key: (0,0) with running max 0. It is not the bottom-right corner, so settle it and expand its neighbours. The heap is now empty until we push.",
+      panels: {
+        grid: { values: [[0,2],[1,3]], matched: ["0,0"] },
+        heap: { entries: [] } } },
+    { description: "Direction {1,0} → down to (1,0), elevation 1. Its key is Math.max(cur[0]=0, 1) = 1 — the peak of the route (0,0)→(1,0). Mark it visited on the way in and push it. Direction {-1,0} goes off-grid and is skipped.",
+      panels: {
+        grid: { values: [[0,2],[1,3]], matched: ["0,0"], highlight: ["1,0"] },
+        heap: { entries: [{ key: "(1,0)", value: "max 1" }] } } },
+    { description: "Direction {0,1} → right to (0,1), elevation 2, key Math.max(0, 2) = 2. Push it; {0,-1} is off-grid. The heap now holds both first-move options, ordered by the height they force you to wade through.",
+      panels: {
+        grid: { values: [[0,2],[1,3]], matched: ["0,0"], highlight: ["1,0","0,1"] },
+        heap: { entries: [{ key: "(1,0)", value: "max 1" }, { key: "(0,1)", value: "max 2" }] } } },
+    { description: "Poll the minimum, (1,0) with max 1 — going down is the gentler first move. Not the target. Its only unvisited neighbour is (1,1), elevation 3, so push Math.max(1, 3) = 3. Note the running max jumped from 1 straight to 3; nothing is added, the peak simply moves up.",
+      panels: {
+        grid: { values: [[0,2],[1,3]], matched: ["0,0","1,0"], highlight: ["0,1","1,1"] },
+        heap: { entries: [{ key: "(0,1)", value: "max 2" }, { key: "(1,1)", value: "max 3" }] } } },
+    { description: "Poll (0,1) with max 2. Not the target, and both of its neighbours — (0,0) and (1,1) — are already visited, so nothing is pushed. The route through the right-hand square gets no further; it would also have to cross (1,1).",
+      panels: {
+        grid: { values: [[0,2],[1,3]], matched: ["0,0","1,0","0,1"], highlight: ["1,1"] },
+        heap: { entries: [{ key: "(1,1)", value: "max 3" }] } } },
+    { description: "Poll (1,1) with max 3. That IS the bottom-right corner, so return 3 immediately. Both possible routes peak at 3 because the destination square is itself the tallest thing in the grid — the water simply has to reach it.",
+      panels: {
+        grid: { values: [[0,2],[1,3]], matched: ["0,0","1,0","0,1","1,1"] },
+        heap: { entries: [{ key: "(1,1)", value: "max 3 → RETURN", matched: true }] } } },
+    { description: "Same routine on the 5×5 spiral returns 16. The winning path runs across the top (0→4), drops to 5, crosses the ridge at 16, tracks back along row 2, then loops around the bottom — its peak is the single 16, and the 21–24 block is never even popped. Final answers: 3 for the 2×2 grid, 16 for the 5×5 spiral.",
+      panels: {
+        grid: { values: [[0,1,2,3,4],[24,23,22,21,5],[12,13,14,15,16],[11,17,18,19,20],[10,9,8,7,6]],
+                matched: ["0,0","0,1","0,2","0,3","0,4","1,4","2,3","2,2","2,1","2,0","3,0","4,0","4,1","4,2","4,3","4,4"],
+                highlight: ["2,4"] },
+        heap: { entries: [{ key: "bottleneck", value: "elevation 16 at (2,4)", matched: true }, { key: "never popped", value: "21, 22, 23, 24" }] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

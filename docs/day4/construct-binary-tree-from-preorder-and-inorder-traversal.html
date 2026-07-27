@@ -72,7 +72,7 @@ window.PROBLEM = {
         map: { entries:[{key:9,value:0,matched:true},{key:3,value:1},{key:15,value:2},{key:20,value:3},{key:7,value:4}] },
         tree: { levelOrder:[3,9], highlight:[1] }
       } },
-    { description: "Both of 9's children hit left &gt; right and return null <em>without</em> moving preorderPos — it stays at 2. So 9 becomes 3's left child, and we recurse right: build(2,4) takes preorder[2] = 20 (cursor → 3). 20 is at inorder index 3, giving left window [2,2] and right window [4,4].",
+    { description: "Both of 9's children hit left > right and return null <em>without</em> moving preorderPos — it stays at 2. So 9 becomes 3's left child, and we recurse right: build(2,4) takes preorder[2] = 20 (cursor → 3). 20 is at inorder index 3, giving left window [2,2] and right window [4,4].",
       panels: {
         pre: { values:[3,9,20,15,7], highlight:[2], matched:[0,1], pointers:[{index:3,label:"preorderPos"}] },
         in: { values:[9,3,15,20,7], highlight:[2,3,4], matched:[3], pointers:[{index:3,label:"mid → root 20"}] },

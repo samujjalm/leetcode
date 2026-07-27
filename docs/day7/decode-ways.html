@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>105. Decode Ways — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "105. Decode Ways",
+  category: "1-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Letters map to numbers as A=1, B=2, ... Z=26. Given a string of digits, count how many distinct letter strings could have encoded to it. In other words, at every position you may read one digit (1&ndash;9) or two digits (10&ndash;26), and the question is how many complete readings of the whole string exist.",
+  constraints: [
+    "1 &le; s.length &le; 100",
+    "s contains only digits and may contain leading zeros"
+  ],
+  examples: [
+    { input: 's = "12"', output: "2", note: '"AB" (1,2) or "L" (12)' },
+    { input: 's = "226"', output: "3", note: '"BZ" (2,26), "VF" (22,6), "BBF" (2,2,6)' },
+    { input: 's = "06"', output: "0", note: "no letter maps to 0, and 06 is not a valid two-digit reading" },
+    { input: 's = "10"', output: "1", note: 'only "J" (10) &mdash; the 0 cannot stand alone, so 1 then 0 fails' }
+  ],
+  edgeCases: [
+    { case: "Leading zero", handling: "The guard <code>s.charAt(0) == '0'</code> returns 0 immediately. No encoding starts with 0, so the whole string is undecodable regardless of what follows." },
+    { case: "A zero that MUST pair, e.g. \"10\" or \"20\"", handling: "The single-digit branch is skipped because <code>s.charAt(i) == '0'</code>, so the only contribution comes from the pair branch. The count stays 1 rather than doubling &mdash; the 0 is not an independent choice, it is forced to join the digit before it." },
+    { case: "A zero that CANNOT pair, e.g. \"30\" or \"06\"", handling: "Neither branch fires: 0 cannot stand alone, and 30 exceeds 26. <code>current</code> stays 0, and the explicit <code>if (current == 0) return 0</code> exits early &mdash; without it, the rolling variables would carry a 0 forward and silently produce wrong counts for the remaining digits." },
+    { case: "Pairs above 26, e.g. \"27\"", handling: "The pair check requires <code>pair &gt;= 10 &amp;&amp; pair &lt;= 26</code>, so 27 contributes nothing and only the single-digit reading survives &mdash; giving 1, not 2. The upper bound is what stops the code counting letters that don't exist." },
+    { case: "Treating this as plain Fibonacci", handling: "The real trap. The recurrence has the same shape as Climbing Stairs, but each of the two terms is <em>conditional</em>: the single-digit term only counts when the digit isn't 0, and the pair term only when the two digits land in 10&ndash;26. Drop those guards and \"06\", \"30\" and \"27\" all come back wrong." }
+  ],
+  keyInsight: "Reading the string left to right, the number of ways to decode the first i characters depends only on the two positions before it: whatever came before, the last letter was written using either one digit or two. That gives the same two-term recurrence as Climbing Stairs &mdash; but unlike stairs, neither step is always legal. A single digit fails on '0', and a pair fails outside 10&ndash;26, so the recurrence is Fibonacci with two validity gates bolted on.",
+  bruteForce: {
+    approach: "Recurse from index 0, branching at every position into 'take one digit' and 'take two digits', and count the recursions that consume the whole string exactly.",
+    complexity: "O(2<sup>n</sup>) time &mdash; the branch factor is 2 at nearly every index, and the same suffix is re-solved along countless different prefixes. Memoizing on the index collapses it to O(n), which is exactly what the rolling variables do implicitly."
+  },
+  approach: "Reject a leading '0' up front, since nothing can decode it. Then carry two rolling counts: <code>oneBack</code> = ways to decode everything up to the previous character, and <code>twoBack</code> = ways up to the character before that. At each new index, start <code>current</code> at 0 and add <code>oneBack</code> if this digit can stand alone (any digit except '0'), then add <code>twoBack</code> if this digit and the one before it form a value in 10&ndash;26. Those two additions correspond exactly to the two ways the final letter could have been written. If both gates fail, <code>current</code> is 0 and the string is undecodable from here on, so the method returns 0 immediately rather than letting a zero propagate. Otherwise shift the window forward and continue; <code>oneBack</code> at the end is the answer.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "One pass over the string, doing constant work per character. Only two integers are kept &mdash; no DP array is needed, because each value depends on just the previous two."
+  },
+  panels: [
+    { id: "s", type: "array", label: 's = "226" — pointer marks the digit being decided' },
+    { id: "dp", type: "map", label: "rolling counts" }
+  ],
+  steps: [
+    { description: 'Check the first character: \'2\' is not \'0\', so the string is not doomed up front. Seed twoBack=1 (the empty prefix has exactly one decoding — decode nothing) and oneBack=1 (the single digit "2" decodes only as "B").',
+      panels: {
+        s: { values:["2","2","6"], pointers:[{index:0,label:"seeded"}], matched:[0] },
+        dp: { entries:[{key:"twoBack",value:1},{key:"oneBack",value:1}] } } },
+    { description: 'i=1, digit \'2\'. Single-digit branch: \'2\' is not \'0\', so it can stand alone as "B" — add oneBack (1). current = 1.',
+      panels: {
+        s: { values:["2","2","6"], pointers:[{index:1,label:"i"}], highlight:[1], matched:[0] },
+        dp: { entries:[{key:"twoBack",value:1},{key:"oneBack",value:1},{key:"current",value:"1 (single)"}] } } },
+    { description: 'Still i=1. Pair branch: digits [0..1] form 22, which lands inside 10–26, so "V" is also legal — add twoBack (1). current = 2.',
+      panels: {
+        s: { values:["2","2","6"], pointers:[{index:1,label:"i"}], highlight:[0,1], matched:[0] },
+        dp: { entries:[{key:"twoBack",value:1},{key:"oneBack",value:1},{key:"current",value:"2 (single + pair)",matched:true}] } } },
+    { description: 'current is non-zero, so shift the window forward: twoBack becomes the old oneBack (1), oneBack becomes current (2). "22" has 2 decodings — "BB" and "V".',
+      panels: {
+        s: { values:["2","2","6"], matched:[0,1] },
+        dp: { entries:[{key:"twoBack",value:1},{key:"oneBack",value:2,matched:true}] } } },
+    { description: 'i=2, digit \'6\'. Single-digit branch: \'6\' is not \'0\', so it can stand alone as "F" — add oneBack (2). current = 2.',
+      panels: {
+        s: { values:["2","2","6"], pointers:[{index:2,label:"i"}], highlight:[2], matched:[0,1] },
+        dp: { entries:[{key:"twoBack",value:1},{key:"oneBack",value:2},{key:"current",value:"2 (single)"}] } } },
+    { description: 'Still i=2. Pair branch: digits [1..2] form 26 — the largest legal pair — so "Z" works too. Add twoBack (1). current = 3.',
+      panels: {
+        s: { values:["2","2","6"], pointers:[{index:2,label:"i"}], highlight:[1,2], matched:[0,1] },
+        dp: { entries:[{key:"twoBack",value:1},{key:"oneBack",value:2},{key:"current",value:"3 (single + pair)",matched:true}] } } },
+    { description: 'Shift once more: twoBack=2, oneBack=3. The string is consumed, so return oneBack = 3 — matching "BZ", "VF" and "BBF".',
+      panels: {
+        s: { values:["2","2","6"], matched:[0,1,2] },
+        dp: { entries:[{key:"twoBack",value:2},{key:"oneBack",value:"3 ← answer",matched:true}] } } },
+    { description: 'Contrast with "30": the first char passes, but at i=1 the digit is \'0\' (no single-digit reading) and the pair 30 exceeds 26. Both gates fail, current stays 0, and the early return fires — the answer is 0.',
+      panels: {
+        s: { values:["3","0"], pointers:[{index:1,label:"i"}], highlight:[0,1] },
+        dp: { entries:[{key:"single?",value:"no — digit is 0"},{key:"pair?",value:"no — 30 > 26"},{key:"current",value:"0 → return 0"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

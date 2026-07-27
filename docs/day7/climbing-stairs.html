@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>99. Climbing Stairs — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "99. Climbing Stairs",
+  category: "1-D Dynamic Programming",
+  difficulty: "Easy",
+  statement: "You are climbing a staircase of <code>n</code> steps, and on each move you may go up either 1 step or 2 steps. Return how many distinct sequences of moves reach the top. In other words, count the ordered sequences of 1s and 2s that sum to exactly <code>n</code> &mdash; <code>1+2</code> and <code>2+1</code> are different climbs.",
+  constraints: [
+    "1 &le; n &le; 45",
+    "Only two move sizes are allowed: 1 step or 2 steps",
+    "n = 45 gives 1,836,311,903, which still fits in a signed 32-bit int (the upper bound is chosen precisely so it does)"
+  ],
+  examples: [
+    { input: "n = 1", output: "1", note: "one step, one way: a single 1-move — and the loop never runs, so this is answered entirely by the seed value" },
+    { input: "n = 2", output: "2", note: "1+1 or 2 — the first case where the two move sizes actually diverge" },
+    { input: "n = 3", output: "3", note: "1+1+1, 1+2, 2+1 — note that 1+2 and 2+1 count separately, which is why this is a count of sequences and not of multisets" },
+    { input: "n = 5", output: "8", note: "the values run 1, 1, 2, 3, 5, 8 — Fibonacci, offset by one position" }
+  ],
+  edgeCases: [
+    { case: "n = 1", handling: "The loop <code>for (int i = 2; i &lt;= n; i++)</code> never executes, so the method returns the seeded <code>oneBack = 1</code>. That is correct without any special-case branch, which is the whole reason the seeds are chosen the way they are." },
+    { case: "Seeding twoBack = 0 — the real trap", handling: "\"There are zero ways to climb zero steps\" feels right, but it is wrong: doing nothing <em>is</em> a way to be standing at the bottom, so <code>ways(0) = 1</code>. With <code>twoBack = 0</code> the sequence becomes 1, 1, 1, 2, 3, 5 and <code>climbStairs(2)</code> returns 1 instead of 2 and <code>climbStairs(5)</code> returns 5 instead of 8 &mdash; every answer is shifted one place down the Fibonacci sequence. The recurrence is fine; only the base case is off, which is why the bug survives every mental check of the loop body." },
+    { case: "Updating the two variables in the wrong order", handling: "<code>twoBack = oneBack;</code> must run <em>before</em> <code>oneBack = current;</code>. Reversed, <code>twoBack</code> would pick up the value just written to <code>oneBack</code>, making both variables equal and turning the recurrence into a doubling: 1, 2, 4, 8. The temporary <code>current</code> exists only to make this ordering safe." },
+    { case: "Building a full dp array of size n", handling: "Perfectly correct and often how the problem is first written, but the recurrence reaches back only two positions, so all but the last two entries are dead weight. Rolling two ints drops the space from O(n) to O(1) at no cost in clarity &mdash; and it removes the <code>new int[n + 1]</code> allocation that would otherwise need a guard when n = 1." },
+    { case: "Large n and overflow", handling: "The constraint <code>n &le; 45</code> is not arbitrary: ways(45) = 1,836,311,903 is just under <code>Integer.MAX_VALUE</code> = 2,147,483,647, while ways(46) would overflow. Nothing in the code detects this &mdash; the bound is the contract." }
+  ],
+  keyInsight: "Think backwards from the top instead of forwards from the bottom: whatever the climb looked like, the <em>last</em> move onto step n was either a 1-step from step n-1 or a 2-step from step n-2, and those two possibilities are mutually exclusive and cover every climb. So <code>ways(n) = ways(n-1) + ways(n-2)</code>, with no double counting to reason about. That is the Fibonacci recurrence wearing a staircase costume, and since it looks back exactly two positions, the entire history can be thrown away except for the last two values &mdash; two ints, updated in lockstep.",
+  bruteForce: {
+    approach: "Recurse directly on the definition: <code>climb(n) = climb(n-1) + climb(n-2)</code>, bottoming out at <code>climb(0) = climb(1) = 1</code>, with no memo table.",
+    complexity: "O(2<sup>n</sup>) time and O(n) stack. The call tree recomputes the same subproblems astronomically often &mdash; <code>climb(40)</code> makes over 300 million calls to answer a question that a 40-iteration loop settles instantly."
+  },
+  approach: "Track only the two most recent counts: <code>twoBack</code> holds ways(i-2) and <code>oneBack</code> holds ways(i-1), seeded to ways(0) = 1 and ways(1) = 1. Each iteration computes <code>current = oneBack + twoBack</code>, which is ways(i), then slides the window forward by assigning <code>twoBack = oneBack</code> and <code>oneBack = current</code>. The loop invariant is that at the top of iteration <em>i</em>, <code>oneBack</code> is exactly the number of climbs of length i-1 and <code>twoBack</code> the number of length i-2 &mdash; so the sum is a complete, non-overlapping partition of the climbs of length i by their final move. Starting at <code>i = 2</code> means n = 0 and n = 1 are answered by the seeds alone, and the final <code>return oneBack</code> works uniformly because after the last iteration <code>oneBack</code> has been slid up to hold ways(n). The seed <code>twoBack = 1</code> encodes the empty climb: there is exactly one way to be standing at the bottom having done nothing.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "One pass from 2 to n doing constant work per step, and exactly three int variables regardless of how large n is — no array, no recursion stack."
+  },
+  panels: [
+    { id: "dp", type: "array", label: "ways[i] — number of distinct climbs that end on step i" },
+    { id: "roll", type: "map", label: "the two rolling variables" }
+  ],
+  steps: [
+    { description: "n = 5. The reasoning that unlocks everything: the final move onto step 5 was either a 1-step from step 4 or a 2-step from step 3. Those two cases share no climbs and miss none, so ways(5) = ways(4) + ways(3) — and the same argument applies at every step.",
+      panels: {
+        dp: { values: ["?","?","?","?","?","?"], highlight:[5], pointers:[{index:3,label:"+"},{index:4,label:"+"},{index:5,label:"= ways(5)"}] },
+        roll: { entries: [{key:"target",value:"ways(5)"},{key:"rule",value:"ways(i) = ways(i-1) + ways(i-2)"}] } } },
+    { description: "Seed the base cases: twoBack = 1 is ways(0) — there is exactly one way to stand at the bottom, namely do nothing — and oneBack = 1 is ways(1), the single 1-step. These two seeds are the only place the empty climb is accounted for.",
+      panels: {
+        dp: { values: [1,1], matched:[0,1], pointers:[{index:0,label:"twoBack"},{index:1,label:"oneBack"}] },
+        roll: { entries: [{key:"twoBack",value:"1 = ways(0)",matched:true},{key:"oneBack",value:"1 = ways(1)",matched:true}] } } },
+    { description: "i = 2: current = oneBack + twoBack = 1 + 1 = 2. Slide the window — twoBack becomes the old oneBack (1) and oneBack becomes 2. Those two climbs are 1+1 and 2.",
+      panels: {
+        dp: { values: [1,1,2], matched:[0,1], highlight:[2], pointers:[{index:1,label:"twoBack"},{index:2,label:"oneBack"}] },
+        roll: { entries: [{key:"current",value:"1 + 1 = 2",matched:true},{key:"twoBack",value:"1 = ways(1)"},{key:"oneBack",value:"2 = ways(2)"}] } } },
+    { description: "i = 3: current = 2 + 1 = 3. Slide again: twoBack = 2, oneBack = 3. The three climbs are 1+1+1, 1+2 and 2+1 — order matters, which is exactly why the two branches add rather than merge.",
+      panels: {
+        dp: { values: [1,1,2,3], matched:[0,1,2], highlight:[3], pointers:[{index:2,label:"twoBack"},{index:3,label:"oneBack"}] },
+        roll: { entries: [{key:"current",value:"2 + 1 = 3",matched:true},{key:"twoBack",value:"2 = ways(2)"},{key:"oneBack",value:"3 = ways(3)"}] } } },
+    { description: "i = 4: current = 3 + 2 = 5. Slide: twoBack = 3, oneBack = 5. Everything before ways(3) has already been discarded and is never needed again — the recurrence only ever reaches back two positions.",
+      panels: {
+        dp: { values: [1,1,2,3,5], matched:[0,1,2,3], highlight:[4], pointers:[{index:3,label:"twoBack"},{index:4,label:"oneBack"}] },
+        roll: { entries: [{key:"current",value:"3 + 2 = 5",matched:true},{key:"twoBack",value:"3 = ways(3)"},{key:"oneBack",value:"5 = ways(4)"}] } } },
+    { description: "i = 5: current = 5 + 3 = 8. Slide one last time: twoBack = 5, oneBack = 8. i increments to 6, which is greater than n, so the loop ends.",
+      panels: {
+        dp: { values: [1,1,2,3,5,8], matched:[0,1,2,3,4], highlight:[5], pointers:[{index:4,label:"twoBack"},{index:5,label:"oneBack"}] },
+        roll: { entries: [{key:"current",value:"5 + 3 = 8",matched:true},{key:"twoBack",value:"5 = ways(4)"},{key:"oneBack",value:"8 = ways(5)"}] } } },
+    { description: "Return oneBack = 8. The full row 1, 1, 2, 3, 5, 8 is Fibonacci shifted by one, which is why the answer for n = 5 is the 6th Fibonacci number rather than the 5th. And for n = 1 the loop body never runs at all, so the seeded oneBack = 1 is returned directly — no special case needed.",
+      panels: {
+        dp: { values: [1,1,2,3,5,8], matched:[0,1,2,3,4,5], pointers:[{index:5,label:"return"}] },
+        roll: { entries: [{key:"twoBack",value:"5"},{key:"oneBack",value:"8 ← returned",matched:true}] } } },
+    { description: "The seed trap, checked against real runs: starting from twoBack = 0 instead of 1 produces 1, 1, 2, 3, 5 for i = 2..5 and returns 5, and it returns 1 for n = 2. Every answer slides one slot down the Fibonacci sequence because ways(0) = 1, not 0. The verified answers are climbStairs(1) = 1, (2) = 2, (3) = 3, and (5) = 8.",
+      panels: {
+        dp: { values: [0,1,1,2,3,5], highlight:[0,5], pointers:[{index:0,label:"bad seed"},{index:5,label:"gives 5, not 8"}] },
+        roll: { entries: [{key:"twoBack = 0 (wrong)",value:"climbStairs(5) → 5"},{key:"twoBack = 1 (correct)",value:"climbStairs(5) → 8",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

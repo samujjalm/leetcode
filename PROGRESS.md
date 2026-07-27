@@ -134,21 +134,21 @@ Status values: `todo`, `java-done`, `html-done`, `done`.
 
 | # | Problem | Java | HTML | Status |
 |---|---|---|---|---|
-| 91 | Redundant Connection | `RedundantConnection.java` | `redundant-connection.html` | todo |
-| 92 | Word Ladder | `WordLadder.java` | `word-ladder.html` | todo |
-| 93 | Network Delay Time | `NetworkDelayTime.java` | `network-delay-time.html` | todo |
-| 94 | Reconstruct Itinerary | `ReconstructItinerary.java` | `reconstruct-itinerary.html` | todo |
-| 95 | Min Cost to Connect All Points | `MinCostConnectPoints.java` | `min-cost-to-connect-all-points.html` | todo |
-| 96 | Swim in Rising Water | `SwimInRisingWater.java` | `swim-in-rising-water.html` | todo |
-| 97 | Alien Dictionary | `AlienDictionary.java` | `alien-dictionary.html` | todo |
-| 98 | Cheapest Flights Within K Stops | `CheapestFlightsKStops.java` | `cheapest-flights-within-k-stops.html` | todo |
-| 99 | Climbing Stairs | `ClimbingStairs.java` | `climbing-stairs.html` | todo |
-| 100 | Min Cost Climbing Stairs | `MinCostClimbingStairs.java` | `min-cost-climbing-stairs.html` | todo |
-| 101 | House Robber | `HouseRobber.java` | `house-robber.html` | todo |
-| 102 | House Robber II | `HouseRobberII.java` | `house-robber-ii.html` | todo |
-| 103 | Longest Palindromic Substring | `LongestPalindromicSubstring.java` | `longest-palindromic-substring.html` | todo |
-| 104 | Palindromic Substrings | `PalindromicSubstrings.java` | `palindromic-substrings.html` | todo |
-| 105 | Decode Ways | `DecodeWays.java` | `decode-ways.html` | todo |
+| 91 | Redundant Connection | `RedundantConnection.java` | `redundant-connection.html` | done |
+| 92 | Word Ladder | `WordLadder.java` | `word-ladder.html` | done |
+| 93 | Network Delay Time | `NetworkDelayTime.java` | `network-delay-time.html` | done |
+| 94 | Reconstruct Itinerary | `ReconstructItinerary.java` | `reconstruct-itinerary.html` | done |
+| 95 | Min Cost to Connect All Points | `MinCostConnectPoints.java` | `min-cost-to-connect-all-points.html` | done |
+| 96 | Swim in Rising Water | `SwimInRisingWater.java` | `swim-in-rising-water.html` | done |
+| 97 | Alien Dictionary | `AlienDictionary.java` | `alien-dictionary.html` | done |
+| 98 | Cheapest Flights Within K Stops | `CheapestFlightsKStops.java` | `cheapest-flights-within-k-stops.html` | done |
+| 99 | Climbing Stairs | `ClimbingStairs.java` | `climbing-stairs.html` | done |
+| 100 | Min Cost Climbing Stairs | `MinCostClimbingStairs.java` | `min-cost-climbing-stairs.html` | done |
+| 101 | House Robber | `HouseRobber.java` | `house-robber.html` | done |
+| 102 | House Robber II | `HouseRobberII.java` | `house-robber-ii.html` | done |
+| 103 | Longest Palindromic Substring | `LongestPalindromicSubstring.java` | `longest-palindromic-substring.html` | done |
+| 104 | Palindromic Substrings | `PalindromicSubstrings.java` | `palindromic-substrings.html` | done |
+| 105 | Decode Ways | `DecodeWays.java` | `decode-ways.html` | done |
 
 ## Day 8 (src/day8/, docs/day8/)
 

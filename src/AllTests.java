@@ -89,6 +89,22 @@ import day6.SurroundedRegionsTest;
 import day6.WallsAndGatesTest;
 import day6.WordSearchTest;
 
+import day7.AlienDictionaryTest;
+import day7.CheapestFlightsKStopsTest;
+import day7.ClimbingStairsTest;
+import day7.DecodeWaysTest;
+import day7.HouseRobberIITest;
+import day7.HouseRobberTest;
+import day7.LongestPalindromicSubstringTest;
+import day7.MinCostClimbingStairsTest;
+import day7.MinCostConnectPointsTest;
+import day7.NetworkDelayTimeTest;
+import day7.PalindromicSubstringsTest;
+import day7.ReconstructItineraryTest;
+import day7.RedundantConnectionTest;
+import day7.SwimInRisingWaterTest;
+import day7.WordLadderTest;
+
 public class AllTests {
     private static int failed = 0;
 
@@ -194,6 +210,23 @@ public class AllTests {
         run("CourseScheduleIITest", CourseScheduleIITest::main);
         run("GraphValidTreeTest", GraphValidTreeTest::main);
         run("NumberOfConnectedComponentsTest", NumberOfConnectedComponentsTest::main);
+
+        // Day 7
+        run("RedundantConnectionTest", RedundantConnectionTest::main);
+        run("WordLadderTest", WordLadderTest::main);
+        run("NetworkDelayTimeTest", NetworkDelayTimeTest::main);
+        run("ReconstructItineraryTest", ReconstructItineraryTest::main);
+        run("MinCostConnectPointsTest", MinCostConnectPointsTest::main);
+        run("SwimInRisingWaterTest", SwimInRisingWaterTest::main);
+        run("AlienDictionaryTest", AlienDictionaryTest::main);
+        run("CheapestFlightsKStopsTest", CheapestFlightsKStopsTest::main);
+        run("ClimbingStairsTest", ClimbingStairsTest::main);
+        run("MinCostClimbingStairsTest", MinCostClimbingStairsTest::main);
+        run("HouseRobberTest", HouseRobberTest::main);
+        run("HouseRobberIITest", HouseRobberIITest::main);
+        run("LongestPalindromicSubstringTest", LongestPalindromicSubstringTest::main);
+        run("PalindromicSubstringsTest", PalindromicSubstringsTest::main);
+        run("DecodeWaysTest", DecodeWaysTest::main);
 
         System.out.println(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
     }

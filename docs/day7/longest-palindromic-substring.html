@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>103. Longest Palindromic Substring — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "103. Longest Palindromic Substring",
+  category: "1-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Given a string <code>s</code>, return the longest contiguous slice of it that reads the same forwards and backwards. In other words, among all <code>O(n&sup2;)</code> substrings, find a longest one whose characters mirror around its middle &mdash; and note that the middle may be a character (odd length) or the seam between two characters (even length).",
+  constraints: [
+    "1 &le; s.length &le; 1000",
+    "s consists of digits and English letters",
+    "If several substrings tie for longest, any one of them is accepted"
+  ],
+  examples: [
+    { input: "s = \"babad\"", output: "\"bab\"", note: "\"aba\" is equally long and equally correct; this implementation returns \"bab\" because it is found first at centre i=1 and the later tie at centre i=2 fails the strict len &gt; bestLength test" },
+    { input: "s = \"cbbd\"", output: "\"bb\"", note: "the winner has even length and lives in the gap between indices 1 and 2 &mdash; no single character is its centre, which is why odd centres alone are not enough" },
+    { input: "s = \"a\"", output: "\"a\"", note: "a lone character is trivially a palindrome of length 1; the even-centre attempt at (0,1) runs off the end and contributes length 0" }
+  ],
+  edgeCases: [
+    { case: "Single character, e.g. \"a\"", handling: "The odd expansion from centre 0 matches <code>s[0]</code> with itself, then walks off both ends, exiting with <code>left = -1, right = 1</code> and returning <code>1 - (-1) - 1 = 1</code>. The even expansion <code>expand(s, 0, 1)</code> fails its <code>right &lt; s.length()</code> guard before comparing anything, exiting with <code>left = 0, right = 1</code> and returning 0. Best length 1, best start <code>0 - (1-1)/2 = 0</code>, so the answer is <code>\"a\"</code>." },
+    { case: "Only handling odd-length centres (the real trap)", handling: "Delete the <code>expand(s, i, i + 1)</code> line and every even-length palindrome becomes invisible. Running that variant on <code>\"cbbd\"</code> returns <strong><code>\"c\"</code></strong> instead of <code>\"bb\"</code>. What makes this nasty is that it still returns <code>\"bab\"</code> for <code>\"babad\"</code>, so a test suite built only around odd-length answers passes clean while the code is broken." },
+    { case: "Why expand returns right - left - 1 and not right - left + 1", handling: "The <code>while</code> loop only stops <em>after</em> stepping one position too far on each side, so at exit <code>left</code> sits one before the palindrome and <code>right</code> one after it. The inclusive span is <code>(right - 1) - (left + 1) + 1 = right - left - 1</code>. The same formula also handles an immediate mismatch correctly: <code>expand(\"cbbd\", 0, 1)</code> never enters the loop, leaves <code>left = 0, right = 1</code>, and returns <code>1 - 0 - 1 = 0</code> &mdash; a genuine \"nothing here\", not a spurious 1." },
+    { case: "Recovering the start with i - (len - 1) / 2", handling: "One formula must invert both parities, and Java's integer division is what makes that work. For an odd palindrome of length <code>len</code> centred on <code>i</code>, the start is <code>i - (len-1)/2</code> exactly. For an even one centred in the gap <code>(i, i+1)</code>, the start is <code>i - (len/2 - 1)</code>, and since <code>len-1</code> is odd, <code>(len-1)/2</code> truncates to precisely <code>len/2 - 1</code>. The tempting <code>i - len/2</code> is right for odd lengths but off by one for even ones: on <code>\"cbbd\"</code> it yields start 0 and returns <code>\"cb\"</code>, and on <code>\"forgeeksskeegfor\"</code> it returns <code>\"rgeeksskee\"</code> instead of <code>\"geeksskeeg\"</code>." },
+    { case: "Several substrings tie for longest", handling: "The update is guarded by strict <code>len &gt; bestLength</code>, so the first longest one found survives. On <code>\"babad\"</code>, centre i=1 records <code>\"bab\"</code> with length 3, and centre i=2 also produces length 3 (that is <code>\"aba\"</code>) but <code>3 &gt; 3</code> is false, so nothing changes. Both are valid answers; the point is that the code is deterministic about which it returns." }
+  ],
+  keyInsight: "Every palindrome is pinned down by its centre, and a string of length n has only <strong>2n-1</strong> possible centres: n single characters for odd lengths, plus the n-1 seams between adjacent characters for even lengths. So rather than asking \"is s[i..j] a palindrome?\" for every one of the O(n&sup2;) index pairs and paying O(n) to verify each, you can stand on each centre and push outward, discovering the longest palindrome around it in a single walk. That turns the whole search into O(n&sup2;) time with no table and no memo &mdash; just two indices sliding apart. The only thing you have to consciously remember is that the even-length centres exist at all.",
+  bruteForce: {
+    approach: "Generate all O(n&sup2;) substrings and check each one character-by-character against its reverse, keeping the longest that passes. This re-verifies the same shared cores over and over: confirming <code>s[2..9]</code> is a palindrome already proved <code>s[3..8]</code> is one, and that work is thrown away.",
+    complexity: "O(n&sup3;) time, O(1) extra space. The classic dynamic-programming fix builds a table with <code>isPal[i][j] = (s[i] == s[j]) &amp;&amp; isPal[i+1][j-1]</code>, reaching O(n&sup2;) time &mdash; but at O(n&sup2;) space. Centre expansion matches that running time while storing nothing but two indices and the best answer so far, because expanding outward reuses the shorter palindrome implicitly instead of recording it."
+  },
+  approach: "Loop over every index <code>i</code> and treat it as a centre twice: <code>expand(s, i, i)</code> grows an odd-length palindrome outward from the character itself, and <code>expand(s, i, i + 1)</code> grows an even-length one outward from the seam to its right. Together these two calls over all <code>i</code> cover all 2n-1 centres, and since every palindrome has exactly one centre, none can be missed. <code>expand</code> walks <code>left</code> down and <code>right</code> up while both stay in bounds and the characters match, then returns <code>right - left - 1</code> &mdash; a minus rather than a plus, because the loop always overshoots by one on each side before stopping. The invariant maintained across the outer loop is that <code>bestStart</code> and <code>bestLength</code> always describe a longest palindrome among all centres examined so far, and it is preserved by updating both together whenever a strictly longer one appears. Because <code>expand</code> reports only a length, the start is reconstructed as <code>bestStart = i - (len - 1) / 2</code>, whose integer division happens to invert both the odd and the even centre positions. After the last centre, <code>s.substring(bestStart, bestStart + bestLength)</code> is a longest palindromic substring.",
+  complexity: {
+    time: "O(n&sup2;)",
+    space: "O(1)",
+    explanation: "There are 2n-1 centres and each expansion walks at most n/2 steps in each direction, so the total work is bounded by O(n&sup2;) &mdash; and it is genuinely quadratic only for highly repetitive strings like \"aaaa...\". Aside from the returned substring, the algorithm stores four integers, so extra space is constant; no O(n&sup2;) palindrome table is ever allocated."
+  },
+  panels: [
+    { id: "str", type: "array", label: "the string — matched boxes are the palindrome found at this centre" },
+    { id: "best", type: "map", label: "best-so-far" }
+  ],
+  steps: [
+    { description: "s = \"cbbd\". bestStart = 0 and bestLength = 0 — deliberately an empty answer, so that literally any palindrome found beats it. The plan is to visit each of the 4 characters as a centre, trying both an odd expansion and an even one.",
+      panels: {
+        str: { values: ["c","b","b","d"] },
+        best: { entries: [{key:"bestStart", value:"0"},{key:"bestLength", value:"0"},{key:"best substring", value:"(empty)"}] } } },
+    { description: "Centre i=0. Odd: expand(0,0) matches 'c' with itself, then steps to left=-1 which fails the bounds check, so it exits at left=-1, right=1 and reports 1 - (-1) - 1 = 1. Even: expand(0,1) compares 'c' against 'b', mismatches on the very first test, exits unchanged at left=0, right=1 and reports 1 - 0 - 1 = 0. len = max(1,0) = 1, which beats 0, so bestLength = 1 and bestStart = 0 - (1-1)/2 = 0. Best is now \"c\".",
+      panels: {
+        str: { values: ["c","b","b","d"], matched: [0], pointers: [{index:0, label:"centre i=0"}] },
+        best: { entries: [{key:"bestStart", value:"0"},{key:"bestLength", value:"1", matched:true},{key:"best substring", value:"c", matched:true}] } } },
+    { description: "Centre i=1, odd half first. expand(1,1) matches 'b' with itself, then widens to left=0, right=2 and compares 'c' against 'b' — mismatch. It exits at left=0, right=2 and reports 2 - 0 - 1 = 1. So the longest odd palindrome centred on this 'b' is just \"b\".",
+      panels: {
+        str: { values: ["c","b","b","d"], matched: [1], pointers: [{index:0, label:"L stops"},{index:1, label:"centre i=1"},{index:2, label:"R stops"}] },
+        best: { entries: [{key:"bestStart", value:"0"},{key:"bestLength", value:"1"},{key:"best substring", value:"c"}] } } },
+    { description: "Centre i=1, even half — this is the one that matters. expand(1,2) compares s[1]='b' with s[2]='b': a match, so the pair itself is a palindrome and the pointers widen to left=0, right=3. There 'c' meets 'd' and the loop stops, having overshot by one on each side, so the length is 3 - 0 - 1 = 2. Since 2 > 1, bestLength = 2 and bestStart = 1 - (2-1)/2 = 1 - 0 = 1. Best is now \"bb\" — a palindrome no odd centre could ever have produced.",
+      panels: {
+        str: { values: ["c","b","b","d"], matched: [1,2], pointers: [{index:1, label:"L"},{index:2, label:"R"}] },
+        best: { entries: [{key:"bestStart", value:"1", matched:true},{key:"bestLength", value:"2", matched:true},{key:"best substring", value:"bb", matched:true}] } } },
+    { description: "Centre i=2. Odd: expand(2,2) matches the second 'b' with itself, widens to left=1, right=3, compares 'b' against 'd' and stops, reporting 3 - 1 - 1 = 1. Even: expand(2,3) compares 'b' against 'd' and mismatches immediately, reporting 3 - 2 - 1 = 0. len = 1, and 1 > 2 is false, so nothing is recorded — \"bb\" survives.",
+      panels: {
+        str: { values: ["c","b","b","d"], matched: [2], pointers: [{index:2, label:"centre i=2"}] },
+        best: { entries: [{key:"bestStart", value:"1"},{key:"bestLength", value:"2"},{key:"best substring", value:"bb"}] } } },
+    { description: "Centre i=3, the last one. Odd: expand(3,3) matches 'd' with itself, widens to left=2, right=4, and right=4 fails the s.length() bound, so it exits reporting 4 - 2 - 1 = 1. Even: expand(3,4) starts already out of bounds, never enters the loop, and reports 4 - 3 - 1 = 0. Again len = 1, not greater than 2, so nothing changes.",
+      panels: {
+        str: { values: ["c","b","b","d"], matched: [3], pointers: [{index:3, label:"centre i=3"}] },
+        best: { entries: [{key:"bestStart", value:"1"},{key:"bestLength", value:"2"},{key:"best substring", value:"bb"}] } } },
+    { description: "Every index has been used as a centre — 8 expand calls, covering the 2n-1 = 7 real centres (4 characters and 3 seams), with the eighth call falling off the right end and returning 0. The answer is rebuilt from the two saved integers: s.substring(bestStart, bestStart + bestLength) = s.substring(1, 3). longestPalindrome(\"cbbd\") returns \"bb\".",
+      panels: {
+        str: { values: ["c","b","b","d"], matched: [1,2] },
+        best: { entries: [{key:"bestStart", value:"1"},{key:"bestLength", value:"2"},{key:"answer", value:"bb", matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

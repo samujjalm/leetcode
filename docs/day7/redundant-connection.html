@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>91. Redundant Connection — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "91. Redundant Connection",
+  category: "Graphs",
+  difficulty: "Medium",
+  statement: "You are given an undirected graph that started life as a tree with <code>n</code> nodes labelled 1..n, then had exactly one extra edge added. Return the edge that can be deleted so the graph is a tree again; if several answers exist, return the one that appears <em>last</em> in the input. In other words, exactly one cycle exists, every edge on that cycle is a valid answer, and the tie-break asks for the latest one in <code>edges</code> order.",
+  constraints: [
+    "n == edges.length, and 3 &le; n &le; 1000",
+    "edges[i] = [a<sub>i</sub>, b<sub>i</sub>] with 1 &le; a<sub>i</sub> &lt; b<sub>i</sub> &le; n",
+    "No repeated edges; the graph is connected and has exactly one cycle"
+  ],
+  examples: [
+    { input: "edges = [[1,2],[1,3],[2,3]]", output: "[2,3]", note: "the three edges form one triangle, so any of them could be removed — the rule says take the last one listed" },
+    { input: "edges = [[1,2],[2,3],[3,4],[1,4],[1,5]]", output: "[1,4]", note: "the cycle is 1-2-3-4-1; [1,4] is the last of those four in the input, and the pendant edge [1,5] is not on the cycle at all" },
+    { input: "edges = [[1,2],[1,3],[2,3],[3,4]]", output: "[2,3]", note: "the cycle closes at [2,3]; edges after it are plain tree edges and cannot be the answer" }
+  ],
+  edgeCases: [
+    { case: "Returning the first edge of the cycle instead of the edge that CLOSES it", handling: "This is the trap. In <code>[[1,2],[2,3],[3,4],[1,4],[1,5]]</code> all four of <code>[1,2] [2,3] [3,4] [1,4]</code> sit on the cycle and removing any one leaves a tree — so \"find a cycle edge\" is not enough. The problem wants the last one in input order, and union-find hands it over for free: because edges are unioned in input order, the <em>first</em> edge whose two endpoints already share a root is exactly the last cycle edge to arrive. Returning <code>[1,2]</code> because it is on the cycle is a wrong answer, not a stylistic difference." },
+    { case: "Nodes are 1-indexed, so the parent array is <code>edges.length + 1</code>", handling: "For a tree-plus-one-edge, the number of edges equals the number of nodes, so <code>edges.length + 1</code> gives valid indices 0..n and slot 0 is simply never used. Sizing it <code>edges.length</code> would throw <code>ArrayIndexOutOfBoundsException</code> the first time the highest-numbered node appears." },
+    { case: "Union must attach root to root, not node to node", handling: "The line is <code>parent[rootA] = rootB</code>, not <code>parent[edge[0]] = edge[1]</code>. Attaching the raw endpoint would silently orphan everything already hanging under its root, so two nodes that really are connected would later report different roots and a tree edge would be misreported as the redundant one." },
+    { case: "<code>find</code> mutates the array while it searches", handling: "Path compression (<code>parent[node] = parent[parent[node]]</code>) rewires pointers on the way up, so a snapshot of <code>parent[]</code> can change even on an iteration where no union happens. In the second example, <code>find(1)</code> alone turns <code>[0,2,3,4,4,5]</code> into <code>[0,3,3,4,4,5]</code>. Roots are unaffected, so correctness holds — but do not read <code>parent[]</code> as a record of the input edges." },
+    { case: "Edges after the answer are never examined", handling: "The method returns the instant a cycle-closing edge is found, so <code>[1,5]</code> in the second example is never processed. That is safe rather than lazy: once the cycle closes, every edge of the cycle has already been seen, so nothing later could be a better (later) answer." }
+  ],
+  keyInsight: "Union-find answers one question — \"are these two nodes already in the same component?\" — and that question is precisely what distinguishes a tree edge from the edge that creates the cycle. Scan the edges in the order given and keep merging components; a tree edge always joins two different components, while the redundant edge is the one whose endpoints are already linked. The second half of the insight is about the tie-break: since we merge in input order, the first edge to fail the \"different components\" test is necessarily the latest-arriving edge of the cycle, so no extra bookkeeping is needed to satisfy \"return the last one\". One left-to-right pass therefore answers both halves of the problem at once.",
+  bruteForce: {
+    approach: "Walk the edge list from the back. For each candidate, delete it and run a DFS or BFS over the remaining n-1 edges to test whether they still connect all n nodes without a cycle; the first candidate that passes is the answer.",
+    complexity: "O(n&sup2;) — up to n candidate deletions, each needing a full O(n) traversal, and the whole graph must be rebuilt or re-scanned for every trial."
+  },
+  approach: "Create a <code>parent[]</code> array of size <code>edges.length + 1</code> with every node its own root, then process the edges strictly in input order. For each edge, resolve both endpoints to their component roots with <code>find</code>; if the roots differ, this edge genuinely joins two pieces, so union them with <code>parent[rootA] = rootB</code> and move on. If the roots are equal, the two endpoints were already reachable from each other, so adding this edge would close a cycle — and it is the answer, returned immediately. The invariant that makes it work is that after processing the first <em>k</em> edges, two nodes share a root exactly when a path between them exists using only those <em>k</em> edges, which is what makes \"already connected\" mean \"redundant\". Path compression inside <code>find</code> flattens the tree as it climbs, keeping every lookup effectively constant time.",
+  complexity: {
+    time: "O(n &middot; &alpha;(n)) &asymp; O(n)",
+    space: "O(n)",
+    explanation: "One pass over the n edges, each doing two <code>find</code> calls; with path compression the inverse-Ackermann factor &alpha;(n) is under 5 for any realistic n, so this is linear in practice. Space is just the parent array."
+  },
+  panels: [
+    { id: "graph", type: "graph", label: "the graph — a solid highlighted edge has already been unioned into the forest" },
+    { id: "parent", type: "array", label: "parent[] — the box in position i holds parent[i]; position 0 is unused because nodes are 1-indexed" }
+  ],
+  steps: [
+    { description: "edges = [[1,2],[1,3],[2,3]] — a triangle, so exactly one edge is redundant. Every node starts as its own root: parent[i] = i, giving parent = [0,1,2,3]. Slot 0 exists only so that node indices line up.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:62,y:0},{id:2,val:2,x:0,y:66},{id:3,val:3,x:124,y:66}], edges:[{from:1,to:2},{from:1,to:3},{from:2,to:3}] } },
+        parent: { values:[0,1,2,3], pointers:[{index:0,label:"unused"}] } } },
+    { description: "Edge [1,2]: find(1) = 1 and find(2) = 2 — different roots, so this edge joins two separate components and is a genuine tree edge. Union them root-to-root: parent[1] = 2.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:62,y:0},{id:2,val:2,x:0,y:66},{id:3,val:3,x:124,y:66}], edges:[{from:1,to:2,active:true},{from:1,to:3},{from:2,to:3}] }, highlight:[1,2] },
+        parent: { values:[0,2,2,3], highlight:[1], pointers:[{index:1,label:"parent[1]=2"}] } } },
+    { description: "Edge [1,3]: find(1) now climbs 1 → 2 and returns root 2; find(3) = 3. Still different, so union again with parent[2] = 3. Nodes 1, 2 and 3 are one component rooted at 3.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:62,y:0},{id:2,val:2,x:0,y:66},{id:3,val:3,x:124,y:66}], edges:[{from:1,to:2,active:true},{from:1,to:3,active:true},{from:2,to:3}] }, highlight:[1,2,3] },
+        parent: { values:[0,2,3,3], highlight:[2], pointers:[{index:2,label:"parent[2]=3"}] } } },
+    { description: "Edge [2,3]: find(2) climbs 2 → 3 and returns 3; find(3) = 3 as well. Same root — nodes 2 and 3 were already connected without this edge, so [2,3] is what closes the cycle. Return it on the spot.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:62,y:0},{id:2,val:2,x:0,y:66},{id:3,val:3,x:124,y:66}], edges:[{from:1,to:2,active:true},{from:1,to:3,active:true},{from:2,to:3,active:true}] }, matched:[2,3], pointers:[{index:2,label:"root 3"},{index:3,label:"root 3"}] },
+        parent: { values:[0,2,3,3], matched:[2,3] } } },
+    { description: "Answer for the triangle: [2,3]. All three edges lie on the cycle and deleting any one leaves a tree — but processing in input order means the first edge to fail the 'different roots' test is automatically the last cycle edge listed, which is exactly the tie-break the problem asks for.",
+      panels: {
+        graph: { tree: { nodes:[{id:1,val:1,x:62,y:0},{id:2,val:2,x:0,y:66},{id:3,val:3,x:124,y:66}], edges:[{from:1,to:2,active:true},{from:1,to:3,active:true},{from:2,to:3,active:true}] }, matched:[2,3] },
+        parent: { values:[0,2,3,3], matched:[2,3] } } },
+    { description: "Second example: edges = [[1,2],[2,3],[3,4],[1,4],[1,5]]. Now the cycle is the square 1-2-3-4-1 and the edge [1,5] just hangs off it. Fresh parent = [0,1,2,3,4,5].",
+      panels: {
+        graph: { tree: { nodes:[{id:5,val:5,x:0,y:33},{id:1,val:1,x:100,y:0},{id:2,val:2,x:200,y:0},{id:4,val:4,x:100,y:66},{id:3,val:3,x:200,y:66}], edges:[{from:1,to:2},{from:2,to:3},{from:3,to:4},{from:1,to:4},{from:1,to:5}] } },
+        parent: { values:[0,1,2,3,4,5], pointers:[{index:0,label:"unused"}] } } },
+    { description: "The first three edges each join separate pieces: [1,2] sets parent[1]=2, [2,3] sets parent[2]=3, [3,4] sets parent[3]=4. parent is now [0,2,3,4,4,5] and nodes 1..4 form one chain rooted at 4.",
+      panels: {
+        graph: { tree: { nodes:[{id:5,val:5,x:0,y:33},{id:1,val:1,x:100,y:0},{id:2,val:2,x:200,y:0},{id:4,val:4,x:100,y:66},{id:3,val:3,x:200,y:66}], edges:[{from:1,to:2,active:true},{from:2,to:3,active:true},{from:3,to:4,active:true},{from:1,to:4},{from:1,to:5}] }, highlight:[1,2,3,4] },
+        parent: { values:[0,2,3,4,4,5], highlight:[1,2,3], pointers:[{index:4,label:"root"}] } } },
+    { description: "Edge [1,4]: find(1) starts at 1, rewires parent[1] from 2 to its grandparent 3 and hops there, rewires parent[3] to its grandparent 4 and hops there, then stops — returning root 4 and leaving parent = [0,3,3,4,4,5]. find(4) = 4 too, so [1,4] closes the square and is returned; [1,5] is never even looked at. Answer: [1,4].",
+      panels: {
+        graph: { tree: { nodes:[{id:5,val:5,x:0,y:33},{id:1,val:1,x:100,y:0},{id:2,val:2,x:200,y:0},{id:4,val:4,x:100,y:66},{id:3,val:3,x:200,y:66}], edges:[{from:1,to:2,active:true},{from:2,to:3,active:true},{from:3,to:4,active:true},{from:1,to:4,active:true},{from:1,to:5}] }, matched:[1,4], pointers:[{index:1,label:"root 4"},{index:4,label:"root 4"}] },
+        parent: { values:[0,3,3,4,4,5], matched:[1,4] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

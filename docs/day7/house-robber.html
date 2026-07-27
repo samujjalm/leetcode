@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>101. House Robber — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "101. House Robber",
+  category: "1-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Houses sit in a straight row and house <code>i</code> holds <code>nums[i]</code> money. Adjacent houses share a burglar alarm, so robbing two neighbours on the same night trips it &mdash; return the largest amount you can take without ever robbing two houses in a row. In other words, pick a subset of the array with no two chosen indices adjacent, and maximise its sum.",
+  constraints: [
+    "1 &le; nums.length &le; 100",
+    "0 &le; nums[i] &le; 400",
+    "This implementation also tolerates an empty array and returns 0"
+  ],
+  examples: [
+    { input: "nums = [1,2,3,1]", output: "4", note: "rob houses 0 and 2 for 1 + 3 = 4; the only other non-adjacent pair worth taking is house 1 plus house 3 for 2 + 1 = 3" },
+    { input: "nums = [2,7,9,3,1]", output: "12", note: "rob houses 0, 2 and 4 for 2 + 9 + 1 = 12, which beats 7 + 3 = 10 and beats 2 + 9 = 11" },
+    { input: "nums = [5]", output: "5", note: "one house has no neighbour to clash with, so take it" }
+  ],
+  edgeCases: [
+    { case: "Empty array", handling: "The <code>for</code> loop body never executes, so <code>twoBack</code> and <code>oneBack</code> stay at their initial 0 and the method returns 0. No length check is needed anywhere &mdash; the initialisation already encodes “nothing behind us is worth nothing”." },
+    { case: "Single house, e.g. [5]", handling: "One iteration runs with both rolling totals at 0: <code>current = max(0, 0 + 5) = 5</code>. Verified: <code>rob([5])</code> returns 5. The rob branch works because <code>twoBack = 0</code> correctly represents the empty prefix before the array starts." },
+    { case: "Exactly two houses, e.g. [2,1]", handling: "The answer must be the larger of the two. At index 1 the code computes <code>max(oneBack, twoBack + 1) = max(2, 0 + 1) = 2</code> &mdash; <code>twoBack</code> is still 0 there, which is precisely what prevents house 0 and house 1 from being added together. Verified: returns 2." },
+    { case: "Swapping the two rolling variables in the wrong order (the real trap)", handling: "The order <code>twoBack = oneBack; oneBack = current;</code> is load-bearing. Writing <code>oneBack = current; twoBack = oneBack;</code> instead leaves <em>both</em> variables equal to <code>current</code>, so <code>twoBack</code> stops lagging one house behind and the “rob” branch silently allows adjacent houses. The buggy version degenerates into summing the whole array: running it gives <strong>7</strong> on <code>[1,2,3,1]</code> instead of 4, and <strong>22</strong> on <code>[2,7,9,3,1]</code> instead of 12. It still returns the right answer for one-element inputs, so a thin test suite will not catch it." },
+    { case: "Grabbing the biggest house first (greedy) is wrong", handling: "On <code>[2,3,2]</code> a greedy “take the largest, then the largest still legal” takes 3 and thereby blocks both 2s, ending at 3. The real answer is 4 (houses 0 and 2), and <code>rob([2,3,2])</code> does return 4. A local choice cannot see that giving up one large house unlocks two smaller ones, which is exactly why this needs DP rather than a sort." }
+  ],
+  keyInsight: "Standing at house <code>i</code>, you never need to know <em>which</em> houses were robbed earlier &mdash; only the best total achievable through house <code>i-1</code> and the best through house <code>i-2</code>. Those two numbers fully summarise the past, because the only rule is “no two adjacent” and adjacency reaches back exactly one house. That collapses a search over 2<sup>n</sup> subsets into a single left-to-right scan. And since each step consults only two earlier answers, the whole DP table shrinks from an array to a pair of integers.",
+  bruteForce: {
+    approach: "Recurse from index 0 with two branches at every house &mdash; skip it and move to <code>i+1</code>, or rob it and jump to <code>i+2</code> &mdash; returning the larger of the two. It is correct, but the two branches overlap heavily: the subproblem “best from index 5 onward” gets recomputed once for every distinct way of reaching index 5.",
+    complexity: "O(2<sup>n</sup>) time, O(n) recursion depth. Memoising on the index fixes the blow-up and makes it O(n) time / O(n) space; noticing that a memo cell only ever reads the next two cells reduces that to the two rolling variables used here, for O(1) space."
+  },
+  approach: "Define <code>best(i)</code> as the maximum loot obtainable from houses 0..i. At house <code>i</code> there are exactly two options: skip it, keeping <code>best(i-1)</code>, or rob it, which forbids house <code>i-1</code> and therefore yields <code>best(i-2) + nums[i]</code>. That gives the recurrence <strong><code>best(i) = max(best(i-1), best(i-2) + nums[i])</code></strong>, with <code>best(-1) = best(-2) = 0</code>. Because the recurrence reaches back at most two positions, the full array is unnecessary: <code>oneBack</code> holds <code>best(i-1)</code> and <code>twoBack</code> holds <code>best(i-2)</code>. The loop invariant is that immediately before processing index <code>i</code>, <code>oneBack = best(i-1)</code> and <code>twoBack = best(i-2)</code>; the two assignments <code>twoBack = oneBack; oneBack = current;</code> restore that invariant for <code>i+1</code>, and doing them in the other order destroys it. When the loop ends, <code>oneBack</code> is <code>best(n-1)</code>, the answer.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Each house is visited exactly once and does a constant amount of arithmetic. Only two integers are kept regardless of input size &mdash; no DP array, no recursion stack."
+  },
+  panels: [
+    { id: "houses", type: "bars", label: "house values — the bar under the pointer is the house being decided" },
+    { id: "vars", type: "map", label: "rolling totals after this iteration" }
+  ],
+  steps: [
+    { description: "nums = [2,7,9,3,1]. Two rolling totals carry the whole DP: twoBack is the best loot through house i-2, oneBack the best through house i-1. Before the first house there is nothing behind us, so both start at 0.",
+      panels: {
+        houses: { values: [2,7,9,3,1] },
+        vars: { entries: [{key:"twoBack", value:"0"},{key:"oneBack", value:"0"},{key:"best plan", value:"rob nothing"}] } } },
+    { description: "i=0, value 2. Skip it and you keep oneBack = 0; rob it and you get twoBack + 2 = 0 + 2 = 2. current = max(0, 2) = 2. Now slide the window: twoBack takes the OLD oneBack (0), then oneBack takes current (2).",
+      panels: {
+        houses: { values: [2,7,9,3,1], highlight: [0], pointers: [{index:0, label:"i"}] },
+        vars: { entries: [{key:"twoBack", value:"0"},{key:"oneBack", value:"2", matched:true},{key:"best plan", value:"house 0"}] } } },
+    { description: "i=1, value 7. Skip = oneBack = 2; rob = twoBack + 7 = 0 + 7 = 7. twoBack is still 0 here, and that is exactly what forbids taking house 0 and house 1 together. current = max(2, 7) = 7. Slide: twoBack = 2, oneBack = 7.",
+      panels: {
+        houses: { values: [2,7,9,3,1], highlight: [1], pointers: [{index:1, label:"i"}] },
+        vars: { entries: [{key:"twoBack", value:"2"},{key:"oneBack", value:"7", matched:true},{key:"best plan", value:"house 1"}] } } },
+    { description: "i=2, value 9. Skip = 7; rob = twoBack + 9 = 2 + 9 = 11. current = 11, so robbing house 2 on top of the best through house 0 beats keeping the lone 7. Slide: twoBack = 7, oneBack = 11.",
+      panels: {
+        houses: { values: [2,7,9,3,1], highlight: [2], pointers: [{index:2, label:"i"}] },
+        vars: { entries: [{key:"twoBack", value:"7"},{key:"oneBack", value:"11", matched:true},{key:"best plan", value:"houses 0 + 2"}] } } },
+    { description: "i=3, value 3. Skip = 11; rob = twoBack + 3 = 7 + 3 = 10. current = max(11, 10) = 11 — house 3 is not worth giving up house 2. Slide: twoBack = 11, oneBack = 11. Both being equal is perfectly legal: the best through house 2 and the best through house 3 genuinely coincide.",
+      panels: {
+        houses: { values: [2,7,9,3,1], highlight: [3], pointers: [{index:3, label:"i"}] },
+        vars: { entries: [{key:"twoBack", value:"11"},{key:"oneBack", value:"11", matched:true},{key:"best plan", value:"houses 0 + 2 (house 3 skipped)"}] } } },
+    { description: "i=4, value 1. Skip = 11; rob = twoBack + 1 = 11 + 1 = 12. current = 12 — even a house worth 1 pays, because twoBack (11) already contains houses 0 and 2 and house 3 was skipped anyway. Slide: twoBack = 11, oneBack = 12.",
+      panels: {
+        houses: { values: [2,7,9,3,1], highlight: [4], pointers: [{index:4, label:"i"}] },
+        vars: { entries: [{key:"twoBack", value:"11"},{key:"oneBack", value:"12", matched:true},{key:"best plan", value:"houses 0 + 2 + 4"}] } } },
+    { description: "The loop is finished, so oneBack now holds best(4) — the best over the whole row. It corresponds to robbing houses 0, 2 and 4: 2 + 9 + 1 = 12, with no two chosen houses adjacent. rob([2,7,9,3,1]) returns 12.",
+      panels: {
+        houses: { values: [2,7,9,3,1], matched: [0,2,4] },
+        vars: { entries: [{key:"twoBack", value:"11"},{key:"oneBack", value:"12", matched:true},{key:"answer", value:"12", matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

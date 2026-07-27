@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>98. Cheapest Flights Within K Stops — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "98. Cheapest Flights Within K Stops",
+  category: "Advanced Graphs",
+  difficulty: "Medium",
+  statement: "There are <code>n</code> cities connected by one-way flights given as <code>[from, to, price]</code>. Find the cheapest total price to travel from <code>src</code> to <code>dst</code> using at most <code>k</code> intermediate stops, or <code>-1</code> if no such itinerary exists. In other words, you are minimising price subject to a hard budget on the number of <em>flights</em> &mdash; at most <code>k + 1</code> of them &mdash; and the two objectives can genuinely disagree.",
+  constraints: [
+    "1 &le; n &le; 100, 0 &le; flights.length &le; n * (n - 1)",
+    "0 &le; src, dst &lt; n and src != dst",
+    "1 &le; price &le; 10000",
+    "0 &le; k &lt; n",
+    "No duplicate flights between the same ordered pair of cities"
+  ],
+  examples: [
+    { input: "n = 4, flights = [[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]], src = 0, dst = 3, k = 1", output: "700", note: "k = 1 permits at most 2 flights, so only 0→1→3 = 700 qualifies; the cheaper 0→1→2→3 = 400 needs 3 flights (2 stops)" },
+    { input: "n = 3, flights = [[0,1,100],[1,2,100],[0,2,500]], src = 0, dst = 2, k = 1", output: "200", note: "two flights are allowed, so the connecting route 0→1→2 = 200 beats the 500 direct" },
+    { input: "n = 3, flights = [[0,1,100],[1,2,100],[0,2,500]], src = 0, dst = 2, k = 0", output: "500", note: "same graph, zero stops allowed — the 200 route is now illegal and the answer jumps to the 500 nonstop. This single example is why Dijkstra cannot be used here" },
+    { input: "n = 2, flights = [], src = 0, dst = 1, k = 0", output: "-1", note: "cost[1] never leaves Integer.MAX_VALUE, and the final ternary maps that sentinel to -1" }
+  ],
+  edgeCases: [
+    { case: "Destination unreachable within the budget", handling: "<code>cost[dst]</code> is still <code>Integer.MAX_VALUE</code> when the rounds finish, and the closing <code>cost[dst] == Integer.MAX_VALUE ? -1 : cost[dst]</code> converts that sentinel into <code>-1</code> rather than returning a meaningless huge number." },
+    { case: "Integer overflow from the MAX_VALUE sentinel", handling: "<code>cost[f[0]] + f[2]</code> would overflow to a large negative if the source city were still unreached, and that negative would look like a fantastic bargain. The guard <code>if (cost[f[0]] == Integer.MAX_VALUE) continue;</code> is what prevents it &mdash; it is a correctness check, not just an optimisation." },
+    { case: "Relaxing in place instead of into a clone — the real trap", handling: "<code>int[] next = cost.clone()</code> makes every relaxation in a round read from the <em>previous</em> round's snapshot, so a round can extend a path by exactly one flight. Drop the clone and the flights array is scanned in order against a mutating array: on <code>n = 3</code> with <code>k = 0</code>, round 0 alone chains 0→1 then immediately 1→2 and returns <strong>200 using two flights</strong>, when the only legal answer is the 500 nonstop. On the 4-city example with <code>k = 1</code> it returns 400 via a three-flight route. It is a silent wrong answer, not a crash." },
+    { case: "A cycle in the flight graph, e.g. 2→0 here", handling: "Ordinary Bellman-Ford has to worry about negative cycles, but the bounded loop makes cycles harmless regardless: exactly <code>k + 1</code> rounds run, so no path longer than <code>k + 1</code> flights can ever be formed and a cycle simply produces candidates that are never cheaper. The 2→0 edge in the walkthrough relaxes nothing at all." },
+    { case: "k = 0", handling: "The loop condition is <code>round &lt;= k</code>, so a single round still runs and only direct <code>src → dst</code> flights are considered. Writing <code>round &lt; k</code> would run zero rounds and return -1 for every k = 0 query &mdash; the off-by-one that this problem punishes hardest." }
+  ],
+  keyInsight: "Dijkstra is the wrong tool here even though this is a shortest-path problem with non-negative weights, and understanding why is the whole exercise. Dijkstra <em>settles</em> a city the first time it pops as cheapest and never revisits it, which is only valid when a cheaper prefix is always the better prefix &mdash; but here reaching a city cheaply may cost extra hops, and hops are a separate, hard-limited resource. So instead of organising the search by price, organise it by <strong>hop count</strong>: round <em>i</em> computes the cheapest way to reach every city using at most <em>i + 1</em> flights. That is exactly Bellman-Ford, and simply stopping after <code>k + 1</code> rounds enforces the stop limit for free &mdash; the constraint stops being an awkward side condition and becomes the loop bound itself.",
+  bruteForce: {
+    approach: "DFS every itinerary out of <code>src</code>, carrying the running price and the number of flights used, abandoning a branch once it exceeds <code>k + 1</code> flights, and keeping the cheapest arrival at <code>dst</code>.",
+    complexity: "O(n<sup>k+1</sup>) &mdash; every city can branch to nearly every other at each of the k+1 levels. Memoising on city alone is wrong (the same city is worth different amounts depending on hops remaining), so you would need a <code>(city, hopsLeft)</code> table &mdash; at which point you have re-derived the DP below, just top-down."
+  },
+  approach: "Keep an array <code>cost[]</code> where, after round <em>i</em>, <code>cost[c]</code> is the cheapest price to reach city <em>c</em> using at most <em>i + 1</em> flights; seed it with <code>cost[src] = 0</code> and everything else at <code>Integer.MAX_VALUE</code>. Each round clones that array into <code>next</code> and relaxes every flight <em>reading from the clone's source values in <code>cost</code> but writing into <code>next</code></em>, which is what guarantees each round adds exactly one flight to any path. That snapshot is the entire correctness argument: if relaxations were written back into the same array, a single pass over the flight list could chain several flights together depending on the order the flights happen to appear, blowing straight through the hop budget. Because the invariant is stated as \"at most <em>i + 1</em> flights\", running the loop for <code>round = 0 .. k</code> inclusive gives exactly the set of itineraries with at most <code>k + 1</code> flights, i.e. at most <code>k</code> intermediate stops. No priority queue, no visited set, no settling &mdash; a city's value is free to improve in any later round, which is precisely the freedom Dijkstra gives up.",
+  complexity: {
+    time: "O(k &middot; E)",
+    space: "O(n)",
+    explanation: "There are k + 1 rounds and each scans all E flights once, doing O(1) work per flight. Space is two arrays of n integers (the live one and the per-round clone), independent of the number of flights."
+  },
+  panels: [
+    { id: "graph", type: "graph", label: "flight network — arrows are one-way routes (prices listed below)" },
+    { id: "prices", type: "map", label: "flight prices" },
+    { id: "cost", type: "array", label: "cost[] — cheapest price to each city, indexed by city 0..n-1" }
+  ],
+  steps: [
+    { description: "n = 4, src = 0, dst = 3, k = 1 stop — so at most k + 1 = 2 flights. Initialise cost = [0, ∞, ∞, ∞]: city 0 is free to reach, everything else is Integer.MAX_VALUE. Note there are two ways to reach city 3: the direct-ish 1→3 for 600 and the cheaper 2→3 for 200.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:0,val:0,x:0,y:66},{id:1,val:1,x:96,y:0},{id:2,val:2,x:96,y:132},{id:3,val:3,x:200,y:66}], edges: [{from:0,to:1},{from:1,to:2},{from:2,to:0},{from:1,to:3},{from:2,to:3}] }, highlight:[0], pointers:[{index:0,label:"src"},{index:3,label:"dst"}] },
+        prices: { entries: [{key:"0→1",value:"100"},{key:"1→2",value:"100"},{key:"2→0",value:"100"},{key:"1→3",value:"600"},{key:"2→3",value:"200"}] },
+        cost: { values: [0,"∞","∞","∞"], matched:[0] } } },
+    { description: "Round 0 — itineraries of at most 1 flight. Clone cost into next, then scan the flight list. 0→1: cost[0] = 0 is known, so next[1] = 0 + 100 = 100. Every other flight departs from city 1 or 2, whose SNAPSHOT cost is still ∞, so the overflow guard skips all four of them.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:0,val:0,x:0,y:66},{id:1,val:1,x:96,y:0},{id:2,val:2,x:96,y:132},{id:3,val:3,x:200,y:66}], edges: [{from:0,to:1,active:true},{from:1,to:2},{from:2,to:0},{from:1,to:3},{from:2,to:3}] }, matched:[0], highlight:[1] },
+        prices: { entries: [{key:"0→1",value:"100",matched:true},{key:"1→2",value:"skipped, cost[1]=∞"},{key:"2→0",value:"skipped, cost[2]=∞"},{key:"1→3",value:"skipped, cost[1]=∞"},{key:"2→3",value:"skipped, cost[2]=∞"}] },
+        cost: { values: [0,100,"∞","∞"], matched:[0], highlight:[1] } } },
+    { description: "End of round 0: cost = [0, 100, ∞, ∞]. Read this as \"with one flight you can be in city 0 for free or city 1 for 100, and nowhere else\". City 3 is still unreachable — one flight is not enough.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:0,val:0,x:0,y:66},{id:1,val:1,x:96,y:0},{id:2,val:2,x:96,y:132},{id:3,val:3,x:200,y:66}], edges: [{from:0,to:1,active:true},{from:1,to:2},{from:2,to:0},{from:1,to:3},{from:2,to:3}] }, matched:[0,1] },
+        prices: { entries: [{key:"reachable in ≤1 flight",value:"cities 0, 1"}] },
+        cost: { values: [0,100,"∞","∞"], matched:[0,1] } } },
+    { description: "Round 1 — itineraries of at most 2 flights. Clone again: next = [0, 100, ∞, ∞]. Flight 0→1 offers 0 + 100 = 100, which is not better than the 100 already there, so nothing changes. Flight 1→2 offers 100 + 100 = 200 and next[2] drops from ∞ to 200.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:0,val:0,x:0,y:66},{id:1,val:1,x:96,y:0},{id:2,val:2,x:96,y:132},{id:3,val:3,x:200,y:66}], edges: [{from:0,to:1},{from:1,to:2,active:true},{from:2,to:0},{from:1,to:3},{from:2,to:3}] }, matched:[0,1], highlight:[2] },
+        prices: { entries: [{key:"0→1",value:"cand 100, no improvement"},{key:"1→2",value:"cand 200 → next[2] = 200",matched:true}] },
+        cost: { values: [0,100,200,"∞"], matched:[0,1], highlight:[2] } } },
+    { description: "Still round 1, and here is the crux. Flight 2→3 is SKIPPED, because the snapshot says cost[2] = ∞ — even though next[2] became 200 a moment ago. The snapshot is deliberately blind to same-round progress; reaching city 3 via city 2 would be a third flight, over budget. Flight 1→3 does fire: 100 + 600 = 700, so next[3] = 700. Flight 2→0 is skipped for the same snapshot reason.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:0,val:0,x:0,y:66},{id:1,val:1,x:96,y:0},{id:2,val:2,x:96,y:132},{id:3,val:3,x:200,y:66}], edges: [{from:0,to:1},{from:1,to:2},{from:2,to:0},{from:1,to:3,active:true},{from:2,to:3}] }, matched:[0,1,2], highlight:[3] },
+        prices: { entries: [{key:"2→0",value:"skipped — snapshot cost[2] = ∞"},{key:"1→3",value:"cand 700 → next[3] = 700",matched:true},{key:"2→3",value:"skipped — snapshot cost[2] = ∞"}] },
+        cost: { values: [0,100,200,700], matched:[0,1,2], highlight:[3] } } },
+    { description: "End of round 1: cost = [0, 100, 200, 700]. round is now 2, which exceeds k = 1, so the loop stops. cost[3] = 700 is not Integer.MAX_VALUE, so the answer is 700 — the itinerary 0→1→3, two flights, one stop.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:0,val:0,x:0,y:66},{id:1,val:1,x:96,y:0},{id:2,val:2,x:96,y:132},{id:3,val:3,x:200,y:66}], edges: [{from:0,to:1,active:true},{from:1,to:2},{from:2,to:0},{from:1,to:3,active:true},{from:2,to:3}] }, matched:[0,1,3], pointers:[{index:3,label:"700"}] },
+        prices: { entries: [{key:"chosen itinerary",value:"0→1→3 = 100 + 600 = 700",matched:true},{key:"illegal alternative",value:"0→1→2→3 = 400, but 3 flights"}] },
+        cost: { values: [0,100,200,700], matched:[0,1,2,3] } } },
+    { description: "What the clone buys, concretely. Delete `int[] next = cost.clone()` and relax in place: round 0 alone applies 0→1 (100), then reads that fresh 100 for 1→2 (200), then reads that fresh 200 for 2→3 (400) — cost = [0, 100, 200, 400] after ONE round, a three-flight route smuggled in under a one-flight budget. The buggy version returns 400 here. Whether it breaks at all depends on the order flights appear in the array, which is the worst kind of bug.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:0,val:0,x:0,y:66},{id:1,val:1,x:96,y:0},{id:2,val:2,x:96,y:132},{id:3,val:3,x:200,y:66}], edges: [{from:0,to:1,active:true},{from:1,to:2,active:true},{from:2,to:0},{from:1,to:3},{from:2,to:3,active:true}] }, highlight:[0,1,2,3] },
+        prices: { entries: [{key:"in-place round 0",value:"chains 0→1→2→3 in one pass"},{key:"result",value:"400 — WRONG, uses 2 stops"}] },
+        cost: { values: [0,100,200,400], highlight:[3] } } },
+    { description: "And why Dijkstra fails. Take n = 3 with flights [[0,1,100],[1,2,100],[0,2,500]], src = 0, dst = 2. With k = 1 both rounds run and the answer is 200 via 0→1→2. With k = 0 only round 0 runs: cost = [0, 100, 500], so the answer is 500 — the pricey nonstop — even though a 200 route plainly exists. Dijkstra would settle city 2 at 200 and never reconsider. Final verified answers: 700 for the 4-city case, 200 with k = 1 and 500 with k = 0 for the 3-city case.",
+      panels: {
+        graph: { directed: true, tree: { nodes: [{id:0,val:0,x:0,y:66},{id:1,val:1,x:96,y:0},{id:2,val:2,x:192,y:66}], edges: [{from:0,to:1,active:true},{from:1,to:2,active:true},{from:0,to:2}] }, matched:[0,2], pointers:[{index:2,label:"k=0 → 500"}] },
+        prices: { entries: [{key:"0→1",value:"100"},{key:"1→2",value:"100"},{key:"0→2",value:"500"},{key:"k = 1",value:"200 via 0→1→2",matched:true},{key:"k = 0",value:"500 via 0→2",matched:true}] },
+        cost: { values: [0,100,500], matched:[0], highlight:[2] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

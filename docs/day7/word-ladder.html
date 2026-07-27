@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>92. Word Ladder — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "92. Word Ladder",
+  category: "Graphs",
+  difficulty: "Hard",
+  statement: "Given <code>beginWord</code>, <code>endWord</code> and a dictionary <code>wordList</code>, change one letter at a time — every intermediate word must be in the dictionary — and return the number of words in the shortest such sequence, or 0 if none exists. In other words, treat every word as a node with an edge between any two words differing in exactly one letter, find the shortest path from <code>beginWord</code> to <code>endWord</code>, and report its <em>node</em> count rather than its edge count.",
+  constraints: [
+    "1 &le; beginWord.length &le; 10, and all words have the same length L",
+    "1 &le; wordList.length &le; 5000",
+    "All words consist of lowercase English letters; wordList contains no duplicates",
+    "beginWord != endWord, and beginWord need not be in wordList"
+  ],
+  examples: [
+    { input: "beginWord = \"hit\", endWord = \"cog\", wordList = [hot,dot,dog,lot,log,cog]", output: "5", note: "hit → hot → dot → dog → cog is four edits but five words, and no shorter chain exists" },
+    { input: "beginWord = \"hit\", endWord = \"cog\", wordList = [hot,dot,dog,lot,log]", output: "0", note: "\"cog\" is not in the dictionary, so it can never legally be reached — the guard catches this before any BFS runs" },
+    { input: "beginWord = \"a\", endWord = \"c\", wordList = [a,b,c]", output: "2", note: "with L = 1 every word is one edit from every other, so a → c is a direct hop: two words" }
+  ],
+  edgeCases: [
+    { case: "Removing a word on DEQUEUE instead of on ENQUEUE", handling: "This is the trap, and this exact input triggers it. At level 4 the queue holds <code>dog</code> and <code>log</code>, and <em>both</em> mutate to <code>cog</code>. Because <code>unused.remove(candidate)</code> is the enqueue test, <code>dog</code> claims <code>cog</code> and <code>log</code>'s attempt returns false, so the queue holds one <code>cog</code>. Deferring the removal until a word is polled would queue <code>cog</code> twice, and on a real dictionary every node gets re-queued once per in-edge — the queue blows up and each duplicate re-expands 26&middot;L candidates. The same thing happens one level earlier when <code>lot</code> tries to reach <code>dot</code>." },
+    { case: "endWord not in wordList", handling: "The <code>if (!unused.contains(endWord)) return 0;</code> guard runs before anything else. Strictly speaking the BFS would also reach 0 on its own — nothing is ever enqueued unless it was first removed from <code>unused</code>, so an absent <code>endWord</code> can never be polled — but the guard turns a full pointless traversal of the dictionary into an O(1) exit. It also closes the one hole the traversal could not: if <code>beginWord</code> equalled <code>endWord</code> and that word were not in the dictionary, the very first poll would match and wrongly return 1." },
+    { case: "beginWord not in wordList", handling: "<code>unused.remove(beginWord)</code> is called unconditionally and simply returns false when the word was never there. Its real job is the opposite case: if <code>beginWord</code> IS in the dictionary, removing it up front stops a later word from mutating back to the start and re-queueing it." },
+    { case: "The answer counts words, not edits", handling: "<code>length</code> starts at 1 (beginWord is word number one) and <code>length++</code> sits <em>after</em> the inner level loop, so it advances exactly once per BFS layer. Pairing that with an endWord check on POLL rather than on enqueue is what makes the count come out right — hit→hot→dot→dog→cog is 4 edits but returns 5. Starting at 0, or incrementing inside the level loop, is the most common silent off-by-one here." },
+    { case: "No path at all (disconnected dictionary)", handling: "Each level drains the queue and enqueues nothing, the <code>while</code> loop exits, and control falls through to <code>return 0</code>. <code>length</code> keeps incrementing past the last real level but is never read again, so the stale value is harmless." }
+  ],
+  keyInsight: "The graph in this problem is never handed to you, and building it explicitly by comparing all pairs of words is what makes naive solutions slow. The trick is that a word's neighbours can be <em>manufactured</em>: hold every position in turn and try all 26 letters, giving 26&middot;L candidate strings, and keep only the ones a hash set says are real words. That flips the neighbour lookup from \"scan N dictionary words\" to \"do 26&middot;L constant-time set probes\", which wins outright once the dictionary is bigger than the alphabet. Everything else is plain level-by-level BFS, because the first time we pop endWord we are on a shortest path.",
+  bruteForce: {
+    approach: "Build the graph up front: compare every pair of words character by character, add an edge when exactly one position differs, then BFS over the stored adjacency lists.",
+    complexity: "O(N&sup2; &middot; L) just to construct the graph, before any searching happens — with N = 5000 that is 25 million L-length comparisons, versus O(N &middot; 26 &middot; L) for generating mutations on demand."
+  },
+  approach: "Copy the dictionary into a <code>HashSet</code> called <code>unused</code>, bail out immediately if <code>endWord</code> is not in it, then run BFS from <code>beginWord</code> with <code>length</code> starting at 1. Each outer iteration captures <code>levelSize = queue.size()</code> first and processes exactly that many words, so everything queued during the pass belongs to the next level and <code>length++</code> after the pass advances the counter by exactly one layer. For each polled word, check it against <code>endWord</code> and otherwise generate all 26&middot;L one-letter mutations, enqueuing a candidate only when <code>unused.remove(candidate)</code> returns true. That single call is both the membership test and the visited-marking, and doing it at enqueue time is the invariant that keeps every word in the queue at most once — two different words at the same level that share a neighbour cannot both claim it. Because BFS explores in order of increasing word count, the first time <code>endWord</code> is polled the current <code>length</code> is the shortest possible.",
+  complexity: {
+    time: "O(N &middot; L&sup2;)",
+    space: "O(N &middot; L)",
+    explanation: "N = wordList size, L = word length. Every word is polled at most once and generates 26&middot;L candidates, each costing O(L) to build and hash — the 26 is a constant, leaving O(L&sup2;) per word. Space holds the set and the queue, each up to N strings of length L."
+  },
+  panels: [
+    { id: "queue", type: "array", label: "BFS queue — the front of the queue is the leftmost box" },
+    { id: "muts", type: "map", label: "mutations of the word just polled (only the ones worth talking about; a '_' marks the position being varied)" },
+    { id: "unused", type: "map", label: "unused — dictionary words not yet claimed by anybody" }
+  ],
+  steps: [
+    { description: "beginWord = \"hit\", endWord = \"cog\", wordList = [hot,dot,dog,lot,log,cog]. First the guard: is \"cog\" in the set? Yes, so the search may proceed. Seed the queue with \"hit\", call unused.remove(\"hit\") (it returns false, since \"hit\" was never in the dictionary), and set length = 1 — the ladder counts words, and \"hit\" is word number one.",
+      panels: {
+        queue: { values:["hit"], highlight:[0], pointers:[{index:0,label:"length = 1"}] },
+        muts: { entries: [] },
+        unused: { entries:[{key:"hot"},{key:"dot"},{key:"dog"},{key:"lot"},{key:"log"},{key:"cog"}] } } },
+    { description: "Level 1 has one word. Poll \"hit\"; it is not \"cog\". Generate all 3 positions x 25 other letters = 75 candidate strings. Only \"hot\" is in unused, so unused.remove(\"hot\") returns true and \"hot\" is enqueued — claimed the instant it is queued, not later when it is polled.",
+      panels: {
+        queue: { values:["hot"], highlight:[0] },
+        muts: { entries:[{key:"h_t → hot",value:"in unused, enqueue",matched:true},{key:"h_t → hat, hbt, ...",value:"not in unused"},{key:"_it → ait ... zit",value:"none in unused"},{key:"hi_ → hia ... hiz",value:"none in unused"}] },
+        unused: { entries:[{key:"dot"},{key:"dog"},{key:"lot"},{key:"log"},{key:"cog"}] } } },
+    { description: "length becomes 2. Level 2: poll \"hot\". Position 0 produces both \"dot\" and \"lot\", both in unused, so both are removed and enqueued. Position 1 produces \"hit\" — already gone from unused, so BFS cannot walk backwards to where it started.",
+      panels: {
+        queue: { values:["dot","lot"] },
+        muts: { entries:[{key:"_ot → dot",value:"in unused, enqueue",matched:true},{key:"_ot → lot",value:"in unused, enqueue",matched:true},{key:"h_t → hit",value:"already claimed, skipped"},{key:"ho_ → hoa ... hoz",value:"none in unused"}] },
+        unused: { entries:[{key:"dog"},{key:"log"},{key:"cog"}] } } },
+    { description: "length becomes 3. levelSize is captured as 2 BEFORE the inner loop runs, so anything queued during this pass belongs to level 4 rather than being swept up now. Poll \"dot\": position 2 gives \"dog\", which is in unused, so enqueue it.",
+      panels: {
+        queue: { values:["lot","dog"], highlight:[0], pointers:[{index:1,label:"level 4"}] },
+        muts: { entries:[{key:"do_ → dog",value:"in unused, enqueue",matched:true},{key:"_ot → hot, lot",value:"already claimed"},{key:"d_t → dat ... dzt",value:"none in unused"}] },
+        unused: { entries:[{key:"log"},{key:"cog"}] } } },
+    { description: "Still level 3: poll \"lot\". Its position-0 mutation is \"dot\" — already out of unused, so it is not queued a second time even though \"lot\" is a perfectly valid neighbour of it. Position 2 gives \"log\", which is still available, so enqueue that.",
+      panels: {
+        queue: { values:["dog","log"] },
+        muts: { entries:[{key:"_ot → dot",value:"already claimed, NOT re-queued",matched:true},{key:"_ot → hot",value:"already claimed"},{key:"lo_ → log",value:"in unused, enqueue",matched:true}] },
+        unused: { entries:[{key:"cog"}] } } },
+    { description: "length becomes 4. Level 4: poll \"dog\" — not \"cog\", so keep going. Position 0 gives \"cog\", the target, and it is in unused, so it is enqueued. Note the match is NOT declared here: the endWord test happens on poll, which is exactly why the returned count lands on 5 and not 4.",
+      panels: {
+        queue: { values:["log","cog"], pointers:[{index:1,label:"target queued"}] },
+        muts: { entries:[{key:"_og → cog",value:"in unused, enqueue",matched:true},{key:"_og → log",value:"already claimed"},{key:"do_ → dot",value:"already claimed"}] },
+        unused: { entries: [] } } },
+    { description: "Still level 4: poll \"log\". Its position-0 mutation is also \"cog\" — but unused.remove(\"cog\") now returns false, so \"cog\" is NOT queued again. Two different level-4 words reached the same neighbour and the queue still holds exactly one copy. That is the whole point of removing on enqueue.",
+      panels: {
+        queue: { values:["cog"], highlight:[0] },
+        muts: { entries:[{key:"_og → cog",value:"claimed by dog already, NOT re-queued",matched:true},{key:"_og → dog",value:"already claimed"},{key:"lo_ → lot",value:"already claimed"}] },
+        unused: { entries: [] } } },
+    { description: "length becomes 5. Level 5: poll \"cog\" — it equals endWord, so return length = 5 immediately. One shortest ladder is hit → hot → dot → dog → cog: four edits, five words. Answer: 5.",
+      panels: {
+        queue: { values: [] },
+        muts: { entries:[{key:"hit → hot → dot → dog → cog",value:"5 words",matched:true}] },
+        unused: { entries: [] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>104. Palindromic Substrings — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "104. Palindromic Substrings",
+  category: "1-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Given a string <code>s</code>, count how many of its contiguous substrings are palindromes. Substrings are identified by their <em>positions</em>, not their text, so two identical-looking slices starting at different indices count twice. In other words, count the pairs <code>(i, j)</code> with <code>i &le; j</code> for which <code>s[i..j]</code> reads the same in both directions.",
+  constraints: [
+    "1 &le; s.length &le; 1000",
+    "s consists of lowercase English letters",
+    "Every single character is itself a palindrome, so the answer is always at least s.length()"
+  ],
+  examples: [
+    { input: "s = \"abc\"", output: "3", note: "only the three single characters \"a\", \"b\" and \"c\"; no two neighbours match, so nothing longer survives" },
+    { input: "s = \"aaa\"", output: "6", note: "\"a\" at three positions, \"aa\" at two positions (0..1 and 1..2), and \"aaa\" once &mdash; 3 + 2 + 1 = 6" },
+    { input: "s = \"a\"", output: "1", note: "the lone character; the even-length attempt from its right seam is immediately out of bounds and contributes nothing" }
+  ],
+  edgeCases: [
+    { case: "Single character, e.g. \"a\"", handling: "The odd centre matches <code>s[0]</code> with itself, increments <code>found</code> to 1, then walks off both ends and stops. The even centre <code>countFrom(s, 0, 1)</code> fails its <code>right &lt; s.length()</code> guard before comparing anything and returns 0. Total 1 &mdash; verified." },
+    { case: "Forgetting the even-length centres (the real trap)", handling: "Drop the <code>countFrom(s, i, i + 1)</code> line and every even-length palindrome vanishes from the tally. Running that variant on <code>\"aaa\"</code> gives <strong>4</strong>, not 6: the three single <code>\"a\"</code>s plus <code>\"aaa\"</code>, with both copies of <code>\"aa\"</code> silently lost. It is the same omission that makes Longest Palindromic Substring return <code>\"c\"</code> for <code>\"cbbd\"</code>, but here it undercounts instead of returning a shorter string, which is even easier to overlook." },
+    { case: "No two adjacent characters match, e.g. \"abc\"", handling: "Every odd expansion counts the single character then immediately mismatches on the next comparison; every even expansion mismatches on its very first comparison and returns 0. The count lands on exactly <code>n</code> &mdash; verified: <code>countSubstrings(\"abc\") = 3</code>. This is also the fastest case, since no expansion ever widens." },
+    { case: "All characters identical &mdash; the worst case", handling: "Every substring is a palindrome, so the answer is the maximum possible <code>n(n+1)/2</code>: <code>\"aaa\"</code> gives 6 = 3&middot;4/2 and <code>\"aaaa\"</code> gives 10 = 4&middot;5/2, both verified. Here every expansion runs to the string boundary, which is precisely what makes the O(n&sup2;) bound tight rather than merely an upper limit." },
+    { case: "The same text appearing at two different positions", handling: "In <code>\"aaa\"</code>, <code>\"aa\"</code> occurs at (0,1) and again at (1,2), and both are counted &mdash; the problem counts occurrences, not distinct strings. The centre sweep gets this right for free because those two occurrences have <em>different</em> centres (the seam after index 0 and the seam after index 1). Deduplicating into a <code>Set&lt;String&gt;</code> would be actively wrong: <code>\"aaa\"</code> has only 3 distinct palindromic texts but 6 palindromic substrings." }
+  ],
+  keyInsight: "This is the same 2n-1 centres machinery as Longest Palindromic Substring, but the two problems consume each expansion differently: there you only cared how <em>far</em> a centre reached, so you kept a maximum; here <strong>every single successful widening step is itself another palindromic substring</strong>, so you increment instead of measure. That reframing is the whole trick &mdash; a centre that expands k times contributes exactly k palindromes, all nested inside one another. And because every palindrome has exactly one centre, summing the per-centre counts totals each substring precisely once, so no set and no deduplication is ever needed.",
+  bruteForce: {
+    approach: "Take all O(n&sup2;) substrings, walk each one from both ends to test whether it is a palindrome, and tally the successes. Every check throws away what it just learned: proving <code>s[2..9]</code> is a palindrome also proved <code>s[3..8]</code> is one, yet that fact is rediscovered from scratch when the shorter slice comes up.",
+    complexity: "O(n&sup3;) time, O(1) space. The textbook DP fix fills a table with <code>isPal[i][j] = (s[i] == s[j]) &amp;&amp; isPal[i+1][j-1]</code> and counts the <code>true</code> cells &mdash; O(n&sup2;) time but O(n&sup2;) space. Centre expansion reaches the same O(n&sup2;) time with no table at all, because growing outward from a centre <em>is</em> the recurrence being applied in place: each extra step reuses the palindrome already confirmed one level in."
+  },
+  approach: "Sweep <code>i</code> across the string and use it as a centre twice: <code>countFrom(s, i, i)</code> for odd-length palindromes centred on the character, and <code>countFrom(s, i, i + 1)</code> for even-length ones centred on the seam to its right. Over all <code>i</code> that visits all 2n-1 centres exactly once. <code>countFrom</code> implements the recurrence <strong><code>count(l, r) = 0</code> if <code>l</code> or <code>r</code> is out of bounds or <code>s[l] != s[r]</code>, otherwise <code>1 + count(l-1, r+1)</code></strong> &mdash; written as a loop that increments <code>found</code> once per matching pair and then widens. The invariant is that after processing centre <code>i</code>, <code>count</code> holds the number of palindromic substrings whose centre is at or before <code>i</code>; it is preserved because each centre's contribution is disjoint from every other centre's. Contrast this directly with Longest Palindromic Substring: that solution runs the identical walk but keeps <code>right - left - 1</code> from the final overshoot, whereas this one never needs the length &mdash; only the number of iterations the loop survived.",
+  complexity: {
+    time: "O(n&sup2;)",
+    space: "O(1)",
+    explanation: "2n-1 centres, each expanding at most n/2 steps in either direction. Strings like \"aaaa...\" hit the bound exactly, since every centre runs to the edge. Only a counter and two indices are held, so extra memory is constant &mdash; no O(n&sup2;) palindrome table."
+  },
+  panels: [
+    { id: "str", type: "array", label: "the string — matched boxes are the palindrome just counted" },
+    { id: "tally", type: "map", label: "running count" }
+  ],
+  steps: [
+    { description: "s = \"aaa\", count = 0. Three characters means 2n-1 = 5 real centres: the three characters themselves plus the two seams between them. Every centre gets one odd expansion and one even expansion.",
+      panels: {
+        str: { values: ["a","a","a"] },
+        tally: { entries: [{key:"count", value:"0"},{key:"just found", value:"nothing yet"}] } } },
+    { description: "Centre i=0, odd. countFrom(0,0) compares s[0] with itself: a match, so found becomes 1 and that palindrome is \"a\" at index 0. Widening to left=-1 fails the bounds check, so the loop stops. count = 0 + 1 = 1.",
+      panels: {
+        str: { values: ["a","a","a"], matched: [0], pointers: [{index:0, label:"centre i=0"}] },
+        tally: { entries: [{key:"count", value:"1", matched:true},{key:"just found", value:"a (0..0)"}] } } },
+    { description: "Centre i=0, even. countFrom(0,1) compares s[0]='a' with s[1]='a': a match, so found becomes 1 and that palindrome is \"aa\" spanning 0..1. Widening to left=-1, right=2 fails the left bound and the loop stops. count = 1 + 1 = 2. This is the palindrome an odd-only version would never see.",
+      panels: {
+        str: { values: ["a","a","a"], matched: [0,1], pointers: [{index:0, label:"L"},{index:1, label:"R"}] },
+        tally: { entries: [{key:"count", value:"2", matched:true},{key:"just found", value:"aa (0..1)"}] } } },
+    { description: "Centre i=1, odd. countFrom(1,1) matches s[1] with itself — found = 1, that is \"a\" at index 1 — then widens to left=0, right=2 where 'a' meets 'a' again, so found = 2, that second one being \"aaa\" spanning 0..2. Widening once more goes out of bounds on both sides and stops. This single centre contributed 2 palindromes, nested one inside the other. count = 2 + 2 = 4.",
+      panels: {
+        str: { values: ["a","a","a"], matched: [0,1,2], pointers: [{index:1, label:"centre i=1"}] },
+        tally: { entries: [{key:"count", value:"4", matched:true},{key:"just found", value:"a (1..1) and aaa (0..2)"}] } } },
+    { description: "Centre i=1, even. countFrom(1,2) compares s[1]='a' with s[2]='a': a match, found = 1, giving \"aa\" spanning 1..2. That is textually the same as the \"aa\" found at step 3, but it sits at a different position and therefore counts again. Widening to left=0, right=3 runs off the right end and stops. count = 4 + 1 = 5.",
+      panels: {
+        str: { values: ["a","a","a"], matched: [1,2], pointers: [{index:1, label:"L"},{index:2, label:"R"}] },
+        tally: { entries: [{key:"count", value:"5", matched:true},{key:"just found", value:"aa (1..2) — second occurrence"}] } } },
+    { description: "Centre i=2, odd. countFrom(2,2) matches s[2] with itself for found = 1, the \"a\" at index 2, then widens to left=1, right=3 where right is past the end, so it stops. count = 5 + 1 = 6.",
+      panels: {
+        str: { values: ["a","a","a"], matched: [2], pointers: [{index:2, label:"centre i=2"}] },
+        tally: { entries: [{key:"count", value:"6", matched:true},{key:"just found", value:"a (2..2)"}] } } },
+    { description: "Centre i=2, even. countFrom(2,3) starts with right = 3, already equal to s.length(), so the loop body never runs and it returns 0. count stays at 6. This out-of-range even call happens once per string and costs nothing.",
+      panels: {
+        str: { values: ["a","a","a"], pointers: [{index:2, label:"L (R is past the end)"}] },
+        tally: { entries: [{key:"count", value:"6"},{key:"just found", value:"nothing — out of bounds"}] } } },
+    { description: "All centres are exhausted. countSubstrings(\"aaa\") returns 6: three single \"a\"s, two \"aa\"s at positions 0..1 and 1..2, and one \"aaa\" — which is n(n+1)/2 = 3·4/2, the maximum a 3-character string can reach. Dropping the even centres would have reported 4 instead.",
+      panels: {
+        str: { values: ["a","a","a"], matched: [0,1,2] },
+        tally: { entries: [{key:"count", value:"6"},{key:"answer", value:"6", matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

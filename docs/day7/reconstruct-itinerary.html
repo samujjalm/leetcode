@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>94. Reconstruct Itinerary — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "94. Reconstruct Itinerary",
+  category: "Advanced Graphs",
+  difficulty: "Hard",
+  statement: "You hold a pile of airline tickets <code>[from, to]</code>. Reorder them into a single trip that starts at <code>JFK</code> and uses <em>every ticket exactly once</em>; if several such trips exist, return the one that is smallest when read as a list of airport codes. In other words, find an Eulerian path from JFK through the directed multigraph of tickets, breaking ties lexicographically.",
+  constraints: [
+    "1 &le; tickets.length &le; 300",
+    "Every airport code is exactly 3 uppercase letters",
+    "The input is guaranteed to have at least one valid itinerary, and it always starts at JFK",
+    "Tickets may repeat, and an airport may be visited many times"
+  ],
+  examples: [
+    { input: "tickets = [[MUC,LHR],[JFK,MUC],[SFO,SJC],[LHR,SFO]]", output: "[JFK, MUC, LHR, SFO, SJC]", note: "each airport has at most one outgoing ticket, so the trip is forced — there is nothing to choose" },
+    { input: "tickets = [[JFK,SFO],[JFK,ATL],[SFO,ATL],[ATL,JFK],[ATL,SFO]]", output: "[JFK, ATL, JFK, SFO, ATL, SFO]", note: "JFK and ATL each offer two departures; taking the alphabetically smaller one first at every branch yields the smallest whole itinerary" },
+    { input: "tickets = [[JFK,KUL],[JFK,NRT],[NRT,JFK]]", output: "[JFK, NRT, JFK, KUL]", note: "greedily flying JFK&rarr;KUL first (KUL &lt; NRT) strands you at KUL with two tickets unused — Hierholzer repairs that by recording KUL as the trip's END rather than its second stop" }
+  ],
+  edgeCases: [
+    { case: "A greedy walk strands itself with tickets unused", handling: "This is the trap, and <code>[[JFK,KUL],[JFK,NRT],[NRT,JFK]]</code> triggers it. Lexicographic greed sends you JFK&rarr;KUL first, and KUL has no outgoing ticket — a plain \"append as you go\" walk stops there and returns <code>[JFK, KUL]</code>, losing three airports. Hierholzer's fix is that an airport is appended only AFTER its own ticket heap is drained, via <code>route.addFirst</code>: KUL is recorded first and therefore lands LAST, control returns to JFK which still holds NRT, and the JFK&rarr;NRT&rarr;JFK loop prepends in front of it, giving <code>[JFK, NRT, JFK, KUL]</code>. The dead end is not an error to avoid; it is provably the trip's final stop." },
+    { case: "The same airport appears several times in the answer", handling: "JFK shows up twice in <code>[JFK, ATL, JFK, SFO, ATL, SFO]</code> and the recursion enters it twice. There is deliberately no <code>visited</code> set anywhere: it is TICKETS that get consumed, not airports, and marking airports as visited would break the problem outright." },
+    { case: "Airports with no outgoing tickets", handling: "<code>graph.get(airport)</code> returns <code>null</code> for a pure destination such as SJC or KUL, because nothing ever called <code>computeIfAbsent</code> on it. The <code>next != null</code> half of the while condition is what prevents a <code>NullPointerException</code>; the airport is still <code>addFirst</code>ed afterwards, so it does appear in the route." },
+    { case: "Where the lexicographic guarantee actually comes from", handling: "Only from the per-airport <code>PriorityQueue&lt;String&gt;</code>, which uses String's natural ordering. Polling the smallest available destination at every branch is enough — the algorithm never builds two complete itineraries and compares them. Swap the heaps for plain lists and you still get a valid Eulerian path, just not the smallest one." },
+    { case: "<code>addFirst</code> versus <code>add</code>, and why LinkedList", handling: "The first airport recorded is where the walk died, which must be the final stop; everything recorded afterwards belongs earlier in the trip, so the route is built strictly back to front. Using <code>addLast</code> would emit the itinerary exactly reversed. <code>LinkedList.addFirst</code> is O(1); an <code>ArrayList</code> with <code>add(0, x)</code> would shift the whole list each time, turning the assembly into O(E&sup2;)." }
+  ],
+  keyInsight: "The instinct is to walk greedily from JFK, always taking the alphabetically smallest ticket, and append airports as you visit them — and that instinct is wrong, because a greedy walk can strand itself at an airport with no departures while tickets are still in your hand. The repair is startlingly small: do the same greedy walk, but record an airport only <em>after</em> every one of its outgoing tickets has been used, and prepend it rather than append it. Getting stuck then stops being a failure, because in a graph that admits an Eulerian path the only place you can get stuck is the true endpoint — so the first airport recorded is genuinely the last stop, and every loop you later unwind slots in ahead of it. That is Hierholzer's algorithm, and the per-airport min-heap layered on top is what makes the result the lexicographically smallest of all valid itineraries.",
+  bruteForce: {
+    approach: "Backtrack over orderings: from the current airport try each remaining ticket in alphabetical order, recurse, and undo the choice if the branch fails to consume all tickets. The first complete itinerary found is the smallest.",
+    complexity: "O(E!) in the worst case — with many parallel tickets out of a hub, the search explores permutations of them, and each failed branch is unwound only after descending to a dead end."
+  },
+  approach: "Bucket the tickets into a <code>Map&lt;String, PriorityQueue&lt;String&gt;&gt;</code> so each departure airport owns a min-heap of its destinations, then run a DFS from JFK. The DFS body is a <code>while</code> loop rather than a <code>for</code>: as long as the current airport still has an unused ticket, poll the smallest destination — which permanently consumes that ticket — and recurse into it. Only when the heap is exhausted does the airport get written down, with <code>route.addFirst</code>, so the route is assembled from the last stop backwards. The invariant is that a frame returns exactly when the airport it owns has no departures left, meaning everything reachable from there has already been placed after it in the route; the first frame to return is the dead end, which is provably the itinerary's endpoint. Because every ticket is polled exactly once and every recursive call ends in exactly one <code>addFirst</code>, the finished route contains E + 1 airports for E tickets, each ticket used once.",
+  complexity: {
+    time: "O(E log E)",
+    space: "O(E)",
+    explanation: "E = tickets.length. Every ticket is offered once and polled once from a heap of size at most E, so the heap work dominates at O(E log E). Space holds the per-airport heaps, the route of E + 1 airports, and a recursion stack that can reach depth E + 1 when the trip is one long chain."
+  },
+  panels: [
+    { id: "graph", type: "graph", label: "airports and UNUSED tickets — an arrow disappears once its ticket is consumed" },
+    { id: "tickets", type: "map", label: "remaining tickets per airport, in poll order (min-heap: alphabetically smallest first)" },
+    { id: "route", type: "array", label: "route — built back to front, because each airport is prepended with addFirst" }
+  ],
+  steps: [
+    { description: "tickets = [[JFK,SFO],[JFK,ATL],[SFO,ATL],[ATL,JFK],[ATL,SFO]]. Bucket them by departure airport into min-heaps: ATL holds [JFK, SFO], JFK holds [ATL, SFO], SFO holds [ATL]. The walk always begins at JFK, and the route stays empty the entire way in — nothing is written down on arrival.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:"JFK",val:"JFK",x:0,y:0},{id:"ATL",val:"ATL",x:124,y:0},{id:"SFO",val:"SFO",x:62,y:72}], edges:[{from:"JFK",to:"SFO"},{from:"JFK",to:"ATL"},{from:"SFO",to:"ATL"},{from:"ATL",to:"JFK"},{from:"ATL",to:"SFO"}] }, highlight:["JFK"] },
+        tickets: { entries:[{key:"ATL",value:"[JFK, SFO]"},{key:"JFK",value:"[ATL, SFO]"},{key:"SFO",value:"[ATL]"}] },
+        route: { values: [] } } },
+    { description: "dfs(JFK). Its heap polls the smallest destination, ATL, because \"ATL\" < \"SFO\". That ticket is now consumed — JFK's heap drops to [SFO] — and we recurse into ATL. The route is still empty.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:"JFK",val:"JFK",x:0,y:0},{id:"ATL",val:"ATL",x:124,y:0},{id:"SFO",val:"SFO",x:62,y:72}], edges:[{from:"JFK",to:"SFO"},{from:"SFO",to:"ATL"},{from:"ATL",to:"JFK"},{from:"ATL",to:"SFO"}] }, highlight:["ATL"], pointers:[{index:"JFK",label:"took JFK→ATL"}] },
+        tickets: { entries:[{key:"ATL",value:"[JFK, SFO]"},{key:"JFK",value:"[SFO]",matched:true},{key:"SFO",value:"[ATL]"}] },
+        route: { values: [] } } },
+    { description: "dfs(ATL). Poll JFK, since \"JFK\" < \"SFO\"; ATL's heap drops to [SFO]. Recurse into JFK for the second time — airports are revisited freely, because nothing marks them as visited. Only tickets are consumable.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:"JFK",val:"JFK",x:0,y:0},{id:"ATL",val:"ATL",x:124,y:0},{id:"SFO",val:"SFO",x:62,y:72}], edges:[{from:"JFK",to:"SFO"},{from:"SFO",to:"ATL"},{from:"ATL",to:"SFO"}] }, highlight:["JFK"], pointers:[{index:"ATL",label:"took ATL→JFK"}] },
+        tickets: { entries:[{key:"ATL",value:"[SFO]",matched:true},{key:"JFK",value:"[SFO]"},{key:"SFO",value:"[ATL]"}] },
+        route: { values: [] } } },
+    { description: "dfs(JFK) again. Its only remaining ticket is SFO, so poll it and JFK's heap becomes empty. Recurse into SFO. Note that JFK's frame has not written anything to the route yet — it is still inside its while loop.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:"JFK",val:"JFK",x:0,y:0},{id:"ATL",val:"ATL",x:124,y:0},{id:"SFO",val:"SFO",x:62,y:72}], edges:[{from:"SFO",to:"ATL"},{from:"ATL",to:"SFO"}] }, highlight:["SFO"], pointers:[{index:"JFK",label:"took JFK→SFO"}] },
+        tickets: { entries:[{key:"ATL",value:"[SFO]"},{key:"JFK",value:"(empty)",matched:true},{key:"SFO",value:"[ATL]"}] },
+        route: { values: [] } } },
+    { description: "Two more forced hops: dfs(SFO) polls ATL and empties SFO's heap, then dfs(ATL) polls SFO and empties ATL's heap. All five tickets are now consumed and we are standing at SFO for the second time, five frames deep.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:"JFK",val:"JFK",x:0,y:0},{id:"ATL",val:"ATL",x:124,y:0},{id:"SFO",val:"SFO",x:62,y:72}], edges: [] }, highlight:["SFO"], pointers:[{index:"SFO",label:"you are here"}] },
+        tickets: { entries:[{key:"ATL",value:"(empty)",matched:true},{key:"JFK",value:"(empty)"},{key:"SFO",value:"(empty)",matched:true}] },
+        route: { values: [] } } },
+    { description: "dfs(SFO), second visit. Its heap is empty, so the while loop body never executes — this is the dead end, and in a graph with an Eulerian path the dead end can only be the final stop. route.addFirst(\"SFO\") records it: route = [SFO]. The trip's ending is now pinned down before its beginning is.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:"JFK",val:"JFK",x:0,y:0},{id:"ATL",val:"ATL",x:124,y:0},{id:"SFO",val:"SFO",x:62,y:72}], edges: [] }, matched:["SFO"], pointers:[{index:"SFO",label:"dead end = last stop"}] },
+        tickets: { entries:[{key:"ATL",value:"(empty)"},{key:"JFK",value:"(empty)"},{key:"SFO",value:"(empty)"}] },
+        route: { values:["SFO"], matched:[0] } } },
+    { description: "Unwind. Control returns to the inner ATL frame, whose heap is empty, so it prepends: [ATL, SFO]. Then the inner SFO frame prepends: [SFO, ATL, SFO]. Then the inner JFK frame prepends: [JFK, SFO, ATL, SFO]. Each frame writes itself down only once every one of its tickets is gone.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:"JFK",val:"JFK",x:0,y:0},{id:"ATL",val:"ATL",x:124,y:0},{id:"SFO",val:"SFO",x:62,y:72}], edges: [] }, matched:["JFK","ATL","SFO"] },
+        tickets: { entries:[{key:"ATL",value:"(empty)"},{key:"JFK",value:"(empty)"},{key:"SFO",value:"(empty)"}] },
+        route: { values:["JFK","SFO","ATL","SFO"], matched:[0] } } },
+    { description: "Two frames remain. The outer ATL prepends, giving [ATL, JFK, SFO, ATL, SFO], and finally the outermost JFK prepends, giving [JFK, ATL, JFK, SFO, ATL, SFO]. Six airports for five tickets, each used exactly once. Answer: [JFK, ATL, JFK, SFO, ATL, SFO].",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:"JFK",val:"JFK",x:0,y:0},{id:"ATL",val:"ATL",x:124,y:0},{id:"SFO",val:"SFO",x:62,y:72}], edges: [] }, matched:["JFK","ATL","SFO"] },
+        tickets: { entries:[{key:"tickets used",value:"5 / 5",matched:true},{key:"airports in route",value:"6"}] },
+        route: { values:["JFK","ATL","JFK","SFO","ATL","SFO"], matched:[0,1,2,3,4,5] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

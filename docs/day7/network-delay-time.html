@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>93. Network Delay Time — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "93. Network Delay Time",
+  category: "Advanced Graphs",
+  difficulty: "Medium",
+  statement: "You have <code>n</code> network nodes labelled 1..n and a list of directed travel times <code>[u, v, w]</code> meaning a signal takes <code>w</code> to go from u to v. A signal is sent from node <code>k</code>; return how long it takes for <em>all</em> n nodes to receive it, or -1 if some node never does. In other words, compute the shortest path from k to every node and return the largest of those distances — the network is only fully informed once the slowest node has heard.",
+  constraints: [
+    "1 &le; k &le; n &le; 100",
+    "1 &le; times.length &le; 6000",
+    "0 &le; w<sub>i</sub> &le; 100 — all weights are non-negative",
+    "All pairs (u<sub>i</sub>, v<sub>i</sub>) are unique, and u<sub>i</sub> != v<sub>i</sub>"
+  ],
+  examples: [
+    { input: "times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2", output: "2", note: "nodes 1 and 3 hear at time 1, node 4 at time 2 via 2→3→4 — the last arrival is the answer" },
+    { input: "times = [[1,2,1]], n = 2, k = 2", output: "-1", note: "the only edge points into node 2, so starting there leaves node 1 unreachable — a signal cannot travel backwards along a directed edge" },
+    { input: "times = [[1,2,1],[1,3,4],[2,3,1]], n = 3, k = 1", output: "2", note: "the direct 1→3 edge costs 4, but going 1→2→3 costs only 2, so node 3's distance is revised downward mid-run" }
+  ],
+  edgeCases: [
+    { case: "Stale heap entries — the <code>if (cur[1] &gt; dist[cur[0]]) continue;</code> line", handling: "This is the trap. Java's <code>PriorityQueue</code> has no decrease-key, so relaxing a node PUSHES a new, smaller entry and leaves the old, larger one behind. On <code>[[1,2,1],[1,3,4],[2,3,1]]</code> the heap holds both (3, d=4) and later (3, d=2); node 3 is finalized at 2, and the leftover (3, d=4) must be discarded. Drop the guard and node 3 is processed twice: <code>visited</code> climbs to 4 on a 3-node graph (so the <code>visited == n</code> reachability test can pass on graphs where it should not) and <code>slowest</code> is overwritten with 4, returning 4 instead of 2. Note also that the guard must sit <em>before</em> <code>slowest = cur[1]</code>, not after." },
+    { case: "Some node is unreachable from k", handling: "A node with no inbound path is never relaxed, never pushed, and never polled, so <code>visited</code> ends below n and the method returns -1. Source node k counts toward <code>visited</code> because it is polled first with distance 0, which is why the comparison is <code>visited == n</code> and not <code>visited == n - 1</code>." },
+    { case: "Nodes are 1-indexed", handling: "Both the adjacency list and <code>dist</code> are built with size <code>n + 1</code> and slot 0 is left permanently at <code>Integer.MAX_VALUE</code>, unused. Allocating <code>n</code> entries instead would throw the moment node n appears in <code>times</code>." },
+    { case: "Taking the last polled distance instead of scanning for a maximum", handling: "<code>slowest = cur[1]</code> simply overwrites on every live poll, with no <code>Math.max</code> anywhere. That is only correct because Dijkstra polls in non-decreasing distance order — in the worked example the polls are 0, 1, 1, 2. That ordering is a direct consequence of non-negative weights; introduce a single negative edge and the invariant collapses, Dijkstra becomes wrong, and Bellman-Ford is needed instead." },
+    { case: "Comparator arithmetic and <code>Integer.MAX_VALUE</code>", handling: "The comparator is <code>a[1] - b[1]</code>, which would overflow if a sentinel <code>Integer.MAX_VALUE</code> ever landed in the heap. It cannot: only distances that passed <code>nd &lt; dist[...]</code> are pushed, so every heap entry is a real finite distance bounded by 100 &middot; 6000. The MAX_VALUE sentinel lives only in <code>dist[]</code>, where it is compared but never subtracted." }
+  ],
+  keyInsight: "\"When has everyone heard?\" is not a new problem — it is single-source shortest paths, and the answer is the maximum over all nodes of their shortest distance. The property that makes Dijkstra work here is that all weights are non-negative, which means once you pull the closest unfinished node off the heap, no path discovered later can possibly be shorter: any such path would have to pass through some node already further away and then add non-negative weight on top. That single guarantee turns \"finalize on first poll\" into a theorem rather than a hope, and it also means the polled distances come out sorted — so the very last one polled is the maximum, no separate scan required.",
+  bruteForce: {
+    approach: "Run a BFS or DFS from k that explores every path and keeps the cheapest arrival time seen at each node, revisiting a node whenever a cheaper route reaches it, then take the maximum at the end.",
+    complexity: "Exponential in the worst case — a dense graph has exponentially many distinct paths, and without a 'closest node is final' rule the same subgraph is re-expanded once per improved arrival time."
+  },
+  approach: "Build an adjacency list of <code>(neighbour, weight)</code> pairs sized <code>n + 1</code>, fill <code>dist[]</code> with <code>Integer.MAX_VALUE</code>, set <code>dist[k] = 0</code>, and push <code>(k, 0)</code> onto a min-heap ordered by distance. Repeatedly poll the smallest entry; if its recorded distance exceeds the current <code>dist[]</code> value it is a leftover from before a later relaxation and is skipped, otherwise the node is finalized — bump <code>visited</code> and set <code>slowest</code> to this distance. Then relax each outgoing edge: whenever <code>cur[1] + w</code> beats the stored distance, overwrite <code>dist[]</code> and push a fresh heap entry, deliberately leaving the older entry in place because the heap offers no way to update it. The invariant is that every node polled through the live path already has its final shortest distance, which holds precisely because weights are non-negative and the heap always yields the smallest outstanding distance. When the heap drains, <code>visited == n</code> means every node was reached, and <code>slowest</code> — the last distance polled, hence the largest — is the answer.",
+  complexity: {
+    time: "O(E log V)",
+    space: "O(V + E)",
+    explanation: "V = n, E = times.length. Each edge can trigger at most one push, so the heap holds O(E) entries and every push/poll costs O(log E) = O(log V) for simple graphs. Space is the adjacency list plus the dist array plus the heap."
+  },
+  panels: [
+    { id: "graph", type: "graph", label: "the network — an arrow is a one-way link; a highlighted arrow has been relaxed" },
+    { id: "weights", type: "map", label: "edge weights (the renderer cannot label edges, so they live here)" },
+    { id: "dist", type: "array", label: "dist[] — box i is the best known arrival time at node i; slot 0 is unused" },
+    { id: "heap", type: "map", label: "priority queue, shown in logical poll order (smallest first) — Java's internal array is heap-ordered, not sorted" }
+  ],
+  steps: [
+    { description: "times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2. Build the adjacency list, fill dist with infinity, then set dist[2] = 0 and seed the heap with (node 2, d = 0). Slot 0 of dist is never touched because nodes are 1-indexed.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:2,val:2,x:62,y:0},{id:1,val:1,x:0,y:66},{id:3,val:3,x:124,y:66},{id:4,val:4,x:124,y:132}], edges:[{from:2,to:1},{from:2,to:3},{from:3,to:4}] }, highlight:[2] },
+        weights: { entries:[{key:"2→1",value:"w=1"},{key:"2→3",value:"w=1"},{key:"3→4",value:"w=1"}] },
+        dist: { values:["∞","∞","0","∞","∞"], highlight:[2], pointers:[{index:0,label:"unused"},{index:2,label:"source k"}] },
+        heap: { entries:[{key:"node 2",value:"d=0"}] } } },
+    { description: "Poll the smallest entry: (node 2, d = 0). Is it stale? 0 > dist[2] = 0 is false, so it is live. visited becomes 1 and slowest becomes 0. Because every weight is non-negative, nothing found later can beat 0 — node 2's distance is final the moment it is polled.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:2,val:2,x:62,y:0},{id:1,val:1,x:0,y:66},{id:3,val:3,x:124,y:66},{id:4,val:4,x:124,y:132}], edges:[{from:2,to:1},{from:2,to:3},{from:3,to:4}] }, matched:[2], pointers:[{index:2,label:"final, d=0"}] },
+        weights: { entries:[{key:"2→1",value:"w=1"},{key:"2→3",value:"w=1"},{key:"3→4",value:"w=1"}] },
+        dist: { values:["∞","∞","0","∞","∞"], matched:[2] },
+        heap: { entries: [] } } },
+    { description: "Relax node 2's outgoing edges. 2→1 costs 1 and 0 + 1 = 1 < infinity, so dist[1] = 1 and (node 1, d=1) is pushed. Same for 2→3: dist[3] = 1, push (node 3, d=1). Relaxing always PUSHES a new entry rather than editing an existing one, because Java's PriorityQueue has no decrease-key.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:2,val:2,x:62,y:0},{id:1,val:1,x:0,y:66},{id:3,val:3,x:124,y:66},{id:4,val:4,x:124,y:132}], edges:[{from:2,to:1,active:true},{from:2,to:3,active:true},{from:3,to:4}] }, matched:[2], highlight:[1,3] },
+        weights: { entries:[{key:"2→1",value:"w=1",matched:true},{key:"2→3",value:"w=1",matched:true},{key:"3→4",value:"w=1"}] },
+        dist: { values:["∞","1","0","1","∞"], matched:[2], highlight:[1,3] },
+        heap: { entries:[{key:"node 1",value:"d=1"},{key:"node 3",value:"d=1"}] } } },
+    { description: "Poll (node 1, d = 1). The staleness test 1 > dist[1] = 1 is false, so it is live: visited = 2, slowest = 1. Node 1 has no outgoing edges at all, so there is nothing to relax and the heap simply shrinks.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:2,val:2,x:62,y:0},{id:1,val:1,x:0,y:66},{id:3,val:3,x:124,y:66},{id:4,val:4,x:124,y:132}], edges:[{from:2,to:1,active:true},{from:2,to:3,active:true},{from:3,to:4}] }, matched:[1,2], highlight:[3], pointers:[{index:1,label:"final, d=1"}] },
+        weights: { entries:[{key:"2→1",value:"w=1"},{key:"2→3",value:"w=1"},{key:"3→4",value:"w=1"}] },
+        dist: { values:["∞","1","0","1","∞"], matched:[1,2], highlight:[3] },
+        heap: { entries:[{key:"node 3",value:"d=1"}] } } },
+    { description: "Poll (node 3, d = 1) — live, so visited = 3 and slowest stays 1. Relax 3→4: 1 + 1 = 2 < infinity, so dist[4] = 2 and (node 4, d = 2) goes onto the heap.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:2,val:2,x:62,y:0},{id:1,val:1,x:0,y:66},{id:3,val:3,x:124,y:66},{id:4,val:4,x:124,y:132}], edges:[{from:2,to:1,active:true},{from:2,to:3,active:true},{from:3,to:4,active:true}] }, matched:[1,2,3], highlight:[4], pointers:[{index:3,label:"final, d=1"}] },
+        weights: { entries:[{key:"2→1",value:"w=1"},{key:"2→3",value:"w=1"},{key:"3→4",value:"w=1",matched:true}] },
+        dist: { values:["∞","1","0","1","2"], matched:[1,2,3], highlight:[4] },
+        heap: { entries:[{key:"node 4",value:"d=2"}] } } },
+    { description: "Poll (node 4, d = 2) — live, visited = 4, slowest = 2. Node 4 has no outgoing edges and the heap is now empty, so the loop ends. visited (4) equals n (4), so return slowest = 2. The polled distances were 0, 1, 1, 2 — non-decreasing, which is exactly why the LAST one polled is automatically the maximum.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:2,val:2,x:62,y:0},{id:1,val:1,x:0,y:66},{id:3,val:3,x:124,y:66},{id:4,val:4,x:124,y:132}], edges:[{from:2,to:1,active:true},{from:2,to:3,active:true},{from:3,to:4,active:true}] }, matched:[1,2,3,4], pointers:[{index:4,label:"final, d=2"}] },
+        weights: { entries:[{key:"2→1",value:"w=1"},{key:"2→3",value:"w=1"},{key:"3→4",value:"w=1"}] },
+        dist: { values:["∞","1","0","1","2"], matched:[1,2,3,4] },
+        heap: { entries: [] } } },
+    { description: "Where the stale-entry guard earns its keep: times = [[1,2,1],[1,3,4],[2,3,1]], n = 3, k = 1. Polling node 1 pushes (2, d=1) and (3, d=4). Polling node 2 then relaxes node 3 down to 2 and pushes (3, d=2) — but the old (3, d=4) is still sitting in the heap. Node 3 is polled at d=2 and finalized; the leftover (3, d=4) surfaces next, 4 > dist[3] = 2, and it is skipped. Answer: 2. Without the skip, node 3 would be counted twice and slowest overwritten with 4.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:1,val:1,x:0,y:0},{id:2,val:2,x:110,y:0},{id:3,val:3,x:55,y:72}], edges:[{from:1,to:2,active:true},{from:1,to:3},{from:2,to:3,active:true}] }, matched:[1,2,3], pointers:[{index:3,label:"2, not 4"}] },
+        weights: { entries:[{key:"1→2",value:"w=1",matched:true},{key:"1→3",value:"w=4 (the slow route)"},{key:"2→3",value:"w=1",matched:true}] },
+        dist: { values:["∞","0","1","2"], matched:[1,2,3] },
+        heap: { entries:[{key:"node 3",value:"d=4 — STALE, skipped"}] } } },
+    { description: "And the unreachable case: times = [[1,2,1]], n = 2, k = 2. Node 2 is the source, but the single edge points 1 → 2, so node 2 has no outgoing links. It is polled once (visited = 1, slowest = 0) and the heap empties immediately. visited (1) does not equal n (2), so node 1 never hears the signal — return -1.",
+      panels: {
+        graph: { directed:true, tree: { nodes:[{id:1,val:1,x:0,y:0},{id:2,val:2,x:110,y:0}], edges:[{from:1,to:2}] }, matched:[2], pointers:[{index:1,label:"never reached"}] },
+        weights: { entries:[{key:"1→2",value:"w=1 (wrong direction)"}] },
+        dist: { values:["∞","∞","0"], matched:[2], highlight:[1] },
+        heap: { entries: [] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

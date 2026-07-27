@@ -72,7 +72,7 @@ window.PROBLEM = {
         p: { levelOrder:[1,2,3,4], highlight:[1] },
         q: { levelOrder:[1,2,3,null,4], highlight:[1], pointers:[{index:4,label:"never compared"}] }
       } },
-    { description: "false returns to the root, where the same &amp;&amp; short-circuits again. The right subtrees — 3 against 3, an exact match — are never looked at either. The root returns false.",
+    { description: "false returns to the root, where the same && short-circuits again. The right subtrees — 3 against 3, an exact match — are never looked at either. The root returns false.",
       panels: {
         p: { levelOrder:[1,2,3,4], highlight:[0], pointers:[{index:2,label:"never compared"}] },
         q: { levelOrder:[1,2,3,null,4], highlight:[0], pointers:[{index:2,label:"never compared"}] }
