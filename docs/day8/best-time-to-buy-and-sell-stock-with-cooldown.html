@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>113. Best Time to Buy and Sell Stock With Cooldown — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "113. Best Time to Buy and Sell Stock With Cooldown",
+  category: "2-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "You are given the daily price of one stock. You may buy and sell as many times as you like, but you may hold at most one share at a time, and after <em>any</em> sale you must sit out the following day. Return the maximum profit. In other words, the day immediately after a sale is a forced cooldown on which buying is illegal &mdash; everything else about the classic stock problem is unchanged.",
+  constraints: [
+    "1 &le; prices.length &le; 5000",
+    "0 &le; prices[i] &le; 1000",
+    "You must sell a share before buying another one"
+  ],
+  examples: [
+    { input: "prices = [1, 2, 3, 0, 2]", output: "3", note: "buy at 1, sell at 2 (+1), cooldown on day 2, buy at 0, sell at 2 (+2). The tempting alternative &mdash; buy at 1, sell at 3, then buy at 0 and sell at 2 for 4 &mdash; is illegal, because selling on day 2 forbids buying on day 3." },
+    { input: "prices = [1]", output: "0", note: "a single day: there is no second day to sell into, so doing nothing is optimal" },
+    { input: "prices = [1, 2, 4]", output: "3", note: "one big trade beats two small ones here &mdash; buy at 1 and sell at 4 for 3, whereas selling at 2 for +1 would burn day 2 as a cooldown and leave nothing" },
+    { input: "prices = [2, 1]", output: "0", note: "prices only fall, so every sale would lose money; sold ends negative and resting stays 0, which is what the final max picks" }
+  ],
+  edgeCases: [
+    { case: "A single day", handling: "The loop runs once: <code>holding</code> becomes -1, <code>sold</code> becomes <code>Integer.MIN_VALUE + 1</code>, and <code>resting</code> stays 0. <code>Math.max(sold, resting)</code> is 0. Verified: <code>maxProfit(new int[]{1}) == 0</code>." },
+    { case: "<code>holding</code> seeded to <code>Integer.MIN_VALUE</code>", handling: "If it started at 0 instead, day 0's <code>sold = prevHolding + price</code> would evaluate to <code>0 + price</code> &mdash; profit from selling a share you never bought. Seeding it to the most negative int makes 'already owned a share before day 0' unreachable: any transition through it loses every <code>Math.max</code> it enters." },
+    { case: "<code>sold</code> holds a garbage number on day 0", handling: "<code>sold = prevHolding + price</code> is literally <code>Integer.MIN_VALUE + 1 = -2147483647</code> after the first iteration. It is real, it does sit in the variable, and it is harmless because it is only ever consumed by <code>Math.max(prevResting, prevSold)</code>, which it never wins. No overflow occurs since prices are at most 1000 and <code>MIN_VALUE + 1000</code> is still representable &mdash; but note this is only safe because the recurrence <em>adds</em> to <code>holding</code>; a subtraction there would wrap to a huge positive." },
+    { case: "Returning <code>holding</code>", handling: "Never correct. <code>holding</code> is the best profit while still owning a share, so it is discounted by a purchase price that was never recovered &mdash; unrealised money. <code>return Math.max(sold, resting)</code> deliberately excludes it. Including <code>sold</code> is right though: finishing on a sale made on the very last day is perfectly legal, there is just no day left to cool down on." },
+    { case: "Reading the updated values within one iteration", handling: "The real trap. Drop the three snapshots and write <code>holding = max(holding, resting - price); sold = holding + price; resting = max(resting, sold);</code> and the run on <code>[1,2,3,0,2]</code> returns <strong>4</strong> instead of 3. The fatal line is the third: <code>resting</code> now absorbs the sale made on the <em>same</em> day, so on the next day <code>resting - price</code> can fund a purchase one day after a sale and the cooldown simply vanishes. (The second line is wrong too, more mildly &mdash; it permits buying and selling on the same day.) All three assignments describe one simultaneous transition, so all three must read yesterday's values." }
+  ],
+  keyInsight: "The state is two-dimensional, but the second axis is tiny: (day index, which of three situations you are in at the end of that day). <em>holding</em> means you own a share, <em>sold</em> means you sold today and so tomorrow is a forced rest, and <em>resting</em> means you own nothing and are free to buy. Each value is the best profit achievable ending that particular day in that particular situation, so the day axis is the usual DP index and the situation axis is what remembers the cooldown obligation without any counter. It composes because every transition is fixed and local: you reach <em>holding</em> only by keeping a share or by buying out of yesterday's <em>resting</em>, reach <em>sold</em> only by selling out of yesterday's <em>holding</em>, and reach <em>resting</em> only by having rested or by having just finished a cooldown. Buying being legal from <em>resting</em> alone &mdash; and never from <em>sold</em> &mdash; is the entire cooldown rule.",
+  bruteForce: {
+    approach: "Recurse day by day with two choices at each step: act (buy if you hold nothing, sell if you do) or wait. After a sale, jump the recursion forward two days instead of one to honour the cooldown, and take the best profit over all branches.",
+    complexity: "O(2<sup>n</sup>) time &mdash; roughly two branches per day, and the same (day, situation) pair is re-solved along countless different histories. Memoising on that pair collapses it to O(n) with three values per day, which is exactly what the three rolling ints are."
+  },
+  approach: "Keep three rolling ints, each the best profit achievable ending a day in one situation. The recurrences are <code>holding = max(prevHolding, prevResting - price)</code> (keep the share, or buy today out of a free day), <code>sold = prevHolding + price</code> (the only way into <em>sold</em> is to sell a share you were holding), and <code>resting = max(prevResting, prevSold)</code> (you were already free, or yesterday's sale has now served its cooldown). The base case is before day 0: <code>holding = Integer.MIN_VALUE</code>, because you cannot already own a share, while <code>sold</code> and <code>resting</code> are 0. Note what is <em>absent</em>: <code>holding</code> is never fed from <code>prevSold</code>, and that single missing edge is the whole cooldown &mdash; the day after a sale you are in <em>sold</em>, and <em>sold</em> has no path into <em>holding</em>. All three assignments describe one simultaneous transition from yesterday, so each iteration snapshots <code>prevHolding</code>, <code>prevSold</code> and <code>prevResting</code> before overwriting anything. Sweep the prices left to right &mdash; day d only ever reads day d-1 &mdash; and return <code>Math.max(sold, resting)</code>, never <code>holding</code>.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "One pass over the prices doing a fixed six operations per day. Only six ints exist at any moment &mdash; three states plus three snapshots &mdash; regardless of how long the price series is. The conceptual table is n &times; 3, but only the previous column is ever read, so it collapses to constants."
+  },
+  panels: [
+    { id: "prices", type: "array", label: "prices = [1, 2, 3, 0, 2] — pointer marks the day being processed" },
+    { id: "states", type: "map", label: "the three states, valued at the END of that day" }
+  ],
+  steps: [
+    { description: "Before any day. holding is Integer.MIN_VALUE because owning a share on day -1 is impossible, and seeding it to 0 instead would let day 0 sell a share that was never bought. sold and resting are both 0: no trades yet, no profit yet, and you are free to buy.",
+      panels: {
+        prices: { values:[1,2,3,0,2] },
+        states: { entries:[
+          {key:"holding",value:"MIN_VALUE (cannot own a share yet)"},
+          {key:"sold",value:"0"},
+          {key:"resting",value:"0"} ] } } },
+    { description: "Day 0, price 1. Snapshot yesterday first. holding = max(MIN_VALUE, resting 0 - 1) = -1, meaning: buy the share, you are 1 in the red. sold = MIN_VALUE + 1 = -2147483647 — real garbage, but it can never win a max, so it is harmless. resting = max(0, 0) = 0.",
+      panels: {
+        prices: { values:[1,2,3,0,2], highlight:[0], pointers:[{index:0,label:"day 0"}] },
+        states: { entries:[
+          {key:"holding",value:"-1 = max(MIN_VALUE, 0 - 1), so buy",matched:true},
+          {key:"sold",value:"-2147483647 = MIN_VALUE + 1, never wins"},
+          {key:"resting",value:"0"} ] } } },
+    { description: "Day 1, price 2. holding = max(-1, resting 0 - 2 = -2) = -1: keeping yesterday's cheaper share beats rebuying at 2. sold = prevHolding -1 + 2 = 1 — the first real profit. resting = max(0, -2147483647) = 0, since yesterday's sold was garbage.",
+      panels: {
+        prices: { values:[1,2,3,0,2], highlight:[1], pointers:[{index:1,label:"day 1"}] },
+        states: { entries:[
+          {key:"holding",value:"-1 = max(-1, 0 - 2), keep the share"},
+          {key:"sold",value:"1 = -1 + 2, sell today",matched:true},
+          {key:"resting",value:"0"} ] } } },
+    { description: "Day 2, price 3. This is the cooldown day for the day-1 sale, and the code enforces it by omission: resting = max(prevResting 0, prevSold 1) = 1, so the banked profit only becomes spendable NOW. holding = max(-1, 0 - 3) = -1 still uses yesterday's resting (0), not today's 1 — you cannot buy the day after selling. sold = -1 + 3 = 2.",
+      panels: {
+        prices: { values:[1,2,3,0,2], highlight:[2], pointers:[{index:2,label:"day 2, cooldown"}] },
+        states: { entries:[
+          {key:"holding",value:"-1 = max(-1, prevResting 0 - 3), no buy today"},
+          {key:"sold",value:"2 = -1 + 3"},
+          {key:"resting",value:"1 = max(0, prevSold 1), profit now free",matched:true} ] } } },
+    { description: "Day 3, price 0. Now resting from yesterday is 1, so buying is funded and legal: holding = max(-1, 1 - 0) = 1. That is the interesting transition — profit 1 banked, share acquired for free. sold = prevHolding -1 + 0 = -1 (selling the old share at 0 would be terrible). resting = max(1, prevSold 2) = 2.",
+      panels: {
+        prices: { values:[1,2,3,0,2], highlight:[3], pointers:[{index:3,label:"day 3, buy"}] },
+        states: { entries:[
+          {key:"holding",value:"1 = max(-1, prevResting 1 - 0), buy at 0",matched:true},
+          {key:"sold",value:"-1 = -1 + 0"},
+          {key:"resting",value:"2 = max(1, prevSold 2)"} ] } } },
+    { description: "Day 4, price 2. holding = max(1, prevResting 2 - 2 = 0) = 1: keep the free share. sold = prevHolding 1 + 2 = 3 — sell it. resting = max(2, prevSold -1) = 2, i.e. just stay out.",
+      panels: {
+        prices: { values:[1,2,3,0,2], highlight:[4], pointers:[{index:4,label:"day 4, sell"}] },
+        states: { entries:[
+          {key:"holding",value:"1 = max(1, 2 - 2)"},
+          {key:"sold",value:"3 = 1 + 2, sell today",matched:true},
+          {key:"resting",value:"2 = max(2, -1)"} ] } } },
+    { description: "Prices exhausted. Return max(sold 3, resting 2) = 3 — holding 1 is excluded because a share still owned is unrealised. The winning plan: buy day 0 at 1, sell day 1 at 2 for +1, cool down on day 2, buy day 3 at 0, sell day 4 at 2 for +2.",
+      panels: {
+        prices: { values:[1,2,3,0,2], matched:[0,1,3,4], pointers:[{index:2,label:"forced rest"}] },
+        states: { entries:[
+          {key:"holding",value:"1, ignored, unrealised"},
+          {key:"sold",value:"3"},
+          {key:"resting",value:"2"},
+          {key:"answer",value:"max(sold, resting) = 3",matched:true} ] } } },
+    { description: "The trap, actually run. Delete the prevHolding/prevSold/prevResting snapshots and let each line read the value the line above just wrote. By day 2 resting is already 2 because it swallowed the same day's sale, so day 3 buys with holding = 2 - 0 = 2 — one day after selling. Day 4 then sells for 4. The buggy version prints 4; the honest answer, with the cooldown respected, is 3.",
+      panels: {
+        prices: { values:[1,2,3,0,2], highlight:[2,3], pointers:[{index:2,label:"sold here"},{index:3,label:"bought next day!"}] },
+        states: { entries:[
+          {key:"buggy day 2",value:"holding -1, sold 2, resting 2 (absorbed today's sale)"},
+          {key:"buggy day 3",value:"holding 2 = resting 2 - price 0, no cooldown"},
+          {key:"buggy day 4",value:"sold 4, resting 4"},
+          {key:"buggy answer",value:"4 — wrong; correct is 3",matched:true} ] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

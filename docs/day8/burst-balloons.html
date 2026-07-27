@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>120. Burst Balloons — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "120. Burst Balloons",
+  category: "2-D Dynamic Programming",
+  difficulty: "Hard",
+  statement: "You are given <code>n</code> balloons in a row, each painted with a number. Bursting balloon <code>i</code> earns <code>nums[left] &times; nums[i] &times; nums[right]</code> coins, where left and right are its <em>current</em> neighbours &mdash; a missing neighbour off the end of the row counts as 1. After a burst the row closes up, so the neighbours of everything else change. In other words, choose the order in which to burst all the balloons so the total coins collected is as large as possible.",
+  constraints: [
+    "n == nums.length",
+    "1 &le; n &le; 300",
+    "0 &le; nums[i] &le; 100"
+  ],
+  examples: [
+    { input: "nums = [3,1,5,8]", output: "167",
+      note: "Burst in the order 1, 5, 3, 8: 3&middot;1&middot;5 = 15, then 3&middot;5&middot;8 = 120, then 1&middot;3&middot;8 = 24, then 1&middot;8&middot;1 = 8. Total 15 + 120 + 24 + 8 = 167." },
+    { input: "nums = [1,5]", output: "10",
+      note: "Burst the 1 first (1&middot;1&middot;5 = 5) so the 5 keeps its big neighbour, then the 5 alone (1&middot;5&middot;1 = 5). Bursting the 5 first only yields 6 &mdash; a two-balloon proof that greedy fails." },
+    { input: "nums = [5]", output: "5",
+      note: "Padding turns this into [1, 5, 1], the only window has length 1, and <code>dp[0][2] = 1&middot;5&middot;1 = 5</code>." },
+    { input: "nums = [3,0,5]", output: "20",
+      note: "The zero earns nothing whenever it is burst, but it still has to go. Burst it first (3&middot;0&middot;5 = 0), then 3&middot;5 are adjacent: 1&middot;3&middot;5 = 15 and 1&middot;5&middot;1 = 5. No zero handling appears anywhere in the code." }
+  ],
+  edgeCases: [
+    { case: "Asking which balloon to burst FIRST", handling: "The real trap, and the reason this problem is Hard. If you burst <code>k</code> first and then assume the two sides are independent subproblems, you are wrong: removing <code>k</code> makes <code>k-1</code> and <code>k+1</code> adjacent, so the left side's payouts now depend on what the right side still contains. The two halves are not sealed off. Coding that recursion anyway on <code>[3,1,5,8]</code> returns <strong>66</strong> instead of 167. Asking which balloon is burst <em>last</em> fixes it exactly, because at that moment its neighbours are guaranteed to be the range's own borders." },
+    { case: "Greedy: burst the biggest balloon first", handling: "Also wrong, and wrong on tiny inputs. On <code>[3,1,5,8]</code> the greedy order 8, 5, 3, 1 collects <strong>49</strong> against the optimum of 167 &mdash; it cashes the big balloon early and then leaves the small ones with nothing but 1s beside them. Even <code>[1,5]</code> breaks it: greedy takes 6, the optimum is 10." },
+    { case: "The 1s padded onto both ends", handling: "<code>balloons[0]</code> and <code>balloons[n+1]</code> are set to 1 so <code>balloons[left] * balloons[last] * balloons[right]</code> is always a plain three-way product with no \"if we ran off the edge, use 1\" branch. It also gives the answer a name: <code>dp[0][n+1]</code>, the window spanning both sentinels, means \"burst every real balloon\"." },
+    { case: "Padded indices are not original indices", handling: "Everything inside the loops indexes <code>balloons</code>, which is shifted by one: real balloon <code>nums[k]</code> lives at <code>balloons[k+1]</code>. Reading <code>nums[last]</code> instead of <code>balloons[last]</code> compiles fine and is off by one everywhere &mdash; and the loop bound <code>left + length + 1 &lt;= n + 1</code> exists so that <code>right</code> never runs past the closing sentinel." },
+    { case: "Zeros and the diagonal band", handling: "A zero balloon simply contributes a 0 product and the <code>Math.max</code> ignores it &mdash; no branch needed. Meanwhile the cells with <code>right &le; left + 1</code> are never written and stay 0, which is exactly right: an empty window between two adjacent borders is worth nothing, and the base case is therefore free." }
+  ],
+  keyInsight: "The state is <code>dp[left][right]</code> = the most coins obtainable by bursting every balloon <em>strictly between</em> the padded positions <code>left</code> and <code>right</code>, with those two left standing. It composes only because of one reframing: instead of choosing which balloon to burst first &mdash; whose payout depends on neighbours that keep moving &mdash; choose which one is burst <strong>last</strong>. At that final moment every other balloon inside the window is already gone, so the last balloon's neighbours are provably <code>left</code> and <code>right</code>, and its payout <code>balloons[left] &middot; balloons[last] &middot; balloons[right]</code> is a fixed, knowable number. Fixing the last burst is what genuinely severs the window into two halves that can never interact again.",
+  bruteForce: {
+    approach: "Try every possible burst order and keep the best total.",
+    complexity: "O(n!) time. For <code>[3,1,5,8]</code> that is only 24 orders and the exhaustive search does confirm 167 (via the order 1, 5, 3, 8), but at n = 300 it is hopeless. The <em>choices</em> are not the problem; the problem is that after each burst the remaining configuration is a different row, so there is nothing to memoise on until you switch to the last-burst framing."
+  },
+  approach: "Pad the array to <code>balloons = [1, nums..., 1]</code> so every real balloon always has a neighbour. Let <code>dp[left][right]</code> be the best coins from bursting everything strictly between <code>left</code> and <code>right</code>. The recurrence enumerates the <em>last</em> balloon burst in that window: <code>dp[left][right] = max over last in (left, right) of ( balloons[left] &middot; balloons[last] &middot; balloons[right] + dp[left][last] + dp[last][right] )</code>. The base case is a window with nothing inside it &mdash; <code>right == left + 1</code> &mdash; which is worth 0 and is already the array default, so no seeding loop is needed. Iterate by increasing window <code>length</code>, because <code>dp[left][last]</code> and <code>dp[last][right]</code> are both strictly shorter windows and must already be final when they are read; sweeping by row or column instead would read cells that have not been computed. The answer is <code>dp[0][n+1]</code>.",
+  complexity: {
+    time: "O(n<sup>3</sup>)",
+    space: "O(n<sup>2</sup>)",
+    explanation: "There are O(n<sup>2</sup>) windows and each one scans every interior position as the candidate last burst, giving n choices per window. The table itself is an (n+2) by (n+2) int array, of which only the strictly-upper triangle is ever written."
+  },
+  panels: [
+    { id: "b", type: "array", label: "padded balloons — indices 0 and 5 are the sentinel 1s; indices 1..4 are the real balloons 3, 1, 5, 8" },
+    { id: "dp", type: "grid", label: "dp[left][right] — rows are left (0..5), columns are right (0..5); the value is the best coins from bursting everything strictly between them" }
+  ],
+  steps: [
+    { description: 'Pad first: nums [3,1,5,8] becomes balloons [1,3,1,5,8,1]. The two 1s at the ends are not real balloons and are never burst — they only exist so every product has three factors. The dp table is 6 by 6 and starts all zero, which already encodes the base case: a window with nothing inside it earns nothing. The final answer will be dp[0][5].',
+      panels: {
+        b: { values:[1,3,1,5,8,1], matched:[0,5] },
+        dp: { values:[[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0]] } } },
+
+    { description: 'The reframing, before any numbers. Asking "which balloon do I burst first" fails because after that burst the survivors become neighbours and the two sides keep influencing each other. Asking "which balloon do I burst LAST in this window" works: at that instant everything else inside is already gone, so its neighbours are exactly the window borders left and right. That single fact makes the two sides independent.',
+      panels: {
+        b: { values:[1,3,1,5,8,1], highlight:[1,2,3,4], pointers:[{index:0,label:"left"},{index:5,label:"right"}] },
+        dp: { values:[[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0]] } } },
+
+    { description: 'Windows of length 1: a single balloon between two fixed borders, so there is no choice at all and dp is just the product. dp[0][2] = 1 times 3 times 1 = 3. dp[1][3] = 3 times 1 times 5 = 15. dp[2][4] = 1 times 5 times 8 = 40. dp[3][5] = 5 times 8 times 1 = 40. These four cells are the foundation everything else is built from.',
+      panels: {
+        b: { values:[1,3,1,5,8,1] },
+        dp: { values:[[0,0,3,0,0,0],[0,0,0,15,0,0],[0,0,0,0,40,0],[0,0,0,0,0,40],[0,0,0,0,0,0],[0,0,0,0,0,0]],
+               matched:["0,2","1,3","2,4","3,5"] } } },
+
+    { description: 'Windows of length 2 offer a real choice. Take dp[1][4], the balloons 1 and 5 between borders 3 and 8. If the 1 is last: 3 times 1 times 8 = 24, plus dp[1][2] = 0 and dp[2][4] = 40, giving 64. If the 5 is last: 3 times 5 times 8 = 120, plus dp[1][3] = 15 and dp[3][4] = 0, giving 135. The 5 wins, so dp[1][4] = 135. The other two length-2 windows come out at dp[0][3] = 30 and dp[2][5] = 48.',
+      panels: {
+        b: { values:[1,3,1,5,8,1], highlight:[2,3], pointers:[{index:1,label:"left"},{index:3,label:"last"},{index:4,label:"right"}] },
+        dp: { values:[[0,0,3,30,0,0],[0,0,0,15,135,0],[0,0,0,0,40,48],[0,0,0,0,0,40],[0,0,0,0,0,0],[0,0,0,0,0,0]],
+               matched:["1,4"], highlight:["0,3","2,5","1,3"] } } },
+
+    { description: 'Windows of length 3. For dp[0][4] — balloons 3, 1, 5 between the left sentinel and the 8 — there are three candidates for the last burst. Last = the 3: 1 times 3 times 8 = 24 plus dp[0][1] = 0 plus dp[1][4] = 135, giving 159. Last = the 1: 8 plus 3 plus 40, giving 51. Last = the 5: 40 plus 30 plus 0, giving 70. So dp[0][4] = 159. Symmetrically dp[1][5] = 159.',
+      panels: {
+        b: { values:[1,3,1,5,8,1], highlight:[1,2,3], pointers:[{index:0,label:"left"},{index:1,label:"last"},{index:4,label:"right"}] },
+        dp: { values:[[0,0,3,30,159,0],[0,0,0,15,135,159],[0,0,0,0,40,48],[0,0,0,0,0,40],[0,0,0,0,0,0],[0,0,0,0,0,0]],
+               matched:["0,4","1,5"] } } },
+
+    { description: 'The full window, length 4: dp[0][5], everything between the two sentinels. Four candidates. Last = 3: 1 times 3 times 1 = 3 plus dp[1][5] = 159, giving 162. Last = 1: 1 plus 3 plus 48 = 52. Last = 5: 5 plus 30 plus 40 = 75. Last = 8: 1 times 8 times 1 = 8 plus dp[0][4] = 159 plus dp[4][5] = 0, giving 167. The 8 wins.',
+      panels: {
+        b: { values:[1,3,1,5,8,1], highlight:[1,2,3], pointers:[{index:0,label:"left"},{index:4,label:"last"},{index:5,label:"right"}] },
+        dp: { values:[[0,0,3,30,159,167],[0,0,0,15,135,159],[0,0,0,0,40,48],[0,0,0,0,0,40],[0,0,0,0,0,0],[0,0,0,0,0,0]],
+               matched:["0,5"], highlight:["0,4"] } } },
+
+    { description: 'Answer: dp[0][5] = 167. Unrolling the winning choices gives the burst order 1, 5, 3, 8 — the 8 is burst last, the 3 is last within the window to its left, and so on. Counting it out by hand: 3 times 1 times 5 = 15, then 3 times 5 times 8 = 120, then 1 times 3 times 8 = 24, then 1 times 8 times 1 = 8, summing to 167. Note the intuition it encodes: keep the big balloons alive as long as possible so the small ones burst beside them.',
+      panels: {
+        b: { values:[1,3,1,5,8,1], matched:[1,2,3,4] },
+        dp: { values:[[0,0,3,30,159,167],[0,0,0,15,135,159],[0,0,0,0,40,48],[0,0,0,0,0,40],[0,0,0,0,0,0],[0,0,0,0,0,0]],
+               matched:["0,5"] } } },
+
+    { description: 'Two ways to get this wrong, both measured. Greedy biggest-first bursts 8, 5, 3, 1 and collects only 49. The natural first-burst recursion — pick a balloon, cash it, then solve the two sides as if they were sealed off — returns 66. Both fail for the same reason: they commit to a payout using neighbours that the rest of the plan is still free to change. Only fixing the LAST burst makes a subproblem whose borders can never move.',
+      panels: {
+        b: { values:[1,3,1,5,8,1], highlight:[4] },
+        dp: { values:[[0,0,3,30,159,167],[0,0,0,15,135,159],[0,0,0,0,40,48],[0,0,0,0,0,40],[0,0,0,0,0,0],[0,0,0,0,0,0]],
+               matched:["0,5"] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

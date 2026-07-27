@@ -154,21 +154,21 @@ Status values: `todo`, `java-done`, `html-done`, `done`.
 
 | # | Problem | Java | HTML | Status |
 |---|---|---|---|---|
-| 106 | Coin Change | `CoinChange.java` | `coin-change.html` | todo |
-| 107 | Maximum Product Subarray | `MaxProductSubarray.java` | `maximum-product-subarray.html` | todo |
-| 108 | Word Break | `WordBreak.java` | `word-break.html` | todo |
-| 109 | Longest Increasing Subsequence | `LongestIncreasingSubsequence.java` | `longest-increasing-subsequence.html` | todo |
-| 110 | Partition Equal Subset Sum | `PartitionEqualSubsetSum.java` | `partition-equal-subset-sum.html` | todo |
-| 111 | Unique Paths | `UniquePaths.java` | `unique-paths.html` | todo |
-| 112 | Longest Common Subsequence | `LongestCommonSubsequence.java` | `longest-common-subsequence.html` | todo |
-| 113 | Best Time to Buy and Sell Stock With Cooldown | `BestTimeBuySellCooldown.java` | `best-time-to-buy-and-sell-stock-with-cooldown.html` | todo |
-| 114 | Coin Change II | `CoinChangeII.java` | `coin-change-ii.html` | todo |
-| 115 | Target Sum | `TargetSum.java` | `target-sum.html` | todo |
-| 116 | Interleaving String | `InterleavingString.java` | `interleaving-string.html` | todo |
-| 117 | Longest Increasing Path in a Matrix | `LongestIncreasingPathMatrix.java` | `longest-increasing-path-in-a-matrix.html` | todo |
-| 118 | Distinct Subsequences | `DistinctSubsequences.java` | `distinct-subsequences.html` | todo |
-| 119 | Edit Distance | `EditDistance.java` | `edit-distance.html` | todo |
-| 120 | Burst Balloons | `BurstBalloons.java` | `burst-balloons.html` | todo |
+| 106 | Coin Change | `CoinChange.java` | `coin-change.html` | done |
+| 107 | Maximum Product Subarray | `MaxProductSubarray.java` | `maximum-product-subarray.html` | done |
+| 108 | Word Break | `WordBreak.java` | `word-break.html` | done |
+| 109 | Longest Increasing Subsequence | `LongestIncreasingSubsequence.java` | `longest-increasing-subsequence.html` | done |
+| 110 | Partition Equal Subset Sum | `PartitionEqualSubsetSum.java` | `partition-equal-subset-sum.html` | done |
+| 111 | Unique Paths | `UniquePaths.java` | `unique-paths.html` | done |
+| 112 | Longest Common Subsequence | `LongestCommonSubsequence.java` | `longest-common-subsequence.html` | done |
+| 113 | Best Time to Buy and Sell Stock With Cooldown | `BestTimeBuySellCooldown.java` | `best-time-to-buy-and-sell-stock-with-cooldown.html` | done |
+| 114 | Coin Change II | `CoinChangeII.java` | `coin-change-ii.html` | done |
+| 115 | Target Sum | `TargetSum.java` | `target-sum.html` | done |
+| 116 | Interleaving String | `InterleavingString.java` | `interleaving-string.html` | done |
+| 117 | Longest Increasing Path in a Matrix | `LongestIncreasingPathMatrix.java` | `longest-increasing-path-in-a-matrix.html` | done |
+| 118 | Distinct Subsequences | `DistinctSubsequences.java` | `distinct-subsequences.html` | done |
+| 119 | Edit Distance | `EditDistance.java` | `edit-distance.html` | done |
+| 120 | Burst Balloons | `BurstBalloons.java` | `burst-balloons.html` | done |
 
 ## Day 9 (src/day9/, docs/day9/)
 

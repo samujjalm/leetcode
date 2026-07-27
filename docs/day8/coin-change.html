@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>106. Coin Change — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "106. Coin Change",
+  category: "1-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "You are given coin denominations and a target amount, with an unlimited supply of every denomination. Return the fewest coins that sum to exactly the target, or -1 if no combination reaches it. In other words, ignore <em>which</em> coins you pick and ask only for the shortest possible multiset whose values add up to the amount.",
+  constraints: [
+    "1 &le; coins.length &le; 12",
+    "1 &le; coins[i] &le; 2<sup>31</sup> &minus; 1",
+    "0 &le; amount &le; 10<sup>4</sup>",
+    "Each denomination may be used any number of times"
+  ],
+  examples: [
+    { input: "coins = [1,2,5], amount = 11", output: "3", note: "11 = 5 + 5 + 1. Two coins can't work (the largest pair is 5 + 5 = 10), and 5 + 2 + 2 + 2 needs four, so 3 is minimal." },
+    { input: "coins = [2], amount = 3", output: "-1", note: "Every sum of 2s is even, so 3 is unreachable. <code>dp[3]</code> never drops below the sentinel, and the final <code>&gt; amount</code> test converts it to &minus;1." },
+    { input: "coins = [1], amount = 0", output: "0", note: "Zero coins already make zero. The outer loop never runs and <code>dp[0] = 0</code> is returned untouched." },
+    { input: "coins = [1,3,4], amount = 6", output: "2", note: "3 + 3. Greedy grabs the 4 first and is then stuck with 4 + 1 + 1 = three coins &mdash; proof that largest-first is wrong." }
+  ],
+  edgeCases: [
+    { case: "The <code>amount + 1</code> sentinel &mdash; why that exact value", handling: "Every coin is worth at least 1, so a genuine answer can never use more than <code>amount</code> coins. Filling the table with <code>amount + 1</code> therefore creates a value that is strictly larger than any real answer, so it loses every <code>Math.min()</code> it enters, yet is still a small ordinary integer. The final line <code>dp[amount] &gt; amount ? -1 : dp[amount]</code> reads it back as \"unreachable\"." },
+    { case: "Using <code>Integer.MAX_VALUE</code> as the sentinel instead", handling: "<strong>The real trap.</strong> <code>dp[a - coin] + 1</code> is evaluated <em>before</em> the min, so when <code>dp[a - coin]</code> is <code>Integer.MAX_VALUE</code> the <code>+ 1</code> silently overflows to <code>Integer.MIN_VALUE</code> &mdash; which then <em>wins</em> the min. Running that variant on <code>coins = [2], amount = 3</code> returns <code>-2147483648</code> instead of &minus;1. It is especially nasty because it only misbehaves when some intermediate amount is unreachable: the same buggy code still returns the correct 3 for <code>coins = [1,2,5], amount = 11</code>." },
+    { case: "A coin larger than the current amount", handling: "The guard <code>if (coin &lt;= a)</code> skips it. Without that check <code>dp[a - coin]</code> would index the array with a negative subscript and throw <code>ArrayIndexOutOfBoundsException</code> &mdash; the guard is doing bounds checking, not just optimisation." },
+    { case: "amount = 0", handling: "<code>new int[1]</code> is allocated, filled with the sentinel 1, then <code>dp[0]</code> is overwritten with 0. The <code>a = 1; a &lt;= 0</code> loop never executes, and <code>dp[0] &gt; 0</code> is false, so 0 is returned. The base case handles itself." },
+    { case: "Trusting greedy largest-coin-first", handling: "Greedy is correct for real-world currency systems but not in general. On <code>coins = [1,3,4], amount = 6</code> greedy takes 4, then 1, then 1 &mdash; <strong>3 coins</strong> &mdash; while the DP table finds <code>dp[6] = 2</code> via 3 + 3. Taking the biggest coin destroys the remainder's structure, which is exactly why every amount has to be solved independently." }
+  ],
+  keyInsight: "The subproblem is one number: <code>dp[a]</code> = the fewest coins that sum to exactly <code>a</code>. It composes because the <em>last</em> coin of any optimal solution for <code>a</code> must be some denomination <code>c</code>, and after removing it what remains must itself be an optimal solution for <code>a - c</code> &mdash; otherwise you could swap in the better one and beat the original. So you never need to know which coins were used, only how many, which is what collapses an exponential search into a single array of <code>amount + 1</code> integers. Because <code>a - c &lt; a</code> always, filling the table from 0 upward guarantees every value you read is already final.",
+  bruteForce: {
+    approach: "Recurse on the remaining amount: try each coin, subtract it, and return <code>1 + min(</code>result of the smaller amount<code>)</code>, bottoming out at 0. Correct, but the same remaining amount is re-solved along every distinct order of coins that reaches it.",
+    complexity: "O(c<sup>amount</sup>) time, where <code>c</code> is the number of denominations &mdash; the tree branches <code>c</code> ways at every level and is up to <code>amount</code> levels deep. Yet there are only <code>amount + 1</code> distinct states, so almost all of that work is duplicated. Memoising on the remaining amount, or filling a table bottom-up as the Java does, brings it down to O(amount &times; c)."
+  },
+  approach: "Allocate <code>dp</code> of length <code>amount + 1</code> and fill it with the sentinel <code>amount + 1</code>, then set <code>dp[0] = 0</code> because zero coins make zero. Sweep <code>a</code> from 1 up to <code>amount</code>, and for each <code>a</code> try every denomination that fits, applying the recurrence <code>dp[a] = min(dp[a], dp[a - coin] + 1)</code> over all <code>coin &le; a</code>. The invariant that makes this safe is the ordering: when <code>dp[a]</code> is computed, every index below <code>a</code> is already final, so <code>dp[a - coin]</code> is never a partial value. The sentinel is the second half of the trick &mdash; unreachable amounts keep a value larger than any legal answer, and a chain built on an unreachable amount stays too large to win any later <code>min()</code>. Finally, <code>dp[amount] &gt; amount</code> distinguishes \"never improved\" from a real answer and returns &minus;1 in that case.",
+  complexity: {
+    time: "O(amount &times; c)",
+    space: "O(amount)",
+    explanation: "The outer loop runs <code>amount</code> times and the inner loop scans all <code>c</code> denominations, each doing O(1) work &mdash; no substring or set operations hide inside. The only storage is the single <code>dp</code> array of <code>amount + 1</code> ints; unlike a Fibonacci-shaped recurrence this one reads <code>dp[a - coin]</code> for arbitrarily distant <code>coin</code>, so the whole table has to stay live and rolling variables are not an option."
+  },
+  panels: [
+    { id: "coins", type: "array", label: "coins — every denomination is retried at every amount" },
+    { id: "dp", type: "array", label: "dp[a] = fewest coins that make exactly a (12 is the impossible sentinel)" }
+  ],
+  steps: [
+    { description: "Setup. amount = 11, so the sentinel is amount + 1 = 12 — larger than any honest answer, because 11 pennies is the worst case. Fill every cell with 12, then overwrite dp[0] = 0: zero coins make zero. That single true cell is the seed everything else grows from.",
+      panels: {
+        coins: { values:[1,2,5] },
+        dp: { values:[0,12,12,12,12,12,12,12,12,12,12,12], matched:[0] } } },
+    { description: "a = 1. Only the coin 1 fits (2 and 5 are skipped by the coin <= a guard). dp[0] + 1 = 1 beats the sentinel 12, so dp[1] = 1.",
+      panels: {
+        coins: { values:[1,2,5], highlight:[0] },
+        dp: { values:[0,1,12,12,12,12,12,12,12,12,12,12], highlight:[0], matched:[1], pointers:[{index:1,label:"a"}] } } },
+    { description: "a = 2. Coin 1 offers dp[1] + 1 = 2. Coin 2 offers dp[0] + 1 = 1, which is better, so dp[2] = 1. This is the recurrence in miniature: two candidate last coins, keep the cheaper.",
+      panels: {
+        coins: { values:[1,2,5], highlight:[1] },
+        dp: { values:[0,1,1,12,12,12,12,12,12,12,12,12], highlight:[0,1], matched:[2], pointers:[{index:2,label:"a"}] } } },
+    { description: "a = 3 and a = 4 fall out the same way. For 3, coin 1 gives dp[2] + 1 = 2 and coin 2 gives dp[1] + 1 = 2 — a tie, dp[3] = 2. For 4, coin 2 gives dp[2] + 1 = 2, so dp[4] = 2.",
+      panels: {
+        coins: { values:[1,2,5], highlight:[0,1] },
+        dp: { values:[0,1,1,2,2,12,12,12,12,12,12,12], matched:[3,4], pointers:[{index:4,label:"a"}] } } },
+    { description: "a = 5. Coin 1 gives dp[4] + 1 = 3, coin 2 gives dp[3] + 1 = 3, but coin 5 gives dp[0] + 1 = 1 and wins outright. dp[5] = 1. Note the loop still evaluated all three — it never assumes the biggest coin is best.",
+      panels: {
+        coins: { values:[1,2,5], highlight:[2] },
+        dp: { values:[0,1,1,2,2,1,12,12,12,12,12,12], highlight:[0,3,4], matched:[5], pointers:[{index:5,label:"a"}] } } },
+    { description: "Amounts 6 through 10 fill in from the cells already settled: dp[6] = 2, dp[7] = 2, dp[8] = 3, dp[9] = 3, dp[10] = 2. Every one of them read only indices strictly below itself, which is exactly why the upward sweep is safe.",
+      panels: {
+        coins: { values:[1,2,5] },
+        dp: { values:[0,1,1,2,2,1,2,2,3,3,2,12], matched:[6,7,8,9,10], pointers:[{index:10,label:"a"}] } } },
+    { description: "a = 11, the last cell. Coin 1 reads dp[10] + 1 = 3. Coin 2 reads dp[9] + 1 = 4, worse. Coin 5 reads dp[6] + 1 = 3, a tie. dp[11] = 3, and since 3 is not greater than 11 the answer is 3 — the coins 5 + 5 + 1.",
+      panels: {
+        coins: { values:[1,2,5], highlight:[0,1,2] },
+        dp: { values:[0,1,1,2,2,1,2,2,3,3,2,3], highlight:[6,9,10], matched:[11], pointers:[{index:11,label:"a"}] } } },
+    { description: "Contrast with coins = [2], amount = 3, where the sentinel is 4. dp[1] is never improved and stays 4. At a = 3 the only candidate is dp[1] + 1 = 5, which loses the min against 4, so dp[3] stays 4. Since 4 > 3, the answer is -1. Had the sentinel been Integer.MAX_VALUE, that same dp[1] + 1 would have overflowed to -2147483648 and won the min, returning -2147483648 instead.",
+      panels: {
+        coins: { values:[2], highlight:[0] },
+        dp: { values:[0,4,1,4], highlight:[1], pointers:[{index:3,label:"a"},{index:1,label:"unreachable"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

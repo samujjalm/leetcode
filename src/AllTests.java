@@ -105,6 +105,22 @@ import day7.RedundantConnectionTest;
 import day7.SwimInRisingWaterTest;
 import day7.WordLadderTest;
 
+import day8.BestTimeBuySellCooldownTest;
+import day8.BurstBalloonsTest;
+import day8.CoinChangeIITest;
+import day8.CoinChangeTest;
+import day8.DistinctSubsequencesTest;
+import day8.EditDistanceTest;
+import day8.InterleavingStringTest;
+import day8.LongestCommonSubsequenceTest;
+import day8.LongestIncreasingPathMatrixTest;
+import day8.LongestIncreasingSubsequenceTest;
+import day8.MaxProductSubarrayTest;
+import day8.PartitionEqualSubsetSumTest;
+import day8.TargetSumTest;
+import day8.UniquePathsTest;
+import day8.WordBreakTest;
+
 public class AllTests {
     private static int failed = 0;
 
@@ -227,6 +243,23 @@ public class AllTests {
         run("LongestPalindromicSubstringTest", LongestPalindromicSubstringTest::main);
         run("PalindromicSubstringsTest", PalindromicSubstringsTest::main);
         run("DecodeWaysTest", DecodeWaysTest::main);
+
+        // Day 8
+        run("CoinChangeTest", CoinChangeTest::main);
+        run("MaxProductSubarrayTest", MaxProductSubarrayTest::main);
+        run("WordBreakTest", WordBreakTest::main);
+        run("LongestIncreasingSubsequenceTest", LongestIncreasingSubsequenceTest::main);
+        run("PartitionEqualSubsetSumTest", PartitionEqualSubsetSumTest::main);
+        run("UniquePathsTest", UniquePathsTest::main);
+        run("LongestCommonSubsequenceTest", LongestCommonSubsequenceTest::main);
+        run("BestTimeBuySellCooldownTest", BestTimeBuySellCooldownTest::main);
+        run("CoinChangeIITest", CoinChangeIITest::main);
+        run("TargetSumTest", TargetSumTest::main);
+        run("InterleavingStringTest", InterleavingStringTest::main);
+        run("LongestIncreasingPathMatrixTest", LongestIncreasingPathMatrixTest::main);
+        run("DistinctSubsequencesTest", DistinctSubsequencesTest::main);
+        run("EditDistanceTest", EditDistanceTest::main);
+        run("BurstBalloonsTest", BurstBalloonsTest::main);
 
         System.out.println(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
     }

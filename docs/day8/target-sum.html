@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>115. Target Sum — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "115. Target Sum",
+  category: "2-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Given an array of non-negative integers and a target, put either a <code>+</code> or a <code>-</code> in front of <em>every</em> number and concatenate them into an expression. Return how many different sign assignments evaluate to the target. In other words, each number must take exactly one of two signs &mdash; there is no option to leave a number out &mdash; so there are 2<sup>n</sup> candidate expressions and you are counting the ones that hit the target.",
+  constraints: [
+    "1 &le; nums.length &le; 20",
+    "0 &le; nums[i] &le; 1000, and 0 &le; sum(nums) &le; 1000",
+    "-1000 &le; target &le; 1000"
+  ],
+  examples: [
+    { input: "nums = [1,1,1,1,1], target = 3", output: "5", note: "exactly one of the five 1s must be negative, and there are 5 choices of which: -1+1+1+1+1, +1-1+1+1+1, and so on" },
+    { input: "nums = [1], target = 1", output: "1", note: "two branches, +1 and -1; only +1 reaches the target" },
+    { input: "nums = [1,1,1,1,1], target = 6", output: "0", note: "the whole array sums to 5, so 6 is out of range &mdash; but the recursion still explores everything before concluding 0, since there is no pruning" },
+    { input: "nums = [0,0,0,0,0], target = 0", output: "32", note: "+0 and -0 are different <em>expressions</em> even though they are the same number, so all 2<sup>5</sup> assignments count" }
+  ],
+  edgeCases: [
+    { case: "A single number", handling: "<code>count</code> branches into <code>(1, +1)</code> and <code>(1, -1)</code>, both of which hit the <code>index == nums.length</code> base case immediately. Only the first equals the target. Verified: <code>findTargetSumWays(new int[]{1}, 1) == 1</code>." },
+    { case: "A target nothing can reach", handling: "Every leaf fails the <code>sum == target</code> test, so every memo entry &mdash; including the root &mdash; is 0. Verified: <code>findTargetSumWays(new int[]{1,1,1,1,1}, 6) == 0</code>. Note the code does no feasibility check: it explores the whole (memoised) state space first. A cheap prune would be to bail when <code>Math.abs(target - sum)</code> exceeds the sum of the numbers still to come." },
+    { case: "Zeros in the array", handling: "A 0 still branches twice, into <code>sum + 0</code> and <code>sum - 0</code> &mdash; the same state. The second call is a pure cache hit, but the two returned values are <strong>added</strong>, not deduplicated, so both sign choices are counted. That is correct: LeetCode treats <code>+0</code> and <code>-0</code> as distinct expressions. Verified: <code>findTargetSumWays(new int[]{0,0,0,0,0}, 0) == 32</code>, and the memo holds only 5 entries to produce it &mdash; <code>{0,0=32, 1,0=16, 2,0=8, 3,0=4, 4,0=2}</code>." },
+    { case: "Memoising on <code>index</code> alone", handling: "The real trap, and it looks tempting because the index is the thing that visibly advances. Run it: keying the map on just the index returns <strong>16</strong> for <code>([1,1,1,1,1], 3)</code> instead of 5, and the whole memo shrinks to five entries, <code>{4=1, 3=2, 2=4, 1=8, 0=16}</code>. The first reuse is innocent by luck &mdash; <code>memo[4]</code>, computed at sum 4, is handed back at sum 2 where the true answer also happens to be 1. The damage starts one level up: <code>memo[3] = 2</code> was computed at sum 3 and is then returned for sum 1, whose true answer is 1. Every level above doubles the error &mdash; 4, 8, 16. The running sum is half the state; a cache keyed on only the other half is answering a different question than the one being asked." },
+    { case: "The string concatenation key", handling: "<code>index + \",\" + sum</code> is <em>correct</em> &mdash; the comma keeps <code>(1, 12)</code> and <code>(11, 2)</code> from colliding, and negative sums serialise unambiguously &mdash; but it allocates a <code>String</code> and hashes it on every single call. Faster options: pack the pair into a <code>long</code> (<code>((long) index &lt;&lt; 32) ^ (sum &amp; 0xffffffffL)</code>) in a <code>HashMap&lt;Long, Integer&gt;</code>, use one <code>HashMap</code> per index, or &mdash; once you know <code>sum(nums) &le; 1000</code> &mdash; an <code>int[n+1][2001]</code> offset array with no hashing at all. Also worth noticing: <code>Integer cached = memo.get(key); if (cached != null)</code> is a deliberate one-lookup idiom instead of <code>containsKey</code> plus <code>get</code>, safe here because a stored count is never null." }
+  ],
+  keyInsight: "The 2-D state is the pair <em>(index, runningSum)</em>: how many numbers have already been given a sign, and what the signed total of those numbers is. Both halves are needed &mdash; index says which decisions are still ahead, runningSum says how far from the target you currently stand &mdash; and together they determine the entire remaining problem, which is precisely what makes caching legal. Two completely different sign patterns that happen to arrive at the same index carrying the same sum have identical futures, so the second one may read the first one's answer straight out of the memo instead of re-expanding a whole subtree. That is a 2-D table in disguise: rows are indices, columns are reachable sums, and recursion fills it lazily from the deepest index back up rather than eagerly with loops.",
+  bruteForce: {
+    approach: "Enumerate all 2<sup>n</sup> sign assignments &mdash; recurse with a <code>+</code> and a <code>-</code> at every index and test the total at each leaf &mdash; with no memo at all.",
+    complexity: "O(2<sup>n</sup>) time. With n capped at 20 that is about a million leaves, so brute force does technically finish; the honest reason to memoise is that the number of <em>distinct</em> states is only O(n &times; sum), which is far smaller. On <code>[1,1,1,1,1]</code> the plain recursion makes 63 calls while the memoised version makes 31 and stores 15 entries."
+  },
+  approach: "This solution is memoised recursion (top-down), not a filled table &mdash; there is no <code>int[][]</code> anywhere, just a <code>HashMap</code> that grows as states are discovered. Define <code>count(index, sum)</code> = the number of ways to sign <code>nums[index..]</code> so that the final total equals <code>target</code>. The recurrence is <code>count(index, sum) = count(index+1, sum + nums[index]) + count(index+1, sum - nums[index])</code>: two branches and no third, because every number is obliged to take a sign &mdash; there is no skip. The base case is <code>index == nums.length</code>, returning 1 when <code>sum == target</code> and 0 otherwise; those leaves are where all the counting actually happens, and everything above is just addition. Because this is recursion, the table fills from the deepest index back up toward index 0, and only genuinely reachable <code>(index, sum)</code> pairs ever get an entry &mdash; 15 of them on <code>[1,1,1,1,1]</code>, versus the 6 &times; 11 grid a bottom-up tabulation would allocate. The memo key is the whole state, <code>index + \",\" + sum</code>, which is what lets two different sign histories that converge on the same position share one answer.",
+  complexity: {
+    time: "O(n &times; S)",
+    space: "O(n &times; S)",
+    explanation: "n = nums.length and S = the number of distinct running sums reachable at a given index, bounded by 2 &times; sum(nums) + 1 (at most 2001 under the constraints). Each state is expanded once and does O(1) work beyond its two recursive calls. Space is the memo plus O(n) recursion depth &mdash; and since n is at most 20, the stack is never a concern here."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums = [1, 1, 1, 1, 1] — pointer marks index, the number about to be signed" },
+    { id: "memo", type: "map", label: "memo — key is index,runningSum; value is the number of ways from that state" }
+  ],
+  steps: [
+    { description: "Start at count(index=0, sum=0) with target 3. Every number must take a sign, so each call has exactly two branches, + and -, and no skip — 32 leaves in the full tree, 63 calls if nothing is cached. The memo is empty; entries appear only as subtrees finish, deepest first.",
+      panels: {
+        nums: { values:[1,1,1,1,1], pointers:[{index:0,label:"index 0, sum 0"}] },
+        memo: { entries:[] } } },
+    { description: "Dive down the all-plus spine: (1,1), (2,2), (3,3), (4,4). At index 4 the last number is signed both ways, landing past the end of the array with sum 5 (not the target, 0 ways) and sum 3 (target hit, 1 way). Those two leaves are the only place a number is ever actually counted. The first memo entry is written on the way back out: 4,4 maps to 1.",
+      panels: {
+        nums: { values:[1,1,1,1,1], matched:[0,1,2,3], highlight:[4], pointers:[{index:4,label:"index 4, sum 4"}] },
+        memo: { entries:[{key:"4,4",value:1,matched:true}] } } },
+    { description: "Back at (3,3), take the minus branch: count(4, 2). Its leaves are sum 3 (hit) and sum 1 (miss), so it is 1 way, stored as 4,2. Now (3,3) has both children: 1 + 1 = 2, stored as 3,3. Two different states at index 4, two different answers — which is already a hint that the sum belongs in the key.",
+      panels: {
+        nums: { values:[1,1,1,1,1], matched:[0,1,2], highlight:[3,4], pointers:[{index:3,label:"index 3, sum 3"}] },
+        memo: { entries:[{key:"4,4",value:1},{key:"4,2",value:1,matched:true},{key:"3,3",value:2,matched:true}] } } },
+    { description: "Now (2,2)'s minus branch: count(3, 1). Its plus child is count(4, 2) — already in the memo, so it returns 1 instantly without visiting a single leaf. That is the first cache hit. Its minus child count(4, 0) has leaves 1 and -1, neither equal to 3, so 4,0 maps to 0. That makes 3,1 equal 1 + 0 = 1, and therefore 2,2 equals 2 + 1 = 3.",
+      panels: {
+        nums: { values:[1,1,1,1,1], matched:[0,1], highlight:[2,3,4], pointers:[{index:2,label:"index 2, sum 2"}] },
+        memo: { entries:[{key:"4,4",value:1},{key:"4,2",value:1},{key:"3,3",value:2},{key:"4,0",value:0,matched:true},{key:"3,1",value:1,matched:true},{key:"2,2",value:3,matched:true}] } } },
+    { description: "Next, (1,1)'s minus branch: count(2, 0). Its plus child count(3, 1) is another cache hit, returning 1. Its minus child count(3, -1) expands 4,-2 as 0 and then itself as 0. So 2,0 is 1. That completes the root's plus branch: 1,1 equals 2,2 plus 2,0, which is 3 + 1 = 4 — the four ways that start with a plus.",
+      panels: {
+        nums: { values:[1,1,1,1,1], matched:[0], highlight:[1,2,3,4], pointers:[{index:1,label:"index 1, sum 1"}] },
+        memo: { entries:[{key:"4,4",value:1},{key:"4,2",value:1},{key:"3,3",value:2},{key:"4,0",value:0},{key:"3,1",value:1},{key:"2,2",value:3},{key:"4,-2",value:0,matched:true},{key:"3,-1",value:0,matched:true},{key:"2,0",value:1,matched:true},{key:"1,1",value:4,matched:true}] } } },
+    { description: "The root's minus branch: count(1, -1). Its plus child count(2, 0) is a cache hit worth 1 — that whole subtree, reached here by a completely different sign pattern, is never re-expanded. Its minus child count(2, -2) drifts too far negative to recover, filling 4,-4, 3,-3 and 2,-2 all with 0. So 1,-1 is 1 + 0 = 1: exactly one way starting with a minus.",
+      panels: {
+        nums: { values:[1,1,1,1,1], highlight:[0,1,2,3,4], pointers:[{index:1,label:"index 1, sum -1"}] },
+        memo: { entries:[{key:"4,4",value:1},{key:"4,2",value:1},{key:"3,3",value:2},{key:"4,0",value:0},{key:"3,1",value:1},{key:"2,2",value:3},{key:"4,-2",value:0},{key:"3,-1",value:0},{key:"2,0",value:1},{key:"1,1",value:4},{key:"4,-4",value:0,matched:true},{key:"3,-3",value:0,matched:true},{key:"2,-2",value:0,matched:true},{key:"1,-1",value:1,matched:true}] } } },
+    { description: "The root closes: count(0, 0) = 4 + 1 = 5, stored as 0,0. The whole run made 31 calls with 6 cache hits and 15 memo entries, against 63 calls for the unmemoised recursion. The answer is 5: the five expressions with exactly one minus sign.",
+      panels: {
+        nums: { values:[1,1,1,1,1], matched:[0,1,2,3,4], pointers:[{index:0,label:"index 0, sum 0"}] },
+        memo: { entries:[{key:"4,4",value:1},{key:"4,2",value:1},{key:"3,3",value:2},{key:"4,0",value:0},{key:"3,1",value:1},{key:"2,2",value:3},{key:"4,-2",value:0},{key:"3,-1",value:0},{key:"2,0",value:1},{key:"1,1",value:4},{key:"4,-4",value:0},{key:"3,-3",value:0},{key:"2,-2",value:0},{key:"1,-1",value:1},{key:"0,0",value:5,matched:true}] } } },
+    { description: "The trap, actually run. Key the memo on index alone and the map collapses to five entries. The first reuse gets away with it by luck: memo[4] = 1, computed at sum 4, is handed back at sum 2 where the truth also happens to be 1. The damage starts one level up — memo[3] = 2 was computed at sum 3 and is then returned for sum 1, whose real answer is 1. Every level above doubles the error: 4, then 8, then 16, and the method returns 16. The running sum is half the state; keep it in the key and the answer is 5.",
+      panels: {
+        nums: { values:[1,1,1,1,1], highlight:[3], pointers:[{index:3,label:"memo[3] reused across two different sums"}] },
+        memo: { entries:[{key:"4",value:"1 — computed at sum 4, reused at sum 2"},{key:"3",value:"2 — computed at sum 3, reused at sum 1 where the truth is 1",matched:true},{key:"2",value:4},{key:"1",value:8},{key:"0",value:"16 — wrong; correct is 5",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

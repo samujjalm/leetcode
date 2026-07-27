@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>114. Coin Change II — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "114. Coin Change II",
+  category: "2-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Given coin denominations of unlimited supply and a target <code>amount</code>, return how many distinct <em>combinations</em> of coins add up to that amount exactly. Return 0 if the amount cannot be made. In other words, order does not matter &mdash; {1, 2} and {2, 1} are the same combination and must be counted once &mdash; and any coin may be used as many times as you like.",
+  constraints: [
+    "1 &le; coins.length &le; 300",
+    "1 &le; coins[i] &le; 5000, all denominations distinct",
+    "0 &le; amount &le; 5000",
+    "The answer is guaranteed to fit in a signed 32-bit int"
+  ],
+  examples: [
+    { input: "amount = 5, coins = [1, 2, 5]", output: "4", note: "{5}, {2,2,1}, {2,1,1,1}, {1,1,1,1,1} &mdash; four multisets. Counting ordered sequences instead would give 9." },
+    { input: "amount = 3, coins = [2]", output: "0", note: "3 is odd and the only coin is even, so nothing reaches it &mdash; note the answer is 0, not -1 as in Coin Change" },
+    { input: "amount = 0, coins = [1]", output: "1", note: "the empty selection makes 0, and it counts &mdash; this is the <code>dp[0] = 1</code> seed, and every other count is ultimately built from it" },
+    { input: "amount = 4, coins = [1, 2]", output: "3", note: "{2,2}, {2,1,1}, {1,1,1,1} &mdash; the same coin may repeat, which is what the upward inner loop buys you" }
+  ],
+  edgeCases: [
+    { case: "amount = 0", handling: "The table is a single cell, <code>dp[0] = 1</code>. Every inner loop is <code>for (int a = coin; a &lt;= 0; a++)</code>, and since all coins are at least 1, no body ever executes. Returns 1. Verified: <code>change(0, new int[]{1}) == 1</code>. The empty selection is a legitimate combination, and this is not a special case bolted on &mdash; it is the base case the whole recurrence stands on." },
+    { case: "An amount nothing can reach", handling: "<code>change(3, new int[]{2})</code> fills <code>dp[2] = 1</code>, then at a = 3 does <code>dp[3] += dp[1]</code>, and <code>dp[1]</code> is 0, so <code>dp[3]</code> stays 0. Verified: returns 0. Contrast with Coin Change (#106), which must return <strong>-1</strong> for unreachable and therefore needs an explicit sentinel; here 0 is a perfectly good count and no sentinel is required." },
+    { case: "A coin bigger than the amount", handling: "The inner loop starts at <code>a = coin</code>, so when <code>coin &gt; amount</code> the loop condition fails immediately and nothing happens. There is no <code>if</code> guard and no risk of a negative index into <code>dp[a - coin]</code> &mdash; the loop's lower bound <em>is</em> the guard." },
+    { case: "Swapping the two loops", handling: "The featured trap. Put the amount loop outside and the coin loop inside and this counts <em>permutations</em>: run on <code>(5, [1,2,5])</code> that version returns <strong>9</strong>, not 4, because {2,1,1,1}, {1,2,1,1}, {1,1,2,1} and {1,1,1,2} are all tallied separately. Coin-outer fixes a denomination order so each combination is only ever built in non-decreasing coin order and is therefore reached once. Worth knowing: in Coin Change (#106) the equivalent swap is harmless &mdash; that problem takes a <code>min</code>, which is insensitive to the order values arrive in, and indeed <code>CoinChange.java</code> uses amount-outer. Verified by running both nestings of the min version over amounts 0 to 40: identical results throughout. Counting is the operation that makes order matter." },
+    { case: "The inner loop direction", handling: "<code>for (int a = coin; a &lt;= amount; a++)</code> runs <em>upward</em> on purpose. When it reaches a, <code>dp[a - coin]</code> may already have been updated for this very coin, so the coin can feed itself and be reused without limit. <code>PartitionEqualSubsetSum.java</code> uses the same flat array over the same shape of loop but sweeps <em>downward</em> (<code>for (int s = target; s &gt;= num; s--)</code>) for exactly the opposite reason: there each item may be used at most once, so <code>dp[s - num]</code> must still be the pre-item value. Same array, opposite direction, opposite meaning &mdash; unbounded knapsack versus 0/1." }
+  ],
+  keyInsight: "The honest state is 2-D: dp[i][a] = the number of combinations making amount a using only the first i denominations. i indexes <em>which coins are allowed</em> and a indexes <em>how much is left to make</em>, and you need both because 'how many ways' depends on the menu as well as the target. It composes because for the i-th coin you either use it at least once, leaving dp[i][a - coin] ways (still allowed to reach for that coin again), or you never use it at all, leaving dp[i-1][a] ways &mdash; two disjoint, exhaustive cases, so the counts add. Sweeping the coins as the outer loop imposes a fixed order on the denominations, and that is what stops {1,2} and {2,1} being tallied twice: every combination is only ever assembled in non-decreasing coin order. Since a row only ever reads its own row and the one immediately above, the i dimension collapses and a single <code>int[amount+1]</code> rewritten in place carries everything.",
+  bruteForce: {
+    approach: "Recurse on (index into coins, remaining amount) with two branches: use the coin at this index once and stay at the same index so it can be used again, or move past this index and never use it. Count the recursions that land on remaining = 0.",
+    complexity: "Exponential &mdash; roughly O(2<sup>amount / min(coin)</sup>) in the worst case, since a small denomination can be stacked an enormous number of times. Every (index, remaining) pair is re-solved along many different partial selections; memoising exactly that pair is what turns it into the table."
+  },
+  approach: "Let <code>dp[a]</code> be the number of combinations summing to exactly a using the coins processed so far. The base case is <code>dp[0] = 1</code> &mdash; there is precisely one way to make nothing, which is to take nothing &mdash; and every other count is ultimately assembled from that seed; all other cells start at Java's default 0. The recurrence, applied once per coin, is <code>dp[a] += dp[a - coin]</code>: every combination that makes <code>a - coin</code> becomes a combination that makes a by appending one more of this coin. The coin loop is the <em>outer</em> loop, which is the load-bearing decision: fixing a denomination before sweeping the amounts means a combination is only ever extended in non-decreasing coin order, so {1,2} and {2,1} collapse to one count instead of two. The inner loop runs <em>upward</em>, from <code>a = coin</code> to <code>amount</code>, equally deliberately: by the time it reaches a, <code>dp[a - coin]</code> may already include this same coin from earlier in the sweep, and that self-feeding is exactly what makes a coin reusable an unlimited number of times. After every coin has had its sweep, <code>dp[amount]</code> is the answer.",
+  complexity: {
+    time: "O(amount &times; coins.length)",
+    space: "O(amount)",
+    explanation: "One addition per (coin, amount) pair, and cheaper than that in practice because each coin's sweep skips every amount below its own value. Space is the single rolling row of <code>amount + 1</code> ints; the conceptual table is coins.length &times; (amount + 1), but only the previous coin's row is ever read, so it collapses to one row updated in place."
+  },
+  panels: [
+    { id: "dp", type: "array", label: "dp[a] — one cell per amount, index a running 0 to 5" },
+    { id: "coin", type: "map", label: "the coin currently being swept, and the cell it reads" }
+  ],
+  steps: [
+    { description: "amount = 5, coins = [1, 2, 5]. Allocate dp with amount+1 cells, all zero, then set dp[0] = 1: exactly one way to make 0, by picking nothing. Every other number in this table will trace back to that single 1. The coins will be processed one at a time in the outer loop.",
+      panels: {
+        dp: { values:[1,0,0,0,0,0], matched:[0] },
+        coin: { entries:[
+          {key:"coins",value:"1, 2, 5 — one full sweep each, outer loop"},
+          {key:"base case",value:"dp[0] = 1, the empty selection",matched:true} ] } } },
+    { description: "Coin 1, a = 1. The inner loop starts at a = coin, so it begins here. dp[1] += dp[a - coin] = dp[0] = 1, giving dp[1] = 1: the single combination {1}.",
+      panels: {
+        dp: { values:[1,1,0,0,0,0], highlight:[0], matched:[1], pointers:[{index:1,label:"a"}] },
+        coin: { entries:[
+          {key:"coin",value:"1"},
+          {key:"reads",value:"dp[a - 1] = dp[0] = 1"},
+          {key:"writes",value:"dp[1] = 0 + 1 = 1",matched:true} ] } } },
+    { description: "Finish the sweep for coin 1: a = 2 reads dp[1], a = 3 reads dp[2], and so on, each carrying the same 1 forward. dp is now all ones. That is right — with only pennies available, every amount has exactly one combination, the all-ones one. Each cell fed off a cell already updated in this same sweep, which is the coin being reused.",
+      panels: {
+        dp: { values:[1,1,1,1,1,1], matched:[1,2,3,4,5] },
+        coin: { entries:[
+          {key:"coin",value:"1, sweep complete"},
+          {key:"dp",value:"1, 1, 1, 1, 1, 1"},
+          {key:"meaning",value:"one all-pennies combination per amount"} ] } } },
+    { description: "Coin 2, a = 2. dp[2] += dp[a - 2] = dp[0] = 1, so dp[2] becomes 2. The two combinations are {1,1} (already counted under coin 1) and {2} (the one just added). Reading dp[0] is the appended coin finishing the job on its own.",
+      panels: {
+        dp: { values:[1,1,2,1,1,1], highlight:[0], matched:[2], pointers:[{index:2,label:"a"}] },
+        coin: { entries:[
+          {key:"coin",value:"2"},
+          {key:"reads",value:"dp[a - 2] = dp[0] = 1"},
+          {key:"writes",value:"dp[2] = 1 + 1 = 2",matched:true} ] } } },
+    { description: "Coin 2, a = 4 (a = 3 already happened: dp[3] += dp[1] gave 2). Now dp[4] += dp[2], and dp[2] is 2 — a value updated moments ago in THIS same sweep. So dp[4] = 1 + 2 = 3: {1,1,1,1}, {2,1,1}, {2,2}. The upward direction is what let the 2 be used twice; a downward loop would have read the old dp[2] = 1 and missed {2,2}.",
+      panels: {
+        dp: { values:[1,1,2,2,3,1], highlight:[2], matched:[4], pointers:[{index:4,label:"a"}] },
+        coin: { entries:[
+          {key:"coin",value:"2"},
+          {key:"reads",value:"dp[a - 2] = dp[2] = 2, already updated this sweep"},
+          {key:"writes",value:"dp[4] = 1 + 2 = 3",matched:true} ] } } },
+    { description: "Coin 2's sweep ends at a = 5: dp[5] += dp[3] = 2, giving 3. The table now counts every combination that uses only 1s and 2s. Nothing to the left of index 2 was touched, because the loop never went below a = coin.",
+      panels: {
+        dp: { values:[1,1,2,2,3,3], matched:[2,3,4,5] },
+        coin: { entries:[
+          {key:"coin",value:"2, sweep complete"},
+          {key:"dp",value:"1, 1, 2, 2, 3, 3"},
+          {key:"meaning",value:"all combinations drawn from {1, 2} only"} ] } } },
+    { description: "Coin 5. The loop starts at a = coin = 5, so it runs exactly once and no smaller amount is even visited. dp[5] += dp[0] = 1, giving dp[5] = 4. That read of dp[0] is the coin 5 covering the whole amount by itself.",
+      panels: {
+        dp: { values:[1,1,2,2,3,4], highlight:[0], matched:[5], pointers:[{index:5,label:"a"}] },
+        coin: { entries:[
+          {key:"coin",value:"5"},
+          {key:"reads",value:"dp[a - 5] = dp[0] = 1"},
+          {key:"writes",value:"dp[5] = 3 + 1 = 4",matched:true} ] } } },
+    { description: "All coins swept. Return dp[amount] = dp[5]: the combinations are {5}, {2,2,1}, {2,1,1,1} and {1,1,1,1,1}. Swap the two loops and this exact code prints 9 instead, tallying {2,1,1,1}, {1,2,1,1}, {1,1,2,1} and {1,1,1,2} as four different things. Keeping the coin loop outside is what makes them one. The answer is 4.",
+      panels: {
+        dp: { values:[1,1,2,2,3,4], matched:[5], pointers:[{index:5,label:"answer"}] },
+        coin: { entries:[
+          {key:"combinations",value:"{5}, {2,2,1}, {2,1,1,1}, {1,1,1,1,1}"},
+          {key:"loops swapped",value:"9 — permutations, verified by running it"},
+          {key:"answer",value:"dp[5] = 4",matched:true} ] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

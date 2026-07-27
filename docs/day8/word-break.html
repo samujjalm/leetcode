@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>108. Word Break — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "108. Word Break",
+  category: "1-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Given a string <code>s</code> and a dictionary of words, decide whether <code>s</code> can be cut into a sequence of dictionary words laid end to end, with no leftover characters. Words may be reused as often as you like and not every word has to be used. In other words, is there <em>any</em> way to place cuts in <code>s</code> so that every resulting piece is in the dictionary?",
+  constraints: [
+    "1 &le; s.length &le; 300",
+    "1 &le; wordDict.length &le; 1000",
+    "1 &le; wordDict[i].length &le; 20",
+    "<code>s</code> and every dictionary word are lowercase English letters",
+    "All strings in <code>wordDict</code> are distinct"
+  ],
+  examples: [
+    { input: 's = "leetcode", wordDict = ["leet","code"]', output: "true", note: 'The single cut after index 4 gives "leet" + "code". The DP finds it as <code>dp[4]</code> then <code>dp[8]</code>.' },
+    { input: 's = "applepenapple", wordDict = ["apple","pen"]', output: "true", note: '"apple" is used twice. Nothing is consumed by <code>words.contains(...)</code>, so reuse is free &mdash; the dictionary is a set, not a multiset of tokens.' },
+    { input: 's = "catsandog", wordDict = ["cats","dog","sand","and","cat"]', output: "false", note: 'Three prefixes <em>are</em> segmentable &mdash; "cat", "cats" and "catsand", giving <code>dp[3]</code>, <code>dp[4]</code>, <code>dp[7]</code> &mdash; and every continuation from each of them dies on the trailing "og".' },
+    { input: 's = "cars", wordDict = ["car","ca","rs"]', output: "true", note: 'The greedy longest-match reading takes "car" and strands a bare "s". The DP also tries the shorter "ca" and finds "ca" + "rs".' }
+  ],
+  edgeCases: [
+    { case: "The <code>dp[0] = true</code> seed", handling: "It encodes \"the empty prefix is trivially segmentable (zero words)\", and it is the only cell set before the loop. Remove it and <code>dp[start]</code> is false at every start, so the <code>&amp;&amp;</code> short-circuits, no <code>dp[end]</code> is ever set, and the method returns false for every input including trivially valid ones." },
+    { case: "dp is indexed by characters consumed, not by character position", handling: "<code>dp</code> has length <code>s.length() + 1</code> and <code>dp[i]</code> means \"the first <code>i</code> characters\" &mdash; so <code>dp[4]</code> on \"leetcode\" refers to \"leet\", and the answer lives in <code>dp[s.length()]</code>, not <code>dp[s.length() - 1]</code>. <code>s.substring(start, end)</code> is half-open, so <code>end</code> is one past the last character of the piece, which is exactly why the two index spaces line up." },
+    { case: "Greedy longest-match segmentation", handling: "<strong>The real trap.</strong> Taking the longest dictionary word at each position feels safe and is not: a longer match now can strand a suffix that a shorter match would have left segmentable. On <code>s = \"cars\"</code> with <code>[\"car\",\"ca\",\"rs\"]</code>, greedy takes \"car\", finds nothing matching the leftover \"s\", and answers false &mdash; but the DP sets <code>dp[2]</code> from \"ca\" and then <code>dp[4]</code> from \"rs\", returning <strong>true</strong>. Because the inner loop sweeps <em>every</em> split point <code>start &lt; end</code>, no early choice is ever locked in." },
+    { case: "The <code>break</code> after a successful split", handling: "Pure optimisation, not correctness. <code>dp[end]</code> is a logical OR over all split points, so once one split succeeds the rest cannot change the value. The cost is that <code>dp</code> records only <em>whether</em> a segmentation exists, not which one &mdash; if the problem asked you to return the actual words (Word Break II) you would have to keep the split points instead of breaking out." },
+    { case: "Repeated words and dictionary words longer than <code>s</code>", handling: "<code>new HashSet&lt;&gt;(wordDict)</code> silently de-duplicates, and a word longer than the remaining string simply never appears as any <code>s.substring(start, end)</code>, so it is skipped for free with no explicit length check. Reuse is unlimited in the other direction too: <code>\"aaaaaaa\"</code> with <code>[\"aaaa\",\"aaa\"]</code> returns true." }
+  ],
+  keyInsight: "The subproblem is a single boolean per prefix length: <code>dp[i]</code> = can the first <code>i</code> characters of <code>s</code> be segmented completely? It composes because any valid segmentation of <code>s[0..end)</code> has a <em>last</em> word, and that word occupies some suffix <code>s[start..end)</code> &mdash; so <code>dp[end]</code> is true exactly when there exists a <code>start</code> with <code>dp[start]</code> true and <code>s[start..end)</code> in the dictionary. That reframing is the whole trick: instead of choosing words left to right and backtracking when you get stuck, you ask a yes/no question about each prefix in increasing order, and the answers you need are always already computed. Prefixes are the right state precisely because a segmentation of the whole string is nothing but a chain of segmentable prefixes.",
+  bruteForce: {
+    approach: "From the current position, try every dictionary word that matches there, advance past it, and recurse; succeed when the position reaches the end of the string, backtrack when nothing matches. This is a depth-first search over cut positions.",
+    complexity: "O(2<sup>n</sup>) time in the worst case &mdash; every one of the <code>n &minus; 1</code> gaps between characters is independently a cut or not, and pathological inputs like <code>s = \"aaaa...ab\"</code> with <code>[\"a\",\"aa\",\"aaa\"]</code> explore essentially all of them before failing. But the recursion only ever depends on the current position, of which there are just <code>n + 1</code>, so memoising on that index collapses it to polynomial. The bottom-up boolean array does the same memoisation without the call stack."
+  },
+  approach: "Copy the dictionary into a <code>HashSet</code> so membership is O(1) on the hash rather than a linear scan of 1000 words. Allocate <code>boolean[] dp</code> of length <code>s.length() + 1</code> and set <code>dp[0] = true</code>. Then sweep <code>end</code> from 1 to <code>s.length()</code>, and for each <code>end</code> try every split point <code>start</code> in <code>[0, end)</code>, applying the recurrence <code>dp[end] = OR over start of (dp[start] AND s.substring(start, end) is in the dictionary)</code>. The invariant is that when <code>end</code> is processed, every <code>dp[start]</code> with <code>start &lt; end</code> is already final, so the left half of each test is trustworthy &mdash; this is why <code>end</code> must be the outer loop. Note the order of the <code>&amp;&amp;</code>: checking <code>dp[start]</code> first short-circuits and skips building the substring entirely for the many dead split points, which matters because <code>substring</code> allocates. The answer is <code>dp[s.length()]</code>.",
+  complexity: {
+    time: "O(n<sup>3</sup>)",
+    space: "O(n + total dictionary characters)",
+    explanation: "There are O(n<sup>2</sup>) (start, end) pairs and each one builds and hashes a substring of length up to <code>n</code>, giving O(n<sup>3</sup>). With n &le; 300 that is fine; a Trie over the dictionary would cut the substring work and bring it to O(n<sup>2</sup>). Space is the <code>dp</code> array of <code>n + 1</code> booleans plus the <code>HashSet</code> copy of the dictionary."
+  },
+  panels: [
+    { id: "s", type: "array", label: "s — the pointers bracket the piece s[start..end) being tested" },
+    { id: "dp", type: "array", label: "dp[i] = can the first i characters be segmented (i = characters consumed, so dp has n+1 cells)" },
+    { id: "dict", type: "map", label: "dictionary (a HashSet, so membership is O(1))" }
+  ],
+  steps: [
+    { description: "Seed. The dictionary goes into a HashSet, dp gets 9 cells for the 8-character string, and dp[0] = true says the empty prefix needs zero words. Every other cell starts false and must be earned.",
+      panels: {
+        s: { values:["l","e","e","t","c","o","d","e"] },
+        dp: { values:["T","F","F","F","F","F","F","F","F"], matched:[0], pointers:[{index:0,label:"seed"}] },
+        dict: { entries:[{key:"leet"},{key:"code"}] } } },
+    { description: "end = 1, 2, 3. The only start with dp[start] true is 0, so the pieces tested are l, le and lee. None is in the dictionary, so dp[1], dp[2] and dp[3] stay false. Notice how few tests actually run: dp[start] is checked first, so false starts never even build a substring.",
+      panels: {
+        s: { values:["l","e","e","t","c","o","d","e"], highlight:[0,1,2], pointers:[{index:0,label:"start"},{index:2,label:"last char"}] },
+        dp: { values:["T","F","F","F","F","F","F","F","F"], matched:[0], highlight:[1,2,3] },
+        dict: { entries:[{key:"leet"},{key:"code"}] } } },
+    { description: "end = 4. start = 0 has dp[0] = true and the piece s[0..4) is leet, which IS in the dictionary. dp[4] = true, and the break fires immediately — one valid split is enough. A second true cell now exists to launch from.",
+      panels: {
+        s: { values:["l","e","e","t","c","o","d","e"], matched:[0,1,2,3], pointers:[{index:0,label:"start"},{index:3,label:"last char"}] },
+        dp: { values:["T","F","F","F","T","F","F","F","F"], matched:[0,4], pointers:[{index:4,label:"end"}] },
+        dict: { entries:[{key:"leet",matched:true},{key:"code"}] } } },
+    { description: "end = 5, 6, 7. Now two starts are live, 0 and 4, so each end tries two pieces: leetc / c, then leetco / co, then leetcod / cod. All six miss, so these three cells stay false. This is the part greedy skips and the DP insists on.",
+      panels: {
+        s: { values:["l","e","e","t","c","o","d","e"], matched:[0,1,2,3], highlight:[4,5,6], pointers:[{index:4,label:"start"},{index:6,label:"last char"}] },
+        dp: { values:["T","F","F","F","T","F","F","F","F"], matched:[0,4], highlight:[5,6,7] },
+        dict: { entries:[{key:"leet"},{key:"code"}] } } },
+    { description: "end = 8, the final cell. start = 0 gives leetcode, not in the dictionary. Starts 1, 2 and 3 are skipped by the short-circuit because their dp is false. start = 4 gives dp[4] = true and the piece s[4..8) = code, which is in the dictionary. dp[8] = true.",
+      panels: {
+        s: { values:["l","e","e","t","c","o","d","e"], matched:[4,5,6,7], pointers:[{index:4,label:"start"},{index:7,label:"last char"}] },
+        dp: { values:["T","F","F","F","T","F","F","F","T"], matched:[0,4,8], pointers:[{index:8,label:"end"}] },
+        dict: { entries:[{key:"leet"},{key:"code",matched:true}] } } },
+    { description: "Return dp[8] = true. Reading the true cells left to right — 0, 4, 8 — recovers the segmentation leet + code. The chain of segmentable prefixes IS the answer.",
+      panels: {
+        s: { values:["l","e","e","t","c","o","d","e"], matched:[0,1,2,3,4,5,6,7] },
+        dp: { values:["T","F","F","F","T","F","F","F","T"], matched:[0,4,8], pointers:[{index:8,label:"answer: true"}] },
+        dict: { entries:[{key:"leet",matched:true},{key:"code",matched:true}] } } },
+    { description: "Contrast with catsandog. Three prefixes turn out segmentable: dp[3] via cat, dp[4] via cats, dp[7] via sand launched from dp[3]. So the algorithm has three separate launch pads for the tail — and from every one of them the remaining og fails to match. dp[9] stays false: the answer is false because every split genuinely dies, not because of one unlucky choice.",
+      panels: {
+        s: { values:["c","a","t","s","a","n","d","o","g"], matched:[0,1,2,3,4,5,6], highlight:[7,8] },
+        dp: { values:["T","F","F","T","T","F","F","T","F","F"], matched:[0,3,4,7], highlight:[8,9], pointers:[{index:9,label:"answer: false"}] },
+        dict: { entries:[{key:"cats"},{key:"dog"},{key:"sand"},{key:"and"},{key:"cat"}] } } },
+    { description: "Why greedy is not a shortcut. On s = cars with the dictionary car, ca, rs: longest-match takes car at index 0, then finds nothing for the leftover s, and reports false. The DP tries the shorter split too — dp[2] from ca, then dp[4] from rs — and correctly returns true. Trying every start is the entire point.",
+      panels: {
+        s: { values:["c","a","r","s"], matched:[0,1], highlight:[2,3], pointers:[{index:2,label:"start"},{index:3,label:"last char"}] },
+        dp: { values:["T","F","T","T","T"], matched:[0,2,3,4], pointers:[{index:4,label:"answer: true"}] },
+        dict: { entries:[{key:"car"},{key:"ca",matched:true},{key:"rs",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

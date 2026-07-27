@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>111. Unique Paths — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "111. Unique Paths",
+  category: "2-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "A robot starts at the top-left cell of an <code>m &times; n</code> grid and wants to reach the bottom-right cell, and it may only move right or down. Return how many distinct paths there are. In other words, every path is the same length &mdash; exactly <code>m-1</code> down-moves and <code>n-1</code> right-moves &mdash; and the question is how many different orders those moves can be made in.",
+  constraints: [
+    "1 &le; m, n &le; 100",
+    "The test data is generated so the answer fits in a signed 32-bit int (&le; 2 &times; 10<sup>9</sup>)"
+  ],
+  examples: [
+    { input: "m = 3, n = 7", output: "28", note: "2 downs and 6 rights interleaved in any order &mdash; C(8, 2) = 28" },
+    { input: "m = 3, n = 2", output: "3", note: "two downs and one right, and the right can sit in 3 places: RDD, DRD, DDR" },
+    { input: "m = 1, n = 1", output: "1", note: "already standing on the destination &mdash; the empty path counts as one path" }
+  ],
+  edgeCases: [
+    { case: "Single row (m = 1)", handling: "The outer loop <code>for (int r = 1; r &lt; m; r++)</code> never runs, so the seeded row is returned untouched: <code>row[n-1] == 1</code>. Correct &mdash; with one row the only path is 'go right until you stop'. Verified: <code>uniquePaths(1, 7) == 1</code>." },
+    { case: "Single column (n = 1)", handling: "The array has length 1 and the inner loop <code>for (int c = 1; c &lt; n; c++)</code> never runs, so <code>row[0]</code> keeps its seeded 1. Verified: <code>uniquePaths(7, 1) == 1</code>." },
+    { case: "The left column is never written", handling: "Easy to miss: the inner loop starts at <code>c = 1</code>, so <code>row[0]</code> is assigned exactly once &mdash; by <code>Arrays.fill</code> &mdash; and then holds 1 for every row forever. That <em>is</em> the base case paths(r, 0) = 1. Starting the loop at <code>c = 0</code> would try to read <code>row[-1]</code> and throw <code>ArrayIndexOutOfBoundsException</code>." },
+    { case: "Forgetting <code>Arrays.fill(row, 1)</code>", handling: "The real trap. A fresh <code>int[n]</code> is all zeros, and <code>0 + 0</code> is 0, so every cell stays 0 and the method returns 0 for every input. Actually run: dropping the fill makes <code>uniquePaths(3, 7)</code> return <strong>0</strong> instead of 28. The seed is not a convenience &mdash; it is the entire base case of the recurrence." },
+    { case: "Overflow at the constraint limits", handling: "For m = n = 100 the true count is C(198, 99), which is astronomically larger than <code>Integer.MAX_VALUE</code>. <code>int</code> is safe here only because the problem <em>guarantees</em> the answer stays under 2 &times; 10<sup>9</sup>, not because the m and n bounds make it safe. If you generalise this code, switch to <code>long</code>." }
+  ],
+  keyInsight: "The 2-D state is a cell: dp[r][c] = the number of distinct paths from the start to row r, column c. It composes because the last move into (r, c) was either a down-move from (r-1, c) or a right-move from (r, c-1) &mdash; two sets of paths that are disjoint (they differ in that final move) and exhaustive (there is no third way in) &mdash; so their counts simply add. The whole top row and the whole left column are 1, because along an edge you have no choice but to keep walking straight. And since a cell only ever looks one row up and one column left, the full table is never needed at once: a single row of length n, overwritten left to right, happens to hold the row above at index c and the current row at index c-1 at precisely the moment each is required.",
+  bruteForce: {
+    approach: "Recurse from (0, 0), branching into 'move right' and 'move down' at every cell, discarding branches that walk off the grid, and count the recursions that land exactly on (m-1, n-1).",
+    complexity: "O(2<sup>m+n</sup>) time &mdash; the recursion tree has one leaf per path, and there are C(m+n-2, m-1) paths, which is exponential. Every interior cell is re-solved once per prefix that reaches it, which is exactly the redundancy the table removes."
+  },
+  approach: "The recurrence is <code>paths(r, c) = paths(r-1, c) + paths(r, c-1)</code>: a cell is entered only from above or from the left, and those two families of paths never overlap. The base cases are the entire top row and the entire left column, all 1, since along an edge there is only one legal continuation. Fill the table top-to-bottom and, within each row, left-to-right &mdash; that order guarantees both operands are already final before a cell is written. This implementation skips the 2-D array entirely: it keeps one <code>int[n]</code> seeded to all 1s (that <em>is</em> the top row) and rewrites it in place once per subsequent row. At the instant <code>row[c] = row[c] + row[c-1]</code> executes, <code>row[c]</code> has not been touched this pass so it still holds paths(r-1, c), while <code>row[c-1]</code> was updated a moment ago so it holds paths(r, c-1) &mdash; the assignment is the recurrence, verbatim. After m-1 passes, <code>row[n-1]</code> is the answer.",
+  complexity: {
+    time: "O(m &times; n)",
+    space: "O(n)",
+    explanation: "One constant-time addition per interior cell, so (m-1) &times; (n-1) additions. Storage is a single row of n ints rather than the m &times; n table &mdash; and since the roles of m and n are symmetric, you can always make the rolling array the shorter side. (There is also a pure O(min(m,n)) arithmetic answer, C(m+n-2, m-1), but the DP is what generalises once obstacles are added.)"
+  },
+  panels: [
+    { id: "row", type: "array", label: "rolling row — index c; a cell still holds the row above until the moment it is overwritten" },
+    { id: "grid", type: "grid", label: "conceptual full grid — rows = r top to bottom, cols = c left to right; · means not computed yet" }
+  ],
+  steps: [
+    { description: "m=3, n=7. Seed the rolling row to all 1s with Arrays.fill. That single line encodes the top row of the grid: from the start you can only walk right, so every top-row cell has exactly 1 path. row[0] is also seeded, and because the inner loop begins at c=1 it is never written again — so the left column stays 1 for every row too, which is the other base case, for free.",
+      panels: {
+        row: { values:[1,1,1,1,1,1,1], matched:[0,1,2,3,4,5,6] },
+        grid: { values:[[1,1,1,1,1,1,1],[1,"·","·","·","·","·","·"],[1,"·","·","·","·","·","·"]],
+                matched:["0,0","0,1","0,2","0,3","0,4","0,5","0,6","1,0","2,0"] } } },
+    { description: "r=1, c=1. row[1] currently holds 1 — that is the cell ABOVE, grid(0,1), untouched so far this pass. row[0] holds 1 and is already this row's left column, grid(1,0). Write row[1] = 1 + 1 = 2. Two ways into that cell: right-then-down, or down-then-right.",
+      panels: {
+        row: { values:[1,2,1,1,1,1,1], highlight:[0], matched:[1], pointers:[{index:1,label:"c"}] },
+        grid: { values:[[1,1,1,1,1,1,1],[1,2,"·","·","·","·","·"],[1,"·","·","·","·","·","·"]],
+                highlight:["0,1","1,0"], matched:["1,1"] } } },
+    { description: "r=1, c=2. row[2] is still 1 — the cell above, grid(0,2). row[1] is now 2 — the cell just written on THIS row, grid(1,1). Write row[2] = 1 + 2 = 3. The same slot in the array played 'above' one step ago and plays 'left' now; that is the whole trick of the rolling row.",
+      panels: {
+        row: { values:[1,2,3,1,1,1,1], highlight:[1], matched:[2], pointers:[{index:2,label:"c"}] },
+        grid: { values:[[1,1,1,1,1,1,1],[1,2,3,"·","·","·","·"],[1,"·","·","·","·","·","·"]],
+                highlight:["0,2","1,1"], matched:["1,2"] } } },
+    { description: "Finish the sweep for r=1: c=3 gives 1+3=4, then 5, 6, 7. The row is now [1, 2, 3, 4, 5, 6, 7] — the second row of the grid. With only two rows, reaching column c means choosing which of the c+1 columns you dropped down in, so the counts are just 1, 2, 3, ...",
+      panels: {
+        row: { values:[1,2,3,4,5,6,7], matched:[1,2,3,4,5,6] },
+        grid: { values:[[1,1,1,1,1,1,1],[1,2,3,4,5,6,7],[1,"·","·","·","·","·","·"]],
+                matched:["1,0","1,1","1,2","1,3","1,4","1,5","1,6"] } } },
+    { description: "r=2, c=1. The array is reused, so row[1] holds 2 — the value from row 1, i.e. the cell above, grid(1,1). row[0] holds 1, this row's left column, grid(2,0). Write row[1] = 2 + 1 = 3.",
+      panels: {
+        row: { values:[1,3,3,4,5,6,7], highlight:[0], matched:[1], pointers:[{index:1,label:"c"}] },
+        grid: { values:[[1,1,1,1,1,1,1],[1,2,3,4,5,6,7],[1,3,"·","·","·","·","·"]],
+                highlight:["1,1","2,0"], matched:["2,1"] } } },
+    { description: "r=2, c=2. Both operands happen to be 3, but they come from different rows: row[2] is still 3 from row 1 (above, grid(1,2)) while row[1] is the 3 written a moment ago on row 2 (left, grid(2,1)). Write row[2] = 3 + 3 = 6.",
+      panels: {
+        row: { values:[1,3,6,4,5,6,7], highlight:[1], matched:[2], pointers:[{index:2,label:"c"}] },
+        grid: { values:[[1,1,1,1,1,1,1],[1,2,3,4,5,6,7],[1,3,6,"·","·","·","·"]],
+                highlight:["1,2","2,1"], matched:["2,2"] } } },
+    { description: "Finish r=2: 4+6=10, 5+10=15, 6+15=21, 7+21=28. The row is now [1, 3, 6, 10, 15, 21, 28] — the bottom row of the grid, and those are the triangular numbers, exactly C(c+2, 2).",
+      panels: {
+        row: { values:[1,3,6,10,15,21,28], matched:[1,2,3,4,5,6] },
+        grid: { values:[[1,1,1,1,1,1,1],[1,2,3,4,5,6,7],[1,3,6,10,15,21,28]],
+                matched:["2,0","2,1","2,2","2,3","2,4","2,5","2,6"] } } },
+    { description: "Both loops are done after m-1 = 2 passes. Return row[n-1] = row[6]. Had the row not been seeded to 1s, every cell would have stayed 0 and this would print 0 instead — the seed is the base case. The answer is 28.",
+      panels: {
+        row: { values:[1,3,6,10,15,21,28], matched:[6], pointers:[{index:6,label:"answer"}] },
+        grid: { values:[[1,1,1,1,1,1,1],[1,2,3,4,5,6,7],[1,3,6,10,15,21,28]],
+                matched:["2,6"] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

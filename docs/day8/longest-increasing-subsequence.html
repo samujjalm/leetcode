@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>109. Longest Increasing Subsequence — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "109. Longest Increasing Subsequence",
+  category: "1-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Given an integer array, return the length of the longest strictly increasing subsequence. A subsequence keeps the original order but may delete any elements, so &mdash; unlike a subarray &mdash; the chosen elements do not have to be adjacent. In other words, cross out as few or as many entries as you like and report the longest ascending run you can leave behind.",
+  constraints: [
+    "1 &le; nums.length &le; 2500",
+    "&minus;10<sup>4</sup> &le; nums[i] &le; 10<sup>4</sup>",
+    "Strictly increasing: equal neighbours do not count as ascending"
+  ],
+  examples: [
+    { input: "nums = [10,9,2,5,3,7,101,18]", output: "4", note: "[2,3,7,101] works, and so do [2,3,7,18] and [2,5,7,18] &mdash; several distinct subsequences tie at length 4, which is why the algorithm returns a length rather than the sequence itself." },
+    { input: "nums = [0,1,0,3,2,3]", output: "4", note: "[0,1,2,3] &mdash; note it uses the <em>second</em> 0 and the <em>second</em> 3. The table works this out on its own: <code>dp = [1,2,1,3,3,4]</code>." },
+    { input: "nums = [7,7,7]", output: "1", note: "Strictly increasing, so <code>7 &lt; 7</code> is false and no element ever extends another. Every <code>dp[i]</code> stays 1. Relax the test to <code>&le;</code> and this wrongly returns <strong>3</strong>." },
+    { input: "nums = [3,4,5,1]", output: "3", note: "<code>dp = [1,2,3,1]</code>. The answer is <code>max(dp) = 3</code> from [3,4,5]; <code>dp[n-1]</code> is only 1 because the LIS does not end at the last element." }
+  ],
+  edgeCases: [
+    { case: "Returning <code>dp[n-1]</code> instead of <code>max(dp)</code>", handling: "<strong>The real trap</strong>, and the direct consequence of the state definition. <code>dp[i]</code> is the LIS <em>ending at</em> <code>i</code>, and nothing says the best subsequence ends at the last element. It hides on the canonical input: <code>[10,9,2,5,3,7,101,18]</code> gives <code>dp = [1,1,1,2,2,3,4,4]</code>, where <code>dp[n-1] = 4</code> happens to equal the answer. Try <code>[3,4,5,1]</code> and <code>dp = [1,2,3,1]</code>, so <code>dp[n-1]</code> reports <strong>1</strong> against a true answer of 3. On <code>[1,3,6,7,9,4,10,5,6]</code>, <code>dp = [1,2,3,4,5,3,6,4,5]</code> and <code>dp[n-1]</code> reports <strong>5</strong> against a true answer of 6. The Java sidesteps it by folding <code>best = Math.max(best, dp[i])</code> into the outer loop." },
+    { case: "Strict versus non-strict comparison", handling: "The inner test is <code>nums[j] &lt; nums[i]</code>. Change it to <code>&lt;=</code> and you are solving the longest <em>non-decreasing</em> subsequence instead &mdash; <code>[7,7,7]</code> would return 3 rather than 1. One character, a different problem." },
+    { case: "Empty array", handling: "<code>best</code> is initialised to 1 <em>before</em> the loop, which would be wrong for an empty input, so the return statement guards it explicitly: <code>return nums.length == 0 ? 0 : best;</code>. The <code>dp</code> array is legitimately <code>new int[0]</code> and <code>Arrays.fill</code> on it is a no-op, so nothing throws &mdash; only the final answer needed patching." },
+    { case: "Strictly decreasing input", handling: "No <code>j</code> ever satisfies <code>nums[j] &lt; nums[i]</code>, so the inner loop never writes and <code>dp</code> stays all 1s. <code>[5,4,3,2,1]</code> returns 1, correctly: any single element is an increasing subsequence of length 1. The O(n<sup>2</sup>) work still happens &mdash; this algorithm has no early exit." },
+    { case: "<code>Arrays.fill(dp, 1)</code> as the base case", handling: "Seeding every cell to 1 encodes \"element <code>i</code> alone\" and is what removes the need for a \"no valid predecessor\" branch: <code>dp[i] = Math.max(dp[i], dp[j] + 1)</code> can only ever raise the value, so an <code>i</code> with no smaller element to its left simply keeps its 1. Fill with 0 instead and every reported length is one too short." }
+  ],
+  keyInsight: "The state has to be <em>anchored</em>: <code>dp[i]</code> is the length of the longest increasing subsequence <strong>ending exactly at index i</strong>, not the best seen up to <code>i</code>. That anchoring is what makes the subproblems compose &mdash; a subsequence ending at <code>i</code> is either <code>nums[i]</code> alone, or some subsequence ending at an earlier <code>j</code> with <code>nums[j] &lt; nums[i]</code>, extended by <code>nums[i]</code>. Knowing only \"the best length so far\" would be useless, because you could not tell whether that best run happens to end in a value small enough to accept <code>nums[i]</code>. The price of anchoring is that the final answer is <code>max(dp)</code> rather than the last cell, since the optimal subsequence may end anywhere.",
+  bruteForce: {
+    approach: "Enumerate every subsequence &mdash; for each element, take it or skip it &mdash; check each one for strict ascent, and keep the longest valid length.",
+    complexity: "O(2<sup>n</sup>) subsequences, each costing O(n) to verify. Recursing as <code>solve(i, previousValue)</code> is no better on its own, because <code>previousValue</code> ranges over all of the input. Reframing the state as <code>solve(i)</code> = \"LIS ending at i\" reduces it to <code>n</code> distinct subproblems, each answerable from the ones before it in O(n) &mdash; and that is exactly the O(n<sup>2</sup>) table below."
+  },
+  approach: "Allocate <code>dp</code> with one cell per element and fill it with 1, since every element on its own is a valid subsequence. Then for each <code>i</code> from 1 upward, scan all earlier indices <code>j &lt; i</code> and apply the recurrence <code>dp[i] = max(dp[i], dp[j] + 1)</code> for every <code>j</code> with <code>nums[j] &lt; nums[i]</code>. The invariant is that when <code>i</code> is processed, every <code>dp[j]</code> for <code>j &lt; i</code> is already final &mdash; guaranteed by the left-to-right outer loop &mdash; so the maximum over those extensions really is the best subsequence ending at <code>i</code>. Because the optimum can end at any index, the running <code>best = Math.max(best, dp[i])</code> is updated after each row rather than reading <code>dp[n-1]</code> at the end. A different formulation using patience sorting keeps a sorted array of smallest possible tail values and binary-searches each element into place, reaching O(n log n); this page is the O(n<sup>2</sup>) table, which is the version you should be able to derive under pressure.",
+  complexity: {
+    time: "O(n<sup>2</sup>)",
+    space: "O(n)",
+    explanation: "Each index <code>i</code> compares against all <code>i</code> predecessors, giving <code>n(n &minus; 1)/2</code> comparisons with O(1) work each. With n &le; 2500 that is about 3 million operations &mdash; comfortably fast. Space is the single <code>dp</code> array; rolling variables are impossible here because index <code>i</code> may read <em>any</em> earlier cell, not just the last one or two."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums — the pointer marks i, the element being anchored" },
+    { id: "dp", type: "array", label: "dp[i] = length of the longest increasing subsequence ENDING at index i" }
+  ],
+  steps: [
+    { description: "Setup. dp gets one cell per element, all filled with 1: every element by itself is an increasing subsequence of length 1. best starts at 1 too. The loop begins at i = 1 because index 0 has nothing to its left.",
+      panels: {
+        nums: { values:[10,9,2,5,3,7,101,18], matched:[0] },
+        dp: { values:[1,1,1,1,1,1,1,1], matched:[0] } } },
+    { description: "i = 1 (value 9) and i = 2 (value 2). For 9 the only candidate predecessor is 10, and 10 < 9 is false. For 2 both 10 and 9 are too large. Neither inner loop writes anything, so dp stays all 1s and best stays 1. A descending prefix produces no structure at all.",
+      panels: {
+        nums: { values:[10,9,2,5,3,7,101,18], highlight:[0,1], pointers:[{index:2,label:"i"}] },
+        dp: { values:[1,1,1,1,1,1,1,1], matched:[0,1,2] } } },
+    { description: "i = 3 (value 5). Scan left: 10 and 9 are too big, but 2 < 5, so 5 can extend the subsequence ending at index 2. dp[3] = max(1, dp[2] + 1) = 2. best rises to 2 — the subsequence [2,5].",
+      panels: {
+        nums: { values:[10,9,2,5,3,7,101,18], highlight:[2], matched:[3], pointers:[{index:3,label:"i"},{index:2,label:"j"}] },
+        dp: { values:[1,1,1,2,1,1,1,1], highlight:[2], matched:[3] } } },
+    { description: "i = 4 (value 3). Again only 2 qualifies (5 < 3 is false), so dp[4] = dp[2] + 1 = 2. Two cells now hold 2, recording [2,5] and [2,3] as separate length-2 runs ending at different places. Keeping both matters — the shorter-tailed one wins later.",
+      panels: {
+        nums: { values:[10,9,2,5,3,7,101,18], highlight:[2], matched:[3,4], pointers:[{index:4,label:"i"},{index:2,label:"j"}] },
+        dp: { values:[1,1,1,2,2,1,1,1], highlight:[2], matched:[4] } } },
+    { description: "i = 5 (value 7). Three predecessors qualify: 2 offers dp[2] + 1 = 2, 5 offers dp[3] + 1 = 3, and 3 offers dp[4] + 1 = 3. The max is 3, so dp[5] = 3 and best = 3. Both [2,5,7] and [2,3,7] are length 3; the table only stores the length.",
+      panels: {
+        nums: { values:[10,9,2,5,3,7,101,18], highlight:[2,3,4], matched:[5], pointers:[{index:5,label:"i"}] },
+        dp: { values:[1,1,1,2,2,3,1,1], highlight:[2,3,4], matched:[5] } } },
+    { description: "i = 6 (value 101). Every earlier element is smaller, so all six are scanned. The best offer comes from index 5: dp[5] + 1 = 4. dp[6] = 4 and best = 4, recording [2,5,7,101]. This row shows the O(n squared) cost honestly — no shortcut skips the scan.",
+      panels: {
+        nums: { values:[10,9,2,5,3,7,101,18], highlight:[0,1,2,3,4,5], matched:[6], pointers:[{index:6,label:"i"},{index:5,label:"best j"}] },
+        dp: { values:[1,1,1,2,2,3,4,1], highlight:[5], matched:[6] } } },
+    { description: "i = 7 (value 18). 101 < 18 is false so index 6 is rejected, but 7 at index 5 still qualifies and offers dp[5] + 1 = 4. dp[7] = 4. The table is complete: dp = [1,1,1,2,2,3,4,4], and the answer is max(dp) = 4, matching [2,3,7,18].",
+      panels: {
+        nums: { values:[10,9,2,5,3,7,101,18], highlight:[5], matched:[2,4,5,7], pointers:[{index:7,label:"i"}] },
+        dp: { values:[1,1,1,2,2,3,4,4], matched:[6,7], pointers:[{index:7,label:"answer: 4"}] } } },
+    { description: "Why max(dp) and not dp[n-1]. On this input the last cell happens to be 4, so the bug would go unnoticed. Run the same code on [3,4,5,1] and dp = [1,2,3,1]: the answer is max(dp) = 3 from [3,4,5], while dp[n-1] is 1 because the only subsequence ending at the trailing 1 is the 1 itself.",
+      panels: {
+        nums: { values:[3,4,5,1], matched:[0,1,2], highlight:[3] },
+        dp: { values:[1,2,3,1], matched:[2], highlight:[3], pointers:[{index:2,label:"max = 3"},{index:3,label:"last = 1"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

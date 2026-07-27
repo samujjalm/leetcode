@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>116. Interleaving String — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "116. Interleaving String",
+  category: "2-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Given three strings <code>s1</code>, <code>s2</code> and <code>s3</code>, decide whether <code>s3</code> can be built by interleaving <code>s1</code> and <code>s2</code> &mdash; shuffling the two together like a deck of cards, so that each string's own characters keep their original relative order. In other words, you are asking whether the characters of s3 can be coloured red and blue such that the red ones spell s1 exactly and the blue ones spell s2 exactly.",
+  constraints: [
+    "0 &le; s1.length, s2.length &le; 100",
+    "0 &le; s3.length &le; 200",
+    "s1, s2 and s3 consist of lowercase English letters"
+  ],
+  examples: [
+    { input: 's1 = "aabcc", s2 = "dbbca", s3 = "aadbbcbcac"', output: "true",
+      note: 'Take "aa" from s1, then "dbbc" from s2, then "bc" from s1, then "a" from s2, then the last "c" from s1 &mdash; each source is consumed strictly left to right.' },
+    { input: 's1 = "aabcc", s2 = "dbbca", s3 = "aadbbbaccc"', output: "false",
+      note: 'The lengths still add up (5 + 5 = 10), so the up-front guard lets this through &mdash; the table itself has to prove that no interleaving exists.' },
+    { input: 's1 = "", s2 = "", s3 = ""', output: "true",
+      note: 'The table is 1&times;1 and the seeded base case <code>dp[0][0] = true</code> <em>is</em> the answer: everything is exhausted at once.' },
+    { input: 's1 = "a", s2 = "", s3 = "ab"', output: "false",
+      note: 'Rejected by the length guard before any DP happens: 1 + 0 is not 2, so there is nothing to interleave that could cover the extra character.' }
+  ],
+  edgeCases: [
+    { case: "Lengths that don't add up", handling: "The real trap. Without the up-front <code>s1.length() + s2.length() != s3.length()</code> check the method is <em>silently wrong</em> when s3 is too long &mdash; running the guardless version on <code>(\"a\", \"\", \"ab\")</code> returns <code>true</code>, because the table only ever asks about the first <code>len1 + len2</code> characters of s3 and never notices the leftover 'b'. When s3 is too short it is worse: <code>(\"ab\", \"\", \"a\")</code> throws <code>StringIndexOutOfBoundsException: Index 1 out of bounds for length 1</code> from <code>s3.charAt(i + j)</code>." },
+    { case: "Both strings offer the same next character", handling: "Also a trap, and the reason a greedy scan cannot work. At <code>s3[7] = 'c'</code> both <code>s1[4]</code> and <code>s2[3]</code> are 'c'. A greedy walk that prefers s1 consumes s1's 'c' and lands on <code>dp[5][3]</code>, which is <code>false</code> &mdash; it then gets stuck at s3 index 8 and wrongly reports false for a string that <em>is</em> an interleaving. The DP tries both branches with <code>||</code>, so a dead end on one side costs nothing." },
+    { case: "Both inputs empty", handling: "<code>dp</code> is a 1&times;1 array, the seed <code>dp[0][0] = true</code> is written immediately, the loops run one iteration in which both guards (<code>i &lt; 0</code>, <code>j &lt; 0</code>) fail, and <code>dp[0][0]</code> is returned unchanged." },
+    { case: "One string empty", handling: "The table degenerates to a single row (or column) and the recurrence collapses to a plain suffix comparison: <code>dp[i][0]</code> is true only if <code>s1[i..]</code> equals <code>s3[i..]</code> character for character. No special-casing is needed &mdash; the <code>j &lt; s2.length()</code> guard simply never fires." },
+    { case: "Loop direction", handling: "Both loops must count <em>down</em>. <code>dp[i][j]</code> reads <code>dp[i+1][j]</code> (the row below, already finished) and <code>dp[i][j+1]</code> (one column right, already finished <em>within this same row</em>). Reverse either loop and those cells are still at their default <code>false</code>, so almost everything evaluates to false. Note also that the body only ever <em>writes</em> <code>true</code>: a cell stays false unless a route is proven." }
+  ],
+  keyInsight: "The state <code>dp[i][j]</code> answers one yes/no question: can the leftovers <code>s1[i..]</code> and <code>s2[j..]</code> be interleaved into the leftover <code>s3[i+j..]</code>? What makes a 2-D table sufficient for a three-string problem is that the position in s3 is not a free variable &mdash; taking <code>i</code> characters from s1 and <code>j</code> from s2 has consumed exactly <code>i + j</code> characters of s3, so the third index is <em>forced</em> to be <code>i + j</code>. That kills the apparent third dimension before it costs anything. The state composes because the very next character of s3 must come from exactly one of the two strings, so each cell is just an OR over two smaller cells.",
+  bruteForce: {
+    approach: "Recurse on (i, j): at each step try consuming s3's next character from s1, and separately from s2, and return true if either branch reaches the end of all three strings.",
+    complexity: "O(2<sup>m+n</sup>) time &mdash; the recursion branches two ways at almost every character, and the same (i, j) pair is re-derived along a huge number of different paths. Memoising on (i, j) is what turns it into the O(m&middot;n) table below."
+  },
+  approach: "First reject any input where <code>s1.length() + s2.length() != s3.length()</code>; nothing else in the method checks total length. Then build a <code>boolean[m+1][n+1]</code> and seed the single free truth: <code>dp[m][n] = true</code>, because all three strings run out together. The recurrence is <code>dp[i][j] = (i &lt; m &amp;&amp; s1[i] == s3[i+j] &amp;&amp; dp[i+1][j]) || (j &lt; n &amp;&amp; s2[j] == s3[i+j] &amp;&amp; dp[i][j+1])</code> &mdash; the left disjunct says \"the next character of s3 came from s1\", the right says \"it came from s2\", and either succeeding is enough. Fill with <code>i</code> descending from <code>m</code> and <code>j</code> descending from <code>n</code>, because both dependencies live at strictly larger indices: <code>dp[i+1][j]</code> is in the row below and <code>dp[i][j+1]</code> is one column to the right in the row currently being written. The answer is <code>dp[0][0]</code>.",
+  complexity: {
+    time: "O(m &middot; n)",
+    space: "O(m &middot; n)",
+    explanation: "One boolean per (i, j) pair, each filled with constant work: two character comparisons and two table lookups. Because a row only depends on itself and the row below, the table can be squeezed to two rows &mdash; or one, filled right to left &mdash; for O(n) space."
+  },
+  panels: [
+    { id: "s3", type: "array", label: 's3 = "aadbbcbcac" — the highlighted span is the slice of s3 that the current row of the table reads' },
+    { id: "dp", type: "grid", label: 'dp[i][j] — rows i = 0..5 walk s1 "aabcc", columns j = 0..5 walk s2 "dbbca". T means s1[i..] and s2[j..] can interleave into s3[i+j..]' }
+  ],
+  steps: [
+    { description: 'Lengths first: s1 has 5 characters, s2 has 5, s3 has 10, and 5 + 5 = 10, so the guard passes. Build a 6 by 6 boolean table and seed the one cell that is true for free: dp[5][5], where s1, s2 and s3 are all exhausted at the same moment.',
+      panels: {
+        s3: { values:["a","a","d","b","b","c","b","c","a","c"] },
+        dp: { values:[["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","F","F","F","T"]], matched:["5,5"] } } },
+
+    { description: 'Row i=5 means s1 is used up, so every character must come from s2 and dp[5][j] can only be true if s2[j..] equals s3[5+j..] exactly. It never does: at j=4 the code compares s2[4] = a against s3[9] = c, they differ, and the chain is broken. The row stays F apart from the seed.',
+      panels: {
+        s3: { values:["a","a","d","b","b","c","b","c","a","c"], highlight:[5,6,7,8,9] },
+        dp: { values:[["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","F","F","F","T"]], matched:["5,5"] } } },
+
+    { description: 'Row i=4, so s1[4..] is just "c". Sweeping j from 5 down to 0: dp[4][5] is true because s1[4] = c matches s3[9] = c and dp[5][5] below it is true. dp[4][4], dp[4][3] and dp[4][2] then all become true through the s2 branch. dp[4][1] is the interesting failure — s1[4] = c does match s3[5] = c, but dp[5][1] is F, so a matching character is not enough.',
+      panels: {
+        s3: { values:["a","a","d","b","b","c","b","c","a","c"], highlight:[4,5,6,7,8,9] },
+        dp: { values:[["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","T","T","T","T"],["F","F","F","F","F","T"]], highlight:["4,0","4,1","4,2","4,3","4,4","4,5"], matched:["5,5"] } } },
+
+    { description: 'Row i=3, s1[3..] = "cc". dp[3][4] is true: s1[3] = c matches s3[7] = c and dp[4][4] is true. dp[3][2] and dp[3][1] also come out true. dp[3][3] is false because s3[6] = b, and neither s1[3] nor s2[3] — both c — can produce it. Notice the row is no longer a contiguous block of trues; reachability genuinely has holes.',
+      panels: {
+        s3: { values:["a","a","d","b","b","c","b","c","a","c"], highlight:[3,4,5,6,7,8] },
+        dp: { values:[["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","F","F","F","F","F"],["F","T","T","F","T","F"],["F","F","T","T","T","T"],["F","F","F","F","F","T"]], highlight:["3,0","3,1","3,2","3,3","3,4","3,5"], matched:["5,5"] } } },
+
+    { description: 'Row i=2, s1[2..] = "bcc", is the widest true stretch: dp[2][0] through dp[2][4] all hold. dp[2][1] is worth pausing on — at s3[3] = b BOTH strings offer a b, and both dp[3][1] and dp[2][2] are true, so two genuinely different interleavings pass through this cell. A greedy scan could not tell that this fork is harmless.',
+      panels: {
+        s3: { values:["a","a","d","b","b","c","b","c","a","c"], highlight:[2,3,4,5,6,7] },
+        dp: { values:[["F","F","F","F","F","F"],["F","F","F","F","F","F"],["T","T","T","T","T","F"],["F","T","T","F","T","F"],["F","F","T","T","T","T"],["F","F","F","F","F","T"]], highlight:["2,1"], matched:["5,5"] } } },
+
+    { description: 'Row i=1, s1[1..] = "abcc". Only dp[1][0] survives: s1[1] = a matches s3[1] = a and dp[2][0] is true. Every other cell in the row would need s3[1+j] to be produced by an a from s1 or by s2[j], and none line up. The frontier of truth has narrowed to a single cell.',
+      panels: {
+        s3: { values:["a","a","d","b","b","c","b","c","a","c"], highlight:[1,2,3,4,5,6] },
+        dp: { values:[["F","F","F","F","F","F"],["T","F","F","F","F","F"],["T","T","T","T","T","F"],["F","T","T","F","T","F"],["F","F","T","T","T","T"],["F","F","F","F","F","T"]], highlight:["1,0"], matched:["5,5"] } } },
+
+    { description: 'Row i=0. dp[0][0]: s1[0] = a matches s3[0] = a and dp[1][0] is true, so dp[0][0] is true and the method returns true. Walking the trues back down gives the actual split: "aa" from s1, "dbbc" from s2, "bc" from s1, "a" from s2, and the final "c" from s1.',
+      panels: {
+        s3: { values:["a","a","d","b","b","c","b","c","a","c"], matched:[0,1,2,3,4,5,6,7,8,9] },
+        dp: { values:[["T","F","F","F","F","F"],["T","F","F","F","F","F"],["T","T","T","T","T","F"],["F","T","T","F","T","F"],["F","F","T","T","T","T"],["F","F","F","F","F","T"]], matched:["0,0","5,5"] } } },
+
+    { description: 'Why greedy fails, concretely. Scan s3 left to right always preferring s1: at s3[7] = c both s1[4] and s2[3] offer a c. Taking s1 moves to dp[5][3], which is F — a dead end — and the greedy walk then jams at s3 index 8. The table gets it right because dp[4][3] was set by the s2 branch (dp[4][4] is T), and the OR keeps both routes alive at no cost.',
+      panels: {
+        s3: { values:["a","a","d","b","b","c","b","c","a","c"], highlight:[7], pointers:[{index:7,label:"i + j = 7"}], matched:[0,1,2,3,4,5,6] },
+        dp: { values:[["T","F","F","F","F","F"],["T","F","F","F","F","F"],["T","T","T","T","T","F"],["F","T","T","F","T","F"],["F","F","T","T","T","T"],["F","F","F","F","F","T"]], highlight:["4,3","5,3"], matched:["4,4"] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

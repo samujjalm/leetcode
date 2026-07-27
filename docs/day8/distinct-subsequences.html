@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>118. Distinct Subsequences — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "118. Distinct Subsequences",
+  category: "2-D Dynamic Programming",
+  difficulty: "Hard",
+  statement: "Given strings <code>s</code> and <code>t</code>, count how many distinct subsequences of <code>s</code> spell out <code>t</code>. A subsequence deletes zero or more characters without reordering the rest. In other words, count the distinct <em>sets of positions</em> in s whose characters, read left to right, equal t &mdash; two picks that use different indices count separately even when the resulting string is identical.",
+  constraints: [
+    "1 &le; s.length, t.length &le; 1000",
+    "s and t consist of English letters",
+    "The answer is guaranteed to fit in a signed 32-bit integer"
+  ],
+  examples: [
+    { input: 's = "rabbbit", t = "rabbit"', output: "3",
+      note: "Everything except the b's is forced. t needs two b's and s offers three, so the choices are positions {2,3}, {2,4} and {3,4} &mdash; three distinct index sets producing the same string." },
+    { input: 's = "babgbag", t = "bag"', output: "5",
+      note: "Using 0-based indices of s: (0,1,3), (0,1,6), (0,5,6), (2,5,6) and (4,5,6). Different positions, one string." },
+    { input: 's = "abc", t = "abcd"', output: "0",
+      note: "t is longer than s, so s runs out with t unfinished. Those cells are never seeded and keep Java's default 0." },
+    { input: 's = "abc", t = ""', output: "1",
+      note: "The empty string is a subsequence of anything, exactly once. Here <code>t.length()</code> is 0, so the seeding loop writes <code>dp[i][0] = 1</code> for every i and <code>dp[0][0]</code> is returned straight away." }
+  ],
+  edgeCases: [
+    { case: "Using <code>max</code> instead of <code>+</code>", handling: "The real trap, and the whole lesson of this problem. Swap <code>dp[i][j] += dp[i+1][j+1]</code> for <code>dp[i][j] = Math.max(dp[i][j], dp[i+1][j+1])</code> and the table degenerates into a boolean \"is t a subsequence of s at all\": every cell becomes 0 or 1, and the method returns <strong>1</strong> instead of 3 for <code>(\"rabbbit\", \"rabbit\")</code> &mdash; and 1 instead of 5 for <code>(\"babgbag\", \"bag\")</code>. Contrast with Longest Common Subsequence (#112), which genuinely <em>does</em> take a max, because there the two branches are competing measurements of one thing. Here they are disjoint <em>sets</em> of solutions, so they add." },
+    { case: "Forgetting the base column <code>dp[i][t.length()] = 1</code>", handling: "Also fatal, and silently so &mdash; there is no crash, just a zero. Every cell is built by adding earlier cells, so with nothing seeded the whole table stays 0 and <code>(\"rabbbit\", \"rabbit\")</code> returns <strong>0</strong>. That column is the only place a 1 ever enters the table; it encodes \"all of t has been matched, so this partial pick is one complete way, no matter how much of s is left over\"." },
+    { case: "t longer than s, or t simply not a subsequence", handling: "No special case needed. Running off the end of s with t unfinished lands on row <code>s.length()</code> at some column <code>j &lt; t.length()</code>, which was never seeded and is therefore 0. Those zeros propagate up through the additions, so <code>(\"abc\", \"abcd\")</code> and <code>(\"a\", \"aa\")</code> both return 0." },
+    { case: "s equal to t", handling: "Exactly one way, and the whole diagonal is forced: at every step the characters match, the skip branch contributes 0 and the match branch contributes 1. <code>(\"abc\", \"abc\")</code> returns 1 &mdash; a useful sanity check that the addition is not double-counting." },
+    { case: "Overflow", handling: "The table is <code>int[][]</code> and the counts grow combinatorially &mdash; with 1000-character strings the true count can dwarf 2<sup>31</sup>. The code leans entirely on the problem's promise that the <em>final</em> answer fits in a signed 32-bit int. Worth knowing: intermediate cells are <em>not</em> automatically bounded by <code>dp[0][0]</code> &mdash; a suffix of s can have more ways to produce a suffix of t than the full strings do (take <code>s = \"xbb\"</code>, <code>t = \"ab\"</code>, where <code>dp[0][0]</code> is 0 but <code>dp[1][1]</code> is 2). Outside the stated constraints the additions would wrap around silently." }
+  ],
+  keyInsight: "The state <code>dp[i][j]</code> is a <em>count</em>, not a yes/no: how many distinct ways the suffix <code>s[i..]</code> can produce the suffix <code>t[j..]</code>. It composes because the fate of the single character <code>s[i]</code> partitions every valid answer into two groups that cannot overlap &mdash; either that position is used to match <code>t[j]</code>, or it is skipped entirely. Since no index set can be in both groups, the counts <em>add</em>; there is nothing to compare and nothing to take a maximum of. That single word, <em>partition</em>, is why this looks like Longest Common Subsequence but behaves nothing like it.",
+  bruteForce: {
+    approach: "Enumerate every subset of s's indices, read out the characters in order, and count the ones that spell t.",
+    complexity: "O(2<sup>n</sup> &middot; m) time &mdash; every one of the 2<sup>n</sup> subsets is built and compared against t. Recursing on (i, j) with the same two choices and memoising on that pair is what turns it into the O(m &middot; n) table."
+  },
+  approach: "Fill a <code>int[s.length()+1][t.length()+1]</code> where <code>dp[i][j]</code> counts the ways <code>s[i..]</code> produces <code>t[j..]</code>. Seed the last column: <code>dp[i][t.length()] = 1</code> for every <code>i</code>, since matching all of t is one complete way regardless of the leftover s. The other base &mdash; row <code>s.length()</code> with t unfinished &mdash; is 0 ways, which Java's array default already gives for free. The recurrence is <code>dp[i][j] = dp[i+1][j] + (s[i] == t[j] ? dp[i+1][j+1] : 0)</code>: the first term always applies (throw <code>s[i]</code> away), and the second is added only when the characters agree (spend <code>s[i]</code> on <code>t[j]</code>). Fill with <code>i</code> descending from <code>s.length()-1</code> and <code>j</code> descending from <code>t.length()-1</code>, because both dependencies sit in row <code>i+1</code>, one row further down and therefore already final. The answer is <code>dp[0][0]</code>.",
+  complexity: {
+    time: "O(m &middot; n)",
+    space: "O(m &middot; n)",
+    explanation: "One integer per (i, j) pair, each computed with one comparison and at most one addition. Because row i only ever reads row i+1, the table can be reduced to two rows &mdash; or a single row swept right to left &mdash; for O(n) space."
+  },
+  panels: [
+    { id: "s", type: "array", label: 's = "rabbbit" — pointer marks the character whose row is being filled' },
+    { id: "dp", type: "grid", label: 'dp[i][j] — rows i = 0..7 index into s "rabbbit", columns j = 0..6 index into t "rabbit". Each value is how many ways s[i..] spells t[j..]' }
+  ],
+  steps: [
+    { description: 'Set up an 8 by 7 table. Seed the last column, j = 6, to 1 for every row: once all of t is matched there is exactly one complete way, whatever is left of s. Every other cell starts at Java\'s default 0, which already encodes the other base case — s exhausted with t unfinished is zero ways.',
+      panels: {
+        s: { values:["r","a","b","b","b","i","t"] },
+        dp: { values:[[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1]],
+               matched:["0,6","1,6","2,6","3,6","4,6","5,6","6,6","7,6"] } } },
+
+    { description: 'Row i=6, s[6] = t. Sweeping j from 5 down to 0: at j=5 the target character is also t, so dp[6][5] = dp[7][5] (skip, which is 0) plus dp[7][6] (match, which is 1) = 1. Row i=5, s[5] = i, does the same one column left: dp[5][4] = 1. Two forced matches, nothing to choose yet.',
+      panels: {
+        s: { values:["r","a","b","b","b","i","t"], pointers:[{index:5,label:"i = 5"}], highlight:[5,6] },
+        dp: { values:[[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,1,1,1],[0,0,0,0,0,1,1],[0,0,0,0,0,0,1]],
+               highlight:["6,5","5,4"] } } },
+
+    { description: 'Row i=4, the last b in s. At j=3 (the second b of t) the characters agree: skip gives dp[5][3] = 0, match gives dp[5][4] = 1, so dp[4][3] = 1. At j=2 (the first b of t) the match branch reads dp[5][3], which is 0 — there is no second b left after position 4 — so dp[4][2] stays 0. This is the last b, so it can only ever play the role of t\'s final b.',
+      panels: {
+        s: { values:["r","a","b","b","b","i","t"], pointers:[{index:4,label:"i = 4"}], highlight:[4] },
+        dp: { values:[[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,1,1,1,1],[0,0,0,0,1,1,1],[0,0,0,0,0,1,1],[0,0,0,0,0,0,1]],
+               highlight:["4,3","4,2"] } } },
+
+    { description: 'Row i=3, the middle b — and the first cell where the addition actually bites. dp[3][3] = dp[4][3] (skip this b and let the one at index 4 play t[3]) which is 1, PLUS dp[4][4] (spend this b on t[3]) which is also 1. Total 2. Two genuinely different index sets, so they add; a max here would report 1 and lose one of them.',
+      panels: {
+        s: { values:["r","a","b","b","b","i","t"], pointers:[{index:3,label:"i = 3"}], highlight:[3] },
+        dp: { values:[[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,1,2,1,1,1],[0,0,0,1,1,1,1],[0,0,0,0,1,1,1],[0,0,0,0,0,1,1],[0,0,0,0,0,0,1]],
+               matched:["3,3"], highlight:["4,3","4,4"] } } },
+
+    { description: 'Row i=2, the first b, and the count reaches its final value. dp[2][3] = dp[3][3] (2, skip) + dp[3][4] (1, match) = 3. dp[2][2] = dp[3][2] (1, skip) + dp[3][3] (2, match) = 3. Those two 3s are the three ways to choose two of the three b\'s: skip the first, skip the middle, or skip the last.',
+      panels: {
+        s: { values:["r","a","b","b","b","i","t"], pointers:[{index:2,label:"i = 2"}], highlight:[2] },
+        dp: { values:[[0,0,0,0,0,0,1],[0,0,0,0,0,0,1],[0,0,3,3,1,1,1],[0,0,1,2,1,1,1],[0,0,0,1,1,1,1],[0,0,0,0,1,1,1],[0,0,0,0,0,1,1],[0,0,0,0,0,0,1]],
+               matched:["2,2","2,3"] } } },
+
+    { description: 'Row i=1, s[1] = a, matching t[1] = a. dp[1][1] = dp[2][1] (0, because skipping the only a leaves no a for t) + dp[2][2] (3, spend it) = 3. The a is forced, so it neither multiplies nor loses anything — the count just passes through.',
+      panels: {
+        s: { values:["r","a","b","b","b","i","t"], pointers:[{index:1,label:"i = 1"}], highlight:[1] },
+        dp: { values:[[0,0,0,0,0,0,1],[0,3,3,3,1,1,1],[0,0,3,3,1,1,1],[0,0,1,2,1,1,1],[0,0,0,1,1,1,1],[0,0,0,0,1,1,1],[0,0,0,0,0,1,1],[0,0,0,0,0,0,1]],
+               matched:["1,1"] } } },
+
+    { description: 'Row i=0, s[0] = r, matching t[0] = r. dp[0][0] = dp[1][0] (0) + dp[1][1] (3) = 3, and that is the answer: three distinct subsequences of "rabbbit" spell "rabbit". Reading the table back, all three differ only in which of the b\'s at indices 2, 3 and 4 goes unused.',
+      panels: {
+        s: { values:["r","a","b","b","b","i","t"], pointers:[{index:0,label:"i = 0"}], matched:[0,1,2,3,4,5,6] },
+        dp: { values:[[3,3,3,3,1,1,1],[0,3,3,3,1,1,1],[0,0,3,3,1,1,1],[0,0,1,2,1,1,1],[0,0,0,1,1,1,1],[0,0,0,0,1,1,1],[0,0,0,0,0,1,1],[0,0,0,0,0,0,1]],
+               matched:["0,0"] } } },
+
+    { description: 'The same table computed with Math.max in place of the addition. Every cell is now capped at 1 and the whole thing has become a boolean "can s[i..] produce t[j..] at all". dp[3][3] is 1 instead of 2, and the returned answer is 1 instead of 3. Counting problems add over disjoint choices; optimisation problems like Longest Common Subsequence take a max. Picking the wrong combinator is silent and total.',
+      panels: {
+        s: { values:["r","a","b","b","b","i","t"], highlight:[2,3,4] },
+        dp: { values:[[1,1,1,1,1,1,1],[0,1,1,1,1,1,1],[0,0,1,1,1,1,1],[0,0,1,1,1,1,1],[0,0,0,1,1,1,1],[0,0,0,0,1,1,1],[0,0,0,0,0,1,1],[0,0,0,0,0,0,1]],
+               highlight:["3,3"], matched:["0,0"] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

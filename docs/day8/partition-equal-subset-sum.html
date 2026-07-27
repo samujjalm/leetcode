@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>110. Partition Equal Subset Sum — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "110. Partition Equal Subset Sum",
+  category: "1-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Given an array of positive integers, decide whether it can be split into two groups whose sums are equal. Every element must land in exactly one group. In other words &mdash; since the two groups together must add up to the whole array &mdash; the question is whether some subset sums to exactly half the total.",
+  constraints: [
+    "1 &le; nums.length &le; 200",
+    "1 &le; nums[i] &le; 100",
+    "So the total is at most 20000 and the half-target at most 10000",
+    "Every element must be used; the two groups partition the array"
+  ],
+  examples: [
+    { input: "nums = [1,5,11,5]", output: "true", note: "Total 22, so the target is 11. The subset {11} reaches it and {1,5,5} is exactly what remains &mdash; finding one half automatically defines the other." },
+    { input: "nums = [1,2,3,5]", output: "false", note: "Total is 11, which is odd. Two equal integer halves cannot exist, so <code>total % 2 != 0</code> returns false before a single table cell is allocated." },
+    { input: "nums = [1,2,5]", output: "false", note: "Total 8, target 4. Using each element at most once the reachable sums are 1, 2, 3, 5, 6, 7 and 8 &mdash; never 4, because 1 + 2 = 3 and the 5 overshoots. This is the case the upward-loop bug gets wrong." },
+    { input: "nums = [100,1,1]", output: "false", note: "Total 102, target 51. The 100 alone exceeds the target, so the loop <code>for (s = 51; s &gt;= 100; s--)</code> never executes and the item is skipped with no explicit check. The remaining 1 + 1 = 2 gets nowhere near 51." }
+  ],
+  edgeCases: [
+    { case: "The inner loop must run DOWNWARD", handling: "<strong>The real trap.</strong> Sweeping <code>s</code> from <code>num</code> up to <code>target</code> means <code>dp[s - num]</code> may have been set <em>earlier in this very iteration</em>, i.e. by the same item &mdash; which silently turns 0/1 knapsack into unbounded knapsack. On <code>nums = [1,2,5]</code> (target 4, correct answer <strong>false</strong>) the upward version processes <code>num = 1</code> and cascades <code>dp[1]</code> from <code>dp[0]</code>, then <code>dp[2]</code> from the brand-new <code>dp[1]</code>, then <code>dp[3]</code>, then <code>dp[4]</code> &mdash; the table is <code>[T,T,T,T,T]</code> after the first item and it wrongly returns <strong>true</strong>, having spent the single 1 four times. Going downward, <code>dp[s - num]</code> is always a cell this iteration has not touched yet, so it still describes the state <em>before</em> the current item." },
+    { case: "The odd-total short circuit", handling: "Not merely an optimisation &mdash; it is load-bearing. Remove it and <code>total / 2</code> truncates: on <code>[1,2,3,5]</code> the total 11 becomes a target of 5, which <em>is</em> reachable (as 5, or as 2 + 3), so the method returns <strong>true</strong> when the correct answer is false. The check has to happen before the division." },
+    { case: "The <code>s &gt;= num</code> lower bound", handling: "It stops the scan exactly where <code>s - num</code> would go negative, so it doubles as the array bounds check. It also handles items bigger than the target for free: when <code>num &gt; target</code> the loop condition is false on the first test and the item is skipped entirely, no separate <code>if</code> required." },
+    { case: "The <code>dp[0] = true</code> seed", handling: "It states that the empty subset sums to 0, and it is the only cell true before any item is considered. Every other true cell is ultimately traced back to it through a chain of <code>dp[s] = dp[s - num]</code> writes. Drop it and the table is uniformly false, no write ever fires, and every input returns false." },
+    { case: "Empty array, or all zeros", handling: "The total is 0, which is even, so <code>target = 0</code>, <code>dp</code> is the single cell <code>[true]</code>, and <code>dp[0]</code> is returned as <strong>true</strong>. Two empty (or all-zero) halves really do have equal sums, so this is right rather than lucky &mdash; but it is worth noticing that the answer comes straight from the seed without the item loop contributing anything." }
+  ],
+  keyInsight: "The two-groups framing is a disguise: because the groups must cover the whole array, fixing one group fixes the other, so the only real question is whether some subset sums to <code>total / 2</code>. That turns it into subset-sum, whose state is a boolean per candidate sum &mdash; <code>dp[s]</code> = \"is sum <code>s</code> reachable using the items processed so far\". It composes because each new item <code>num</code> either joins a subset or does not: the reachable set grows to <code>old set</code> union <code>{s + num : s in old set}</code>, and nothing else changes. Crucially the state is the <em>sum</em>, not the item index, which is why one array of <code>target + 1</code> booleans can absorb items one at a time and never needs a second dimension.",
+  bruteForce: {
+    approach: "Recurse over the items deciding include-or-exclude for each one, carrying the running sum, and report success if any leaf hits <code>total / 2</code>.",
+    complexity: "O(2<sup>n</sup>) time &mdash; with n up to 200 that is hopeless. But the recursion's outcome depends only on (index, running sum), and there are at most 200 &times; 10001 such pairs, so the vast majority of that tree is re-deciding an identical situation. Memoising on those two values gives O(n &times; target), and the loop below is that same table with the index dimension collapsed to a single reused row &mdash; which is precisely why the sweep direction becomes load-bearing."
+  },
+  approach: "Sum the array; if the total is odd return false immediately, otherwise set <code>target = total / 2</code>. Allocate <code>boolean[] dp</code> of length <code>target + 1</code> with <code>dp[0] = true</code>, meaning the empty subset reaches sum 0. Then for each item, sweep <code>s</code> from <code>target</code> down to <code>num</code> and apply the recurrence <code>dp[s] = dp[s] OR dp[s - num]</code> &mdash; \"sum <code>s</code> is reachable if it already was, or if <code>s - num</code> was reachable and we now add this item\". The invariant that keeps it honest is the direction: iterating downward guarantees <code>dp[s - num]</code> still holds the value from <em>before</em> this item was introduced, so each item is used at most once. Reverse the sweep and <code>dp[s - num]</code> can already include the current item, converting the 0/1 knapsack into an unbounded one. The answer is <code>dp[target]</code>.",
+  complexity: {
+    time: "O(n &times; target) = O(n &times; sum / 2)",
+    space: "O(target)",
+    explanation: "One inner sweep of at most <code>target</code> cells per item, doing O(1) work each. With n &le; 200 and sum &le; 20000 that is around 2 million operations. This is <em>pseudo-polynomial</em>: it is linear in the numeric value of the sum, not in the number of bits used to write it down, which is why subset-sum is still NP-complete despite this tidy loop. Space is one boolean row of <code>target + 1</code>, having collapsed the natural 2-D <code>dp[item][sum]</code> table into a single reused array."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums — one item is folded into the table per pass" },
+    { id: "dp", type: "array", label: "dp[s] = is sum s reachable with the items seen so far (index = the sum itself)" }
+  ],
+  steps: [
+    { description: "Total = 1 + 5 + 11 + 5 = 22, which is even, so target = 11. Allocate 12 cells for the sums 0 through 11 and set dp[0] = true: the empty subset reaches 0. If the total had been odd the method would already have returned false without allocating anything.",
+      panels: {
+        nums: { values:[1,5,11,5] },
+        dp: { values:["T","F","F","F","F","F","F","F","F","F","F","F"], matched:[0], pointers:[{index:0,label:"seed"},{index:11,label:"target"}] } } },
+    { description: "Item 1 (value 1). Sweep s from 11 down to 1. Almost every s reads a false cell, but at s = 1 the read is dp[0] = true, so dp[1] becomes true. The reachable set is now {0, 1}.",
+      panels: {
+        nums: { values:[1,5,11,5], highlight:[0] },
+        dp: { values:["T","T","F","F","F","F","F","F","F","F","F","F"], highlight:[0], matched:[1], pointers:[{index:11,label:"target"}] } } },
+    { description: "Item 2 (value 5). Sweep s from 11 down to 5. At s = 6 the read is dp[1] = true, so dp[6] becomes true (that is 1 + 5). At s = 5 the read is dp[0] = true, so dp[5] becomes true. Reachable: {0, 1, 5, 6}.",
+      panels: {
+        nums: { values:[1,5,11,5], highlight:[1] },
+        dp: { values:["T","T","F","F","F","T","T","F","F","F","F","F"], highlight:[0,1], matched:[5,6], pointers:[{index:11,label:"target"}] } } },
+    { description: "Pause on why the sweep goes downward. Writing dp[6] read dp[1], and s = 6 was visited BEFORE s = 5 in this pass — so dp[1] was still the value left by the previous item, not something this 5 had just created. Had the sweep gone upward, s = 5 would be written first and then s = 10 would read that fresh dp[5] and spend the same 5 twice.",
+      panels: {
+        nums: { values:[1,5,11,5], highlight:[1] },
+        dp: { values:["T","T","F","F","F","T","T","F","F","F","F","F"], highlight:[1], matched:[6], pointers:[{index:1,label:"read (stale, correct)"},{index:6,label:"written"}] } } },
+    { description: "Item 3 (value 11). The sweep runs from 11 down to 11 — a single cell. dp[11 - 11] = dp[0] is true, so dp[11] becomes true. The target is already reachable, via the subset {11} alone.",
+      panels: {
+        nums: { values:[1,5,11,5], highlight:[2] },
+        dp: { values:["T","T","F","F","F","T","T","F","F","F","F","T"], highlight:[0], matched:[11], pointers:[{index:11,label:"target hit"}] } } },
+    { description: "Item 4 (the second 5). Sweep 11 down to 5. dp[11] is already true and stays true. At s = 10 the read dp[5] is true, so dp[10] becomes true (5 + 5). Nothing else changes. Final reachable set: {0, 1, 5, 6, 10, 11}.",
+      panels: {
+        nums: { values:[1,5,11,5], highlight:[3] },
+        dp: { values:["T","T","F","F","F","T","T","F","F","F","T","T"], highlight:[5], matched:[10], pointers:[{index:11,label:"target"}] } } },
+    { description: "All items consumed. Return dp[11] = true. One half is {11}; the other half is whatever is left, {1, 5, 5}, which also sums to 11 — the algorithm never had to construct it, because reaching the target once forces the complement to match.",
+      panels: {
+        nums: { values:[1,5,11,5], matched:[0,1,2,3] },
+        dp: { values:["T","T","F","F","F","T","T","F","F","F","T","T"], matched:[0,1,5,6,10,11], pointers:[{index:11,label:"answer: true"}] } } },
+    { description: "The upward-loop bug, run on nums = [1,2,5] where total is 8, target 4, and the correct answer is false. Going up, item 1 sets dp[1] from dp[0], then dp[2] from the brand-new dp[1], then dp[3], then dp[4] — the whole row is true after a single item, because that one 1 got spent four times. The buggy version returns true. Downward, the same input finishes at [T,T,T,T,F] and correctly returns false.",
+      panels: {
+        nums: { values:[1,2,5], highlight:[0] },
+        dp: { values:["T","T","T","T","T"], matched:[0], highlight:[1,2,3,4], pointers:[{index:4,label:"wrongly true"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

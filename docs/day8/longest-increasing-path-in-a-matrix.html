@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>117. Longest Increasing Path in a Matrix — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "117. Longest Increasing Path in a Matrix",
+  category: "2-D Dynamic Programming",
+  difficulty: "Hard",
+  statement: "Given an <code>m &times; n</code> grid of integers, return the length of the longest path whose values strictly increase at every step. You may move up, down, left or right &mdash; never diagonally, never off the grid, and never onto a value that is equal to or smaller than the one you are standing on. In other words, treat each cell as a node with edges pointing only at strictly larger neighbours, and ask for the longest path in that directed graph.",
+  constraints: [
+    "m == matrix.length, n == matrix[0].length",
+    "1 &le; m, n &le; 200",
+    "0 &le; matrix[i][j] &le; 2<sup>31</sup> - 1"
+  ],
+  examples: [
+    { input: "matrix = [[9,9,4],[6,6,8],[2,1,1]]", output: "4",
+      note: "The path 1 &rarr; 2 &rarr; 6 &rarr; 9 runs up the left edge from (2,1). Length counts <em>cells</em>, not moves, so four cells is 4." },
+    { input: "matrix = [[3,4,5],[3,2,6],[2,2,1]]", output: "4",
+      note: "3 &rarr; 4 &rarr; 5 &rarr; 6 along the top row and then down the right edge. Several other 4-cell paths exist; only the length matters." },
+    { input: "matrix = [[1]]", output: "1",
+      note: "A lone cell is already a valid path. <code>dfs</code> starts <code>best</code> at 1 for exactly this reason &mdash; the cell itself always counts." },
+    { input: "matrix = [[3,3,3],[3,3,3]]", output: "1",
+      note: "Every neighbour is equal, so the guard <code>matrix[nr][nc] &lt;= matrix[r][c]</code> rejects all four directions everywhere and no cell can extend." }
+  ],
+  edgeCases: [
+    { case: "No visited set is used &mdash; and that is only safe because the increase is <em>strict</em>", handling: "The real trap. Every legal move goes to a strictly larger value, so a path can never come back to a cell it already used: the implied graph is a DAG. That is precisely what makes memoisation sound &mdash; <code>memo[r][c]</code> is a fixed number, not something that depends on how you arrived. Relax the comparison to <code>matrix[nr][nc] &lt; matrix[r][c]</code> (allowing equal-valued moves) and the two 9s in row 0 point at each other; running that variant on the example throws <code>java.lang.StackOverflowError</code>." },
+    { case: "<code>memo[r][c] != 0</code> as the \"already computed\" sentinel", handling: "This works only because every genuine answer is at least 1 &mdash; a cell is always a path of length 1 &mdash; so 0 can never be a real result and doubles as Java's free default for <code>new int[rows][cols]</code>. If some cell could legitimately score 0, the sentinel would be indistinguishable from an empty slot: the answer would still come out right (the graph is acyclic), but that cell would be recomputed on every visit and the caching guarantee would quietly evaporate." },
+    { case: "Empty matrix", handling: "The guard <code>if (matrix.length == 0) return 0</code> fires before <code>int cols = matrix[0].length</code> is evaluated. Drop it and that line throws <code>ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0</code>." },
+    { case: "Single cell", handling: "<code>dfs</code> seeds <code>best = 1</code>, all four neighbours are out of bounds, <code>memo[0][0]</code> is written as 1, and the outer scan returns 1. No branch of the code needs to know the grid is 1&times;1." },
+    { case: "The outer double loop is not optional", handling: "The longest path can start anywhere, so a DFS has to be launched from every cell &mdash; you cannot just start at the global minimum, and there may be several disjoint increasing chains. It stays cheap because the memo turns all but the first visit to a cell into a single array read, so the whole scan is still linear in the number of cells." }
+  ],
+  keyInsight: "The state is <code>memo[r][c]</code> = the length of the longest strictly increasing path that <em>starts</em> at cell (r, c). It composes because that number depends only on the strictly larger neighbours: <code>memo[r][c]</code> is 1 plus the best of them, or just 1 if there are none. And because every edge climbs, no neighbour's answer can ever loop back through (r, c) &mdash; so each cell's value is a constant of the grid, computed once and reused forever. This is why the problem is memoised DFS rather than tabulation: the dependency order is dictated by the values in the grid, not by row or column index, so there is no simple sweep direction to write by hand.",
+  bruteForce: {
+    approach: "Run a plain DFS from every cell with no memo, re-exploring the whole increasing subtree below each starting point.",
+    complexity: "Exponential &mdash; O(4<sup>m&middot;n</sup>) in the worst case, because a long shared tail of the grid is re-walked once for every distinct prefix that reaches it. The fix is a single <code>int[][]</code>: store each cell's answer the first time it is computed."
+  },
+  approach: "For every cell, ask <code>dfs(r, c)</code> for the longest increasing path starting there, and take the maximum over the whole grid. The recurrence is <code>memo[r][c] = 1 + max{ memo[nr][nc] : (nr, nc) is an in-bounds neighbour with matrix[nr][nc] &gt; matrix[r][c] }</code>, falling back to <code>1</code> when that set is empty &mdash; which is the base case, a local maximum from which no move is legal. There is no hand-written fill direction here, and that is the point: the recursion supplies one for free, because a cell is only written <em>after</em> every strictly larger neighbour it consults has already returned. That is exactly a reverse topological order of the DAG, discovered lazily. The first line of <code>dfs</code>, <code>if (memo[r][c] != 0) return memo[r][c]</code>, is what collapses the exponential blow-up: each cell's body runs at most once.",
+  complexity: {
+    time: "O(m &middot; n)",
+    space: "O(m &middot; n)",
+    explanation: "The memo check means each cell's four-direction body executes exactly once, so the total work is proportional to the number of cells. Space is the memo table plus the recursion stack, which can reach O(m &middot; n) frames when the grid contains one long snaking increasing path."
+  },
+  panels: [
+    { id: "grid", type: "grid", label: "the matrix — highlighted cell is the one being resolved right now" },
+    { id: "memo", type: "grid", label: "memo[r][c] — longest increasing path STARTING at (r,c); 0 means not computed yet" }
+  ],
+  steps: [
+    { description: 'Set up. The memo is a fresh int[3][3], so every entry is 0, which doubles as the "not computed yet" marker. The outer loops will call dfs on all nine cells in row-major order, and best tracks the largest value any of them returns.',
+      panels: {
+        grid: { values:[[9,9,4],[6,6,8],[2,1,1]] },
+        memo: { values:[[0,0,0],[0,0,0],[0,0,0]] } } },
+
+    { description: 'dfs(0,0) on the 9. Down is 6, right is 9 — neither is strictly larger — and up and left are off the grid, so no direction survives the guard. best stays at its seed of 1 and memo[0][0] = 1 is written. dfs(0,1) on the other 9 is the same story: memo[0][1] = 1.',
+      panels: {
+        grid: { values:[[9,9,4],[6,6,8],[2,1,1]], highlight:["0,0","0,1"] },
+        memo: { values:[[1,1,0],[0,0,0],[0,0,0]] } } },
+
+    { description: 'dfs(0,2) on the 4 recurses before it can answer. Down is 8, which is larger, so dfs(1,2) runs first: from the 8 nothing is bigger, so memo[1][2] = 1 is written. Back at the 4, that branch gives 1 + 1 = 2. Left is the 9 at (0,1) — larger, but already in the memo, so it returns 1 instantly for a total of 2 as well. memo[0][2] = 2.',
+      panels: {
+        grid: { values:[[9,9,4],[6,6,8],[2,1,1]], highlight:["0,2"], matched:["1,2","0,1"] },
+        memo: { values:[[1,1,2],[0,0,1],[0,0,0]] } } },
+
+    { description: 'dfs(1,0) on the left 6. Down is 2 and right is 6 — both rejected — but up is the 9 at (0,0), already memoised as 1. So memo[1][0] = 1 + 1 = 2. dfs(1,1) on the middle 6 is similar: up is 9 (memo 1) and right is 8 (memo 1), both giving 2, so memo[1][1] = 2. Note that no cell has been recomputed yet.',
+      panels: {
+        grid: { values:[[9,9,4],[6,6,8],[2,1,1]], highlight:["1,0","1,1"], matched:["0,0","0,1","1,2"] },
+        memo: { values:[[1,1,2],[2,2,1],[0,0,0]] } } },
+
+    { description: 'dfs(1,2) is the payoff. The outer scan reaches the 8 and the very first line of dfs sees memo[1][2] = 1, so it returns immediately without touching a single neighbour. This is what turns an exponential search into a linear one, and it is only correct because a strictly increasing path can never revisit this cell.',
+      panels: {
+        grid: { values:[[9,9,4],[6,6,8],[2,1,1]], highlight:["1,2"] },
+        memo: { values:[[1,1,2],[2,2,1],[0,0,0]] } } },
+
+    { description: 'dfs(2,0) on the 2. Right is 1, too small; up is the 6 at (1,0), already memoised as 2. So memo[2][0] = 1 + 2 = 3, standing for the path 2 to 6 to 9. Notice the recursion never had to re-derive anything below the 6.',
+      panels: {
+        grid: { values:[[9,9,4],[6,6,8],[2,1,1]], highlight:["2,0"], matched:["1,0","0,0"] },
+        memo: { values:[[1,1,2],[2,2,1],[3,0,0]] } } },
+
+    { description: 'dfs(2,1) on the 1 is the winner. Right is the other 1 — equal, so rejected. Up is the 6 at (1,1) with memo 2, giving 3. Left is the 2 at (2,0) with memo 3, giving 4. The max is 4, so memo[2][1] = 4 and best rises to 4: the path 1, 2, 6, 9.',
+      panels: {
+        grid: { values:[[9,9,4],[6,6,8],[2,1,1]], highlight:["2,1"], matched:["2,0","1,0","0,0"] },
+        memo: { values:[[1,1,2],[2,2,1],[3,4,0]] } } },
+
+    { description: 'dfs(2,2) on the last 1: left is an equal 1 (rejected) and up is the 8 with memo 1, so memo[2][2] = 2. The scan is done; the largest memo entry, and the returned answer, is 4 — the path 1 to 2 to 6 to 9 highlighted here. Nine cells, nine dfs bodies executed, every other call a memo hit.',
+      panels: {
+        grid: { values:[[9,9,4],[6,6,8],[2,1,1]], matched:["2,1","2,0","1,0","0,0"] },
+        memo: { values:[[1,1,2],[2,2,1],[3,4,2]], matched:["2,1"] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

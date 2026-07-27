@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>107. Maximum Product Subarray — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "107. Maximum Product Subarray",
+  category: "1-D Dynamic Programming",
+  difficulty: "Medium",
+  statement: "Given an integer array, find the contiguous subarray with the largest product and return that product. Contiguous means the elements have to be adjacent &mdash; you cannot skip over an inconvenient value. In other words, of the O(n<sup>2</sup>) possible windows, report the maximum of their products.",
+  constraints: [
+    "1 &le; nums.length &le; 2 &times; 10<sup>4</sup>",
+    "&minus;10 &le; nums[i] &le; 10",
+    "The product of any prefix or suffix of nums is guaranteed to fit in a 32-bit integer",
+    "The answer is at least one element, so an empty subarray is never the answer"
+  ],
+  examples: [
+    { input: "nums = [2,3,-2,4]", output: "6", note: "The window [2,3] gives 6. Extending to include &minus;2 flips the sign, and there is no second negative later to flip it back, so the run has to stop at 3." },
+    { input: "nums = [-2,3,-4]", output: "24", note: "The whole array: &minus;2 &times; 3 &times; &minus;4 = 24. The intermediate product &minus;6 looked like the <em>worst</em> subarray in the array, and it is precisely what the final &minus;4 turns into the best one." },
+    { input: "nums = [-2,0,-1]", output: "0", note: "Both &minus;2 and &minus;1 are negative and the 0 between them can never be skipped, so no positive window exists. The best available product is the single-element window [0]." },
+    { input: "nums = [2,-5,-2,-4,3]", output: "24", note: "Three negatives, so the full product is negative (&minus;240). The winner is the middle window [&minus;2,&minus;4,3] &mdash; you must drop exactly one negative, and the algorithm finds which one by itself." }
+  ],
+  edgeCases: [
+    { case: "Single element", handling: "<code>best</code>, <code>curMax</code> and <code>curMin</code> are all seeded from <code>nums[0]</code> and the loop starts at <code>i = 1</code>, so it never runs. The single value is returned as-is &mdash; correct even when it is negative, because the problem guarantees a non-empty answer." },
+    { case: "A zero in the middle of the array", handling: "At the zero, all three products (<code>n</code>, <code>prevMax * n</code>, <code>curMin * n</code>) equal 0, so <code>curMax</code> and <code>curMin</code> both collapse to 0. The <code>Math.max(n, ...)</code> and <code>Math.min(n, ...)</code> terms are what let the run restart afterwards: at the next index, <code>n</code> alone beats anything multiplied by 0. Drop those two <code>n</code> terms and <code>[-1,0,-2,4]</code> returns <strong>0</strong> instead of 4, because the run can never escape the zero." },
+    { case: "Forgetting the <code>prevMax</code> snapshot", handling: "<strong>The real trap.</strong> <code>curMin</code> must be computed from the <em>old</em> <code>curMax</code>. Assign <code>curMax</code> first and reuse it on the next line and <code>curMin</code> is derived from a value belonging to the wrong iteration, usually making it far too negative. The bug hides on the standard examples &mdash; <code>[-2,3,-4]</code> still returns 24 &mdash; but on <code>[-2,3,-4,-1]</code> the corrupted <code>curMin</code> becomes &minus;96 instead of &minus;12, and the buggy version returns <strong>96</strong> where the correct answer is 24. On <code>[2,-5,-2,-4,3]</code> it returns <strong>480</strong> instead of 24." },
+    { case: "Tracking only the running maximum", handling: "The natural Kadane instinct, and it is wrong here. Multiplication is not monotone: a large negative is a <em>resource</em>, not a dead end. A max-only version of this loop returns <strong>3</strong> on <code>[-2,3,-4]</code> instead of 24, because it throws away the &minus;6 that the final &minus;4 needed." },
+    { case: "An odd number of negatives", handling: "The whole-array product is negative, so the answer is a strict sub-window and you must drop exactly one negative &mdash; either the leftmost or the rightmost run. The min/max pair handles this without any case analysis: on <code>[2,-5,-2,-4,3]</code> the running max is repeatedly reset by the <code>Math.max(n, ...)</code> term until the right window ([&minus;2,&minus;4,3] = 24) emerges." }
+  ],
+  keyInsight: "The state you have to carry is not one number but two: the largest and the smallest product of a subarray <em>ending at the current index</em>. The minimum belongs in the state because multiplication flips sign &mdash; a deeply negative running product is one negative away from becoming the largest positive in the array, so discarding it loses the answer. Anchoring on \"ending here\" is what makes the subproblems compose: any window ending at <code>i</code> is either just <code>nums[i]</code> alone, or a window ending at <code>i - 1</code> extended by <code>nums[i]</code>. That gives three candidates per step, and the max and min of those three are all the next index will ever need.",
+  bruteForce: {
+    approach: "Fix every start index, then walk right multiplying as you go, keeping a global best. This is the direct reading of the problem and needs no insight at all.",
+    complexity: "O(n<sup>2</sup>) time (O(n<sup>3</sup>) if you recompute each window's product from scratch instead of extending it). It is not exponential like most DP brute forces, but with n up to 2 &times; 10<sup>4</sup> the quadratic version is already 4 &times; 10<sup>8</sup> multiplications. The fix is not memoisation but the observation that everything the windows ending at <code>i</code> can contribute to index <code>i + 1</code> is summarised by just their max and min &mdash; two integers, updated in O(1)."
+  },
+  approach: "Seed <code>best</code>, <code>curMax</code> and <code>curMin</code> all to <code>nums[0]</code>, then scan from index 1. At each element <code>n</code> there are exactly three candidates for a window ending here: <code>n</code> by itself, <code>prevMax * n</code>, and <code>curMin * n</code>. The recurrence is <code>curMax = max(n, prevMax * n, curMin * n)</code> and <code>curMin = min(n, prevMax * n, curMin * n)</code>, evaluated from the <em>same</em> snapshot of the previous pair &mdash; hence the explicit <code>int prevMax = curMax;</code> before either assignment. The invariant is that after processing index <code>i</code>, <code>curMax</code> and <code>curMin</code> are the true best and worst products over all windows that end exactly at <code>i</code>, and <code>best</code> is the maximum of every <code>curMax</code> seen so far. The <code>n</code> term is what lets a run abandon its history, which is how zeros are survived and how the scan recovers after a stretch that can no longer be salvaged.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "One pass, three multiplications and four comparisons per element. Only four ints are ever live &mdash; <code>best</code>, <code>curMax</code>, <code>curMin</code> and the <code>prevMax</code> snapshot &mdash; so no DP array is allocated at all. This is the rolling-variable form of a two-row table where each row depends only on the row before it."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums — the pointer marks the element being folded in" },
+    { id: "state", type: "map", label: "rolling state (best / curMax / curMin)" }
+  ],
+  steps: [
+    { description: "Seed everything from nums[0] = 2. best = curMax = curMin = 2. Both curMax and curMin describe windows ending at index 0, and there is only one such window, so they agree.",
+      panels: {
+        nums: { values:[2,3,-2,4], matched:[0], pointers:[{index:0,label:"seed"}] },
+        state: { entries:[{key:"best",value:2},{key:"curMax",value:2},{key:"curMin",value:2}] } } },
+    { description: "i = 1, n = 3. Snapshot prevMax = 2, then weigh the three candidates: n = 3, prevMax * n = 6, curMin * n = 6. curMax = 6 and curMin = 3. best rises to 6 — the window [2,3].",
+      panels: {
+        nums: { values:[2,3,-2,4], highlight:[1], matched:[0], pointers:[{index:1,label:"i"}] },
+        state: { entries:[{key:"candidates",value:"3, 6, 6"},{key:"best",value:6,matched:true},{key:"curMax",value:6},{key:"curMin",value:3}] } } },
+    { description: "i = 2, n = -2. Candidates: n = -2, prevMax * n = 6 x -2 = -12, curMin * n = 3 x -2 = -6. curMax = -2 (the least bad) and curMin = -12. best stays 6. Notice curMin is now deeply negative — that is stored potential, not garbage.",
+      panels: {
+        nums: { values:[2,3,-2,4], highlight:[2], matched:[0,1], pointers:[{index:2,label:"i"}] },
+        state: { entries:[{key:"candidates",value:"-2, -12, -6"},{key:"best",value:6},{key:"curMax",value:-2},{key:"curMin",value:-12,matched:true}] } } },
+    { description: "i = 3, n = 4. Candidates: n = 4, prevMax * n = -2 x 4 = -8, curMin * n = -12 x 4 = -48. curMax = 4 and curMin = -48. Because 4 is positive it cannot rescue the negative curMin, so best is unchanged at 6.",
+      panels: {
+        nums: { values:[2,3,-2,4], highlight:[3], matched:[0,1,2], pointers:[{index:3,label:"i"}] },
+        state: { entries:[{key:"candidates",value:"4, -8, -48"},{key:"best",value:6},{key:"curMax",value:4},{key:"curMin",value:-48}] } } },
+    { description: "Scan complete. Return best = 6, produced by the window [2,3]. The banked curMin never paid off here — but it costs nothing to carry, and the next example shows what happens when it does.",
+      panels: {
+        nums: { values:[2,3,-2,4], matched:[0,1] },
+        state: { entries:[{key:"best",value:"6 (answer)",matched:true},{key:"winning window",value:"[2, 3]"}] } } },
+    { description: "New input: nums = [-2,3,-4]. Seed again from nums[0] = -2, so best = curMax = curMin = -2. Starting negative is fine; nothing about the loop assumes positivity.",
+      panels: {
+        nums: { values:[-2,3,-4], matched:[0], pointers:[{index:0,label:"seed"}] },
+        state: { entries:[{key:"best",value:-2},{key:"curMax",value:-2},{key:"curMin",value:-2}] } } },
+    { description: "i = 1, n = 3. Candidates: 3, -2 x 3 = -6, -2 x 3 = -6. curMax = 3, curMin = -6, best = 3. A max-only algorithm would stop caring here and lose the -6 — which is exactly the value the answer is about to be built from.",
+      panels: {
+        nums: { values:[-2,3,-4], highlight:[1], matched:[0], pointers:[{index:1,label:"i"}] },
+        state: { entries:[{key:"candidates",value:"3, -6, -6"},{key:"best",value:3},{key:"curMax",value:3},{key:"curMin",value:-6,matched:true}] } } },
+    { description: "i = 2, n = -4. Candidates: -4, prevMax * n = 3 x -4 = -12, curMin * n = -6 x -4 = 24. The banked minimum wins: curMax = 24, curMin = -12, best = 24. That is the whole array -2 x 3 x -4, and tracking the minimum is the only reason it was found.",
+      panels: {
+        nums: { values:[-2,3,-4], highlight:[2], matched:[0,1,2], pointers:[{index:2,label:"i"}] },
+        state: { entries:[{key:"candidates",value:"-4, -12, 24"},{key:"best",value:"24 (answer)",matched:true},{key:"curMax",value:24},{key:"curMin",value:-12}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>
