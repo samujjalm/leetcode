@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>138. Set Matrix Zeroes — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "138. Set Matrix Zeroes",
+  category: "Math & Geometry",
+  difficulty: "Medium",
+  statement: "Given an m &times; n matrix, if any cell holds 0 then set that cell's entire row and entire column to 0. The change must happen in place. In other words, find every zero in the <em>original</em> matrix and blank out the cross through it &mdash; and critically, the zeros you write must not themselves count as inputs, or the blanking cascades and swallows the whole matrix.",
+  constraints: [
+    "m == matrix.length, n == matrix[0].length",
+    "1 &le; m, n &le; 200",
+    "-2<sup>31</sup> &le; matrix[i][j] &le; 2<sup>31</sup> - 1 &mdash; so no value is safe to use as a sentinel",
+    "Must be done in place; the follow-up asks for O(1) extra space"
+  ],
+  examples: [
+    { input: "matrix = [[1,1,1],[1,0,1],[1,1,1]]", output: "[[1,0,1],[0,0,0],[1,0,1]]", note: "One zero at (1,1) blanks row 1 and column 1, forming a plus sign. The four corners survive because no original zero shared their row or column." },
+    { input: "matrix = [[0,1,2,0],[3,4,5,2],[1,3,1,5]]", output: "[[0,0,0,0],[0,4,5,0],[0,3,1,0]]", note: "Both original zeros sit at (0,0) and (0,3) &mdash; already inside the first row, which is also the marker lane. This is the input that stresses the whole design: row 0, column 0 and column 3 all need blanking, and two of those facts have to be stored in cells that are already 0." },
+    { input: "matrix = [[0,1],[2,3]]", output: "[[0,0],[0,3]]", note: "A zero at the corner blanks row 0 and column 0, so only 3 &mdash; the single cell sharing neither &mdash; survives." },
+    { input: "matrix = [[1,2],[3,4]]", output: "[[1,2],[3,4]]", note: "No zeros means no markers get written, the interior pass finds nothing, <code>matrix[0][0]</code> is 1 and the flag stays false. The matrix is returned untouched." }
+  ],
+  edgeCases: [
+    { case: "The zero-as-you-go cascade", handling: "The naive version blanks the cross the instant it finds a zero. Those fresh zeros are then read as if they were original, so the blanking spreads. Verified on <code>[[1,1,1],[1,0,1],[1,1,1]]</code>: the naive loop returns <code>[[1,0,0],[0,0,0],[0,0,0]]</code> instead of <code>[[1,0,1],[0,0,0],[1,0,1]]</code>. This is why the algorithm is split into a read-only marking phase and a write-only applying phase." },
+    { case: "The ordering of the final writes is load-bearing (the real trap)", handling: "Interior cells must be written <em>before</em> row 0 and column 0. Hoist the <code>if (matrix[0][0] == 0)</code> row-0 fill above the interior pass and row 0 becomes all zeros, so every column marker <code>matrix[0][c]</code> now reads as set &mdash; the interior pass then blanks everything. Verified on <code>[[0,1,2,0],[3,4,5,2],[1,3,1,5]]</code>: the hoisted variant returns <code>[[0,0,0,0],[0,0,0,0],[0,0,0,0]]</code> against the correct <code>[[0,0,0,0],[0,4,5,0],[0,3,1,0]]</code>. Note that it does <em>not</em> misbehave on <code>[[1,1,1],[1,0,1],[1,1,1]]</code>, which still comes out correct &mdash; you need zeros living in the marker lane to see the fault." },
+    { case: "Column 0 has the same ordering requirement", handling: "Hoisting the <code>if (firstColHasZero)</code> fill above the interior pass wrecks the row markers instead of the column markers, with the same result: verified, <code>[[0,1,2,0],[3,4,5,2],[1,3,1,5]]</code> collapses to all zeros, and <code>[[1,2,3],[4,5,6],[0,8,9]]</code> becomes <code>[[0,0,0],[0,0,0],[0,0,0]]</code> instead of <code>[[0,2,3],[0,5,6],[0,0,0]]</code>. Both lanes are read by the interior pass, so both fills have to come after it." },
+    { case: "Why <code>firstColHasZero</code> is a separate boolean", handling: "The cell <code>matrix[0][0]</code> is the marker for row 0 <em>and</em> the marker for column 0 &mdash; one bit trying to carry two facts. The code resolves it by keeping <code>matrix[0][0]</code> for the row lane and a dedicated flag for the column lane. Drop the flag and test <code>matrix[0][0]</code> for both, and a zero anywhere else in column 0 goes unrecorded: verified, <code>[[1,2,3],[4,5,6],[0,8,9]]</code> returns <code>[[1,2,3],[4,5,6],[0,0,0]]</code> instead of <code>[[0,2,3],[0,5,6],[0,0,0]]</code> &mdash; row 2 is blanked (the original zero acted as its own row marker) but column 0 never is." },
+    { case: "Degenerate shapes", handling: "For a 1&times;1 matrix <code>[[0]]</code> the marking loop sets the flag, the interior pass has an empty range, and both fills write the same single cell &mdash; result <code>[[0]]</code>, verified. A single row or single column works for the same reason: the interior pass simply never runs, and the two final fills do all the work. Note the marking loop deliberately starts its inner index at <code>c = 1</code>, leaving column 0 to the flag." }
+  ],
+  keyInsight: "Splitting into \"mark first, write second\" is the obvious fix for the cascade, and the obvious storage for the marks is a <code>boolean[m]</code> plus a <code>boolean[n]</code>. The realisation that gets you to O(1) is that the matrix already contains exactly the right amount of scratch space in the right shape: the first row is n cells, one per column, and the first column is m cells, one per row. You can overwrite them with markers because any row or column that gets a marker is going to be entirely zeroed at the end anyway, so nothing of value is lost. The only crack in the scheme is <code>matrix[0][0]</code>, which both lanes want to own, and one extra boolean patches it.",
+  bruteForce: {
+    approach: "Make one read-only pass recording which rows and columns contain a zero into <code>boolean[] zeroRow</code> and <code>boolean[] zeroCol</code>, then a second pass writing <code>matrix[r][c] = 0</code> wherever <code>zeroRow[r] || zeroCol[c]</code>.",
+    complexity: "O(m &middot; n) time and O(m + n) extra space. This is correct and perfectly reasonable &mdash; the time is already optimal since every cell must be examined. The follow-up specifically targets that O(m + n), which is where the marker-lane trick comes in. The genuinely <em>wrong</em> brute force is the single-pass version that zeroes crosses as it scans; it cascades, as shown in the edge cases."
+  },
+  approach: "Pass one is read-only apart from writing markers: for every cell <code>matrix[r][c]</code> that is zero (scanning columns from <code>c = 1</code>), stamp <code>matrix[r][0] = 0</code> and <code>matrix[0][c] = 0</code>; column 0 is handled separately by setting <code>firstColHasZero</code> whenever <code>matrix[r][0]</code> is already zero. Pass two applies the markers to the interior only &mdash; <code>r</code> from 1 and <code>c</code> from 1 &mdash; zeroing <code>matrix[r][c]</code> when either <code>matrix[r][0]</code> or <code>matrix[0][c]</code> is a marker. The invariant that makes this safe is that <em>the marker lanes are never written by pass two</em>, so every read in pass two sees the markers exactly as pass one left them. Only after the interior is settled do the lanes get overwritten: row 0 is filled if <code>matrix[0][0]</code> is zero, and column 0 is filled if the boolean is set. Doing either fill earlier destroys markers the interior pass still needs, which is why the last two blocks cannot be moved up. Stamping a marker on a cell that is already zero is harmlessly idempotent, which is what lets the two phases share storage at all.",
+  complexity: {
+    time: "O(m &middot; n)",
+    space: "O(1)",
+    explanation: "Three sweeps over the matrix &mdash; mark, apply to the interior, fill the two lanes &mdash; each doing constant work per cell, so about 2 to 3 passes total. Extra memory is one boolean and a couple of loop counters; the marker storage is borrowed from the matrix itself rather than allocated."
+  },
+  panels: [
+    { id: "matrix", type: "grid", label: "matrix — matched cells are the marker lanes, highlighted cells are being read or written" },
+    { id: "markers", type: "map", label: "markers and phase" }
+  ],
+  steps: [
+    { description: "Start with [[0,1,2,0],[3,4,5,2],[1,3,1,5]]. Both original zeros are at (0,0) and (0,3) — inside row 0, which is also the column-marker lane. That overlap is exactly what this algorithm has to survive. firstColHasZero starts false.",
+      panels: {
+        matrix: { values: [[0,1,2,0],[3,4,5,2],[1,3,1,5]], highlight: ["0,0","0,3"] },
+        markers: { entries: [{key:"phase",value:"marking"},{key:"firstColHasZero",value:false},{key:"original zeros",value:"(0,0) and (0,3)"}] } } },
+    { description: "r=0. First matrix[0][0] is checked and it is 0, so firstColHasZero becomes true — column 0 needs blanking. Then the inner scan reaches c=3 where matrix[0][3] is 0, so it stamps matrix[0][0]=0 and matrix[0][3]=0. Both cells were already 0, so the matrix does not visibly change: stamping a marker is idempotent.",
+      panels: {
+        matrix: { values: [[0,1,2,0],[3,4,5,2],[1,3,1,5]], highlight: ["0,3"], matched: ["0,0","0,3"] },
+        markers: { entries: [{key:"phase",value:"marking"},{key:"firstColHasZero",value:"true",matched:true},{key:"matrix[0][0]",value:"0 — row 0 marked"},{key:"matrix[0][3]",value:"0 — column 3 marked"}] } } },
+    { description: "r=1 and r=2 are scanned: matrix[1][0]=3 and matrix[2][0]=1 are non-zero, and no interior cell in either row is 0. Marking is finished and the matrix is bit-for-bit identical to the input. The markers say: row 0 blanks (matrix[0][0]=0), column 3 blanks (matrix[0][3]=0), column 0 blanks (the boolean).",
+      panels: {
+        matrix: { values: [[0,1,2,0],[3,4,5,2],[1,3,1,5]], matched: ["0,0","0,1","0,2","0,3","1,0","2,0"] },
+        markers: { entries: [{key:"phase",value:"marking done"},{key:"row markers set",value:"row 0 only"},{key:"column markers set",value:"column 3 only"},{key:"firstColHasZero",value:true}] } } },
+    { description: "Interior pass, r and c both starting at 1. At (1,3) the column marker matrix[0][3] is 0, so matrix[1][3] is set to 0. The matrix becomes [[0,1,2,0],[3,4,5,0],[1,3,1,5]]. Note the pass only reads the lanes — it never writes them.",
+      panels: {
+        matrix: { values: [[0,1,2,0],[3,4,5,0],[1,3,1,5]], highlight: ["1,3"], matched: ["0,0","0,1","0,2","0,3","1,0","2,0"] },
+        markers: { entries: [{key:"phase",value:"apply to interior"},{key:"cell",value:"(1,3)"},{key:"why",value:"matrix[0][3] is a marker"}] } } },
+    { description: "At (2,3) the same column marker fires, so matrix[2][3] becomes 0 and the matrix is [[0,1,2,0],[3,4,5,0],[1,3,1,0]]. No other interior cell qualifies: the row markers matrix[1][0]=3 and matrix[2][0]=1 are non-zero, and the column markers matrix[0][1]=1 and matrix[0][2]=2 are non-zero. Interior pass complete.",
+      panels: {
+        matrix: { values: [[0,1,2,0],[3,4,5,0],[1,3,1,0]], highlight: ["2,3"], matched: ["0,0","0,1","0,2","0,3","1,0","2,0"] },
+        markers: { entries: [{key:"phase",value:"interior done"},{key:"cell",value:"(2,3)"},{key:"interior cells zeroed",value:"(1,3) and (2,3)"}] } } },
+    { description: "Now, and only now, the lanes may be overwritten. matrix[0][0] is 0, so the whole of row 0 is filled with zeros: [[0,0,0,0],[3,4,5,0],[1,3,1,0]]. This is safe because nothing reads matrix[0][c] again.",
+      panels: {
+        matrix: { values: [[0,0,0,0],[3,4,5,0],[1,3,1,0]], highlight: ["0,0","0,1","0,2","0,3"] },
+        markers: { entries: [{key:"phase",value:"fill row 0"},{key:"trigger",value:"matrix[0][0] is 0"},{key:"safe because",value:"the interior pass has already finished reading the lane"}] } } },
+    { description: "Finally firstColHasZero is true, so column 0 is filled: matrix[0][0], matrix[1][0], matrix[2][0] all become 0. The answer is [[0,0,0,0],[0,4,5,0],[0,3,1,0]] — row 0, column 0 and column 3 blanked, and the four cells sharing none of them (4, 5, 3, 1) untouched.",
+      panels: {
+        matrix: { values: [[0,0,0,0],[0,4,5,0],[0,3,1,0]], highlight: ["0,0","1,0","2,0"], matched: ["1,1","1,2","2,1","2,2"] },
+        markers: { entries: [{key:"phase",value:"done"},{key:"trigger",value:"firstColHasZero is true"},{key:"answer",value:"[[0,0,0,0],[0,4,5,0],[0,3,1,0]]",matched:true}] } } },
+    { description: "The trap, as an actual run. Move the row-0 fill above the interior pass and row 0 immediately becomes [0,0,0,0]. Every column marker now reads as set, so the interior pass blanks every interior cell, and after the column-0 fill the whole matrix is zeros: [[0,0,0,0],[0,0,0,0],[0,0,0,0]]. The correct answer is [[0,0,0,0],[0,4,5,0],[0,3,1,0]]. Order is not a style choice here — it is the algorithm.",
+      panels: {
+        matrix: { values: [[0,0,0,0],[0,0,0,0],[0,0,0,0]] },
+        markers: { entries: [{key:"buggy: after early row-0 fill",value:"[[0,0,0,0],[3,4,5,2],[1,3,1,5]]"},{key:"buggy final",value:"[[0,0,0,0],[0,0,0,0],[0,0,0,0]]"},{key:"correct final",value:"[[0,0,0,0],[0,4,5,0],[0,3,1,0]]",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>145. Number of 1 Bits — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "145. Number of 1 Bits",
+  category: "Bit Manipulation",
+  difficulty: "Easy",
+  statement: "Given a 32-bit integer <code>n</code>, return the number of <code>1</code> bits in its binary representation &mdash; also known as its Hamming weight or population count. In other words, write out <code>n</code> as 32 binary digits and count the ones, without leaning on <code>Integer.bitCount</code>. The interesting part is doing it in one step per <em>set</em> bit rather than one step per bit position.",
+  constraints: [
+    "1 &le; n &le; 2<sup>31</sup> - 1 in LeetCode's current statement",
+    "the Java signature is <code>int</code>, so negative values are representable and the tests here include <code>-1</code>, which has all 32 bits set",
+    "you may not use a built-in population-count function"
+  ],
+  examples: [
+    { input: "n = 11", output: "3", note: "11 is <code>1011</code> &mdash; three 1 bits, and the loop runs exactly three times" },
+    { input: "n = 128", output: "1", note: "a single 1 bit at position 7; one iteration clears it, whereas a shift loop would need 8 &mdash; I measured both" },
+    { input: "n = -1", output: "32", note: "-1 in two's complement is thirty-two 1 bits, the maximum possible answer, reached in 32 iterations" },
+    { input: "n = 0", output: "0", note: "the <code>while</code> body never runs and the seeded count is returned" }
+  ],
+  edgeCases: [
+    { case: "<code>n = 0</code>", handling: "<code>while (n != 0)</code> is false on the first check, so <code>count</code> is returned as its seeded 0. The guard is also what stops an infinite loop: <code>0 - 1</code> is -1 and <code>0 &amp; -1</code> is 0, so without the <code>n != 0</code> test the loop would sit at 0 forever incrementing <code>count</code>." },
+    { case: "<code>n = -1</code>", handling: "All 32 bits are set, so this is the worst case: 32 iterations, one per bit, returning 32 &mdash; verified. It is also the input where the <code>n &amp; (n - 1)</code> trick has no speed advantage at all over a shift loop, since there is nothing sparse about it." },
+    { case: "<code>n &gt;&gt;= 1</code> instead of <code>n &gt;&gt;&gt;= 1</code> &mdash; the featured trap", handling: "The obvious alternative is <code>while (n != 0) { count += n &amp; 1; n &gt;&gt;= 1; }</code>, and it hangs on any negative input. <code>&gt;&gt;</code> is an <em>arithmetic</em> shift: it copies the sign bit into the vacated top position, so shifting -1 right gives -1 again and <code>n != 0</code> never becomes false. I ran that variant on -1 with a 100-iteration cap rather than uncapped: at iteration 100 <code>n</code> was still <code>11111111111111111111111111111111</code> and <code>count</code> had climbed to 100. <code>Integer.MIN_VALUE</code> hangs the same way, and worse &mdash; it silently produces garbage on the way, reaching count 69 by iteration 100. Switching to the logical shift <code>&gt;&gt;&gt;</code> fixes it (32 iterations, count 32); <code>n &amp;= (n - 1)</code> sidesteps the question entirely because it never shifts." },
+    { case: "<code>n = Integer.MIN_VALUE</code>", handling: "Only bit 31 is set. <code>n - 1</code> wraps from -2147483648 to +2147483647, i.e. <code>01111111111111111111111111111111</code> &mdash; an overflow, yet the AND is still 0 and the method returns 1 after one iteration (verified). It works because two's-complement subtraction has exactly the borrow behaviour the trick relies on, whether or not the result wraps. A <code>&gt;&gt;&gt;</code> loop would need all 32 iterations for the same answer." },
+    { case: "Assuming the loop always runs 32 times", handling: "It runs <em>popcount(n)</em> times, which is the whole point. Measured iteration counts: <code>n = 128</code> takes 1 iteration versus 8 for a <code>&gt;&gt;&gt;</code> loop, <code>Integer.MIN_VALUE</code> takes 1 versus 32, <code>n = 11</code> takes 3 versus 4, and <code>n = -1</code> takes 32 either way. Sparse inputs win big; dense inputs merely tie. The flip side is that the running time is data-dependent, which matters if this ever sits on a constant-time security path." }
+  ],
+  keyInsight: "Subtracting 1 from a number flips its lowest set bit to 0 and turns every bit below it to 1, leaving everything above it untouched &mdash; that is just how borrowing works in binary. ANDing <code>n</code> with <code>n - 1</code> therefore keeps all the high bits, kills the lowest set bit, and zeroes the freshly-turned-on low bits, so exactly one 1 disappears per operation and nothing else changes. Counting how many times you can do that before reaching 0 counts the set bits directly, so the loop runs once per 1 rather than once per bit position. As a bonus it never shifts, which means it never has to reason about whether the shift is arithmetic or logical &mdash; the trap that catches the naive version on negative inputs.",
+  bruteForce: {
+    approach: "Walk all 32 bit positions: <code>for (int i = 0; i &lt; 32; i++) count += (n &gt;&gt;&gt; i) &amp; 1;</code> &mdash; or the shift-and-test loop <code>while (n != 0) { count += n &amp; 1; n &gt;&gt;&gt;= 1; }</code>.",
+    complexity: "O(32) = O(1) time either way, so asymptotically this is not actually worse &mdash; the win is constant-factor and correctness-of-habit. The fixed 32-iteration form is safe but always pays full price: 8 iterations for <code>n = 128</code> where the AND trick needs 1, and 32 for <code>Integer.MIN_VALUE</code> where it needs 1. The <code>while</code> form is the one that goes wrong, because the moment someone writes <code>&gt;&gt;</code> instead of <code>&gt;&gt;&gt;</code> it hangs forever on negative input."
+  },
+  approach: "Seed <code>count = 0</code> and loop while <code>n</code> is non-zero, each time doing <code>n &amp;= (n - 1)</code> and incrementing <code>count</code>. The invariant is that <code>count</code> plus the number of 1 bits remaining in <code>n</code> is constant and equals the answer: every iteration removes exactly one 1 bit from <code>n</code> and adds exactly 1 to <code>count</code>. That is guaranteed by the borrow structure of <code>n - 1</code> &mdash; the lowest set bit is the only bit that can change from 1 to 0, and the bits below it, which do change from 0 to 1, are masked back off by the AND with the original <code>n</code>. Since <code>n</code> strictly decreases and loses a set bit each pass, it must reach 0 in exactly <em>popcount(n)</em> steps, at which point the invariant says <code>count</code> is the answer. No shift appears anywhere, so sign extension never enters the picture and negative inputs need no special handling.",
+  complexity: {
+    time: "O(popcount(n)), at most O(32) = O(1)",
+    space: "O(1)",
+    explanation: "The loop body is two constant-time operations and it runs once per set bit &mdash; bounded by 32 for an <code>int</code>, so it is constant time by any asymptotic accounting, but measurably cheaper than the 32-iteration form on sparse inputs (1 iteration for 128 instead of 8). Only two <code>int</code> locals are used, one of which is the parameter itself, and there is no recursion or lookup table."
+  },
+  panels: [
+    { id: "n", type: "array", label: "n in binary — 32 bits, bit 31 leftmost, bit 0 rightmost" },
+    { id: "nm1", type: "array", label: "the value being ANDed in — n - 1 (in the trap step, the result of one right shift instead)" },
+    { id: "state", type: "map", label: "n, n - 1 and the running count" }
+  ],
+  steps: [
+    { description: "hammingWeight(11). Seed count = 0. 11 is 1011, so bits 0, 1 and 3 are set and the answer will be 3 — which means this loop should run exactly three times, not 32. Below, n is on top and n - 1 = 10 underneath: notice they differ only in bit 0, the lowest set bit.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","1","1"], matched:[28,30,31] },
+        nm1: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","1","0"] },
+        state: { entries:[{key:"n",value:"11 = 1011"},{key:"count",value:"0 (seed)"},{key:"bits set",value:"3, 1, 0"}] } } },
+    { description: "Iteration 1. n = 11 (1011), n - 1 = 10 (1010). The lowest set bit is bit 0, highlighted; subtracting 1 turned it off and there were no bits below it to turn on. AND them: 1011 & 1010 = 1010 = 10. Exactly one 1 bit is gone. count = 1.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","1","1"], highlight:[31] },
+        nm1: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","1","0"], highlight:[31] },
+        state: { entries:[{key:"n",value:"11 = 1011"},{key:"n - 1",value:"10 = 1010"},{key:"n & (n - 1)",value:"10 = 1010",matched:true},{key:"count",value:"1"}] } } },
+    { description: "Iteration 2. n = 10 (1010), n - 1 = 9 (1001). Now the borrow is visible: bit 1 was the lowest set bit and went off, and bit 0 below it came on. The AND masks that new bit 0 straight back off, so 1010 & 1001 = 1000 = 8. count = 2.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","1","0"], highlight:[30] },
+        nm1: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","1"], highlight:[30,31] },
+        state: { entries:[{key:"n",value:"10 = 1010"},{key:"n - 1",value:"9 = 1001"},{key:"n & (n - 1)",value:"8 = 1000",matched:true},{key:"count",value:"2"}] } } },
+    { description: "Iteration 3. n = 8 (1000), n - 1 = 7 (0111) — the borrow cascades across three positions, turning bit 3 off and bits 2, 1, 0 all on. They share no bit, so 1000 & 0111 = 0. count = 3, and n is now 0.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0"], highlight:[28] },
+        nm1: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","1"], highlight:[28,29,30,31] },
+        state: { entries:[{key:"n",value:"8 = 1000"},{key:"n - 1",value:"7 = 0111"},{key:"n & (n - 1)",value:"0",matched:true},{key:"count",value:"3"}] } } },
+    { description: "n is 0, so the loop exits and hammingWeight returns count = 3 — three iterations for three set bits, exactly as the invariant promised. The n != 0 test also matters for its own sake: 0 - 1 is -1 (all ones, shown below), and 0 & -1 is 0, so without the guard the loop would spin at 0 forever adding to count.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0"] },
+        nm1: { values:["1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1"] },
+        state: { entries:[{key:"n",value:"0 — loop ends"},{key:"iterations",value:"3, one per set bit"},{key:"return",value:"3",matched:true}] } } },
+    { description: "Where the trick pays off: n = 128, a single 1 bit at position 7. n - 1 = 127 turns bit 7 off and bits 6 down to 0 all on, so the AND is 0 and one iteration finishes the job — return 1. I measured a >>> shift loop on the same input: 8 iterations. For Integer.MIN_VALUE it is 1 iteration versus 32, because that value has only bit 31 set and n - 1 wraps to 2147483647 without breaking anything.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0","0","0","0","0","0"], highlight:[24] },
+        nm1: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","1","1","1","1","1"], highlight:[24,25,26,27,28,29,30,31] },
+        state: { entries:[{key:"n",value:"128 — one bit set"},{key:"n - 1",value:"127"},{key:"n & (n - 1)",value:"0 after a single iteration",matched:true},{key:"iterations vs >>> loop",value:"1 vs 8"}] } } },
+    { description: "The trap. Write the loop as count += n & 1; n >>= 1; and it hangs on negative input, because >> is an arithmetic shift that copies the sign bit into the vacated top position. Top row: -1 after one >> shift, still thirty-two 1 bits. Bottom row: the same shift with >>>, which pushes in a 0 and gives 2147483647. I ran the >> version on -1 with a 100-iteration cap rather than uncapped — at iteration 100 n was still 11111111111111111111111111111111 and count had reached 100. It does not terminate.",
+      panels: {
+        n: { values:["1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1"], highlight:[0] },
+        nm1: { values:["0","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1"], highlight:[0] },
+        state: { entries:[{key:"-1 >> 1",value:"11111111111111111111111111111111 — still -1"},{key:"-1 >>> 1",value:"01111111111111111111111111111111 — 2147483647"},{key:"capped >> run on -1",value:"iteration 100, n still -1, count 100 — no termination"},{key:">>> run on -1",value:"32 iterations, count 32 — correct"}] } } },
+    { description: "The AND form needs none of that. On n = -1 it walks the bits from the bottom up — first iteration ANDs 11111111111111111111111111111111 with 11111111111111111111111111111110 to clear bit 0, and 31 more iterations clear the rest — returning 32, the maximum a 32-bit int can give. So the verified answers are hammingWeight(11) = 3, hammingWeight(128) = 1, hammingWeight(0) = 0 and hammingWeight(-1) = 32.",
+      panels: {
+        n: { values:["1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1"], matched:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31] },
+        nm1: { values:["1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","1","0"], highlight:[31] },
+        state: { entries:[{key:"n",value:"-1 — all 32 bits set"},{key:"n - 1",value:"-2 — bit 0 cleared, nothing below it"},{key:"iterations",value:"32, one per set bit"},{key:"return",value:"32",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

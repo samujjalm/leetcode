@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>143. Detect Squares — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "143. Detect Squares",
+  category: "Math & Geometry",
+  difficulty: "Medium",
+  statement: "Design a class with two operations: <code>add(point)</code> records a point on a 2D plane, and <code>count(point)</code> returns how many ways you can pick three <em>already-added</em> points that, together with the query point, form an axis-aligned square with positive area. Points may be added more than once and duplicates are counted as separate points. In other words, the query point is pinned as one corner of the square, the square's sides must be parallel to the axes, and each distinct choice of the three stored points is a separate answer &mdash; even when two of those choices are geometrically identical duplicates.",
+  constraints: [
+    "<code>point.length == 2</code>, and 0 &le; x, y &le; 1000",
+    "at most 3000 calls in total to <code>add</code> and <code>count</code>",
+    "the same point may be added multiple times",
+    "the square must have positive area &mdash; a degenerate point does not count"
+  ],
+  examples: [
+    { input: "add([3,10]); add([11,2]); add([3,2]); count([11,10])", output: "1", note: "(3,2) is the diagonal opposite of (11,10) &mdash; both offsets are 8 &mdash; and the two side corners it implies, (3,10) and (11,2), are both present" },
+    { input: "count([14,8])", output: "0", note: "no stored point works as a diagonal partner: the offsets to (3,10), (11,2) and (3,2) are (11,2), (3,6) and (11,6), and none has <code>|dx| == |dy|</code>" },
+    { input: "add([11,2]); count([11,10])", output: "2", note: "the same geometric square, but (11,2) now has two copies and either can play that corner, so the counts <em>multiply</em>: 1 &times; 1 &times; 2" },
+    { input: "add([0,0]); add([0,1]); add([1,0]); add([1,1]); count([1,1])", output: "1", note: "the unit square. The query point is itself in the map, and the loop must not treat it as its own diagonal partner" }
+  ],
+  edgeCases: [
+    { case: "The same point added several times &mdash; the headline case", handling: "This is why <code>counts</code> is a <code>Map&lt;Long, Integer&gt;</code> and not a <code>Set&lt;Long&gt;</code>, and why the three counts are <em>multiplied</em>: <code>entry.getValue() * counts.get(sideA) * counts.get(sideB)</code>. A duplicate is a genuinely distinct corner choice, so <em>k</em> copies of one corner multiply the answer by <em>k</em>. I verified it: after <code>add([3,10]); add([11,2]); add([3,2]); add([11,2])</code>, <code>count([11,10])</code> returns <code>2</code>, while a de-duplicating <code>Set</code>-based version returns <code>1</code>." },
+    { case: "The query point is itself in the map &mdash; the real trap", handling: "When the loop reaches the query point as a candidate, <code>|px - qx|</code> and <code>|py - qy|</code> are both 0, so the equality test <code>|dx| == |dy|</code> <em>passes</em>. Only the second half of the guard, <code>px == qx || py == qy</code>, rejects it. Drop that half and the point is counted as its own diagonal, producing a zero-area square: on the unit square <code>{(0,0), (0,1), (1,0), (1,1)}</code> I measured <code>count([1,1])</code> returning <code>2</code> instead of <code>1</code>. Note the trap is invisible on the three-point example above &mdash; <code>(11,10)</code> is never added there, so I had to switch inputs to expose it." },
+    { case: "Stored points that share exactly one coordinate with the query", handling: "Those are potential <em>side</em> partners, not diagonal partners, and <code>px == qx || py == qy</code> skips them. That is also what makes each square counted exactly once: a square has two diagonals and four corners, but only one of its corners is diagonally opposite the pinned query point, so enumerating diagonals visits each square a single time. Enumerate sides instead and every square shows up twice." },
+    { case: "An empty structure, or a query with no partners at all", handling: "<code>count</code> iterates the map, so with nothing added the loop body never runs and it returns 0 &mdash; verified. Likewise <code>count([14,8])</code> on the three-point map rejects all three candidates and returns 0. There is no special-casing; \"no squares\" falls out of <code>total</code> never being incremented." },
+    { case: "Packing two <code>int</code>s into one <code>long</code> key", handling: "<code>((long) x &lt;&lt; 32) | (y &amp; 0xffffffffL)</code> puts x in the high 32 bits and y in the low 32, so <code>key(3, 10)</code> is <code>0x30000000A</code> = 12884901898 &mdash; one hash lookup, no string building or <code>Point</code> object. The <code>&amp; 0xffffffffL</code> mask is the part that is easy to skip: without it a negative <code>y</code> is sign-extended to a <code>long</code> of leading ones which OR over the x bits entirely. I checked <code>((long) x &lt;&lt; 32) | y</code> and found <code>key(3, -10)</code> and <code>key(2, -10)</code> both producing <code>-10</code> &mdash; two different points colliding on one key. LeetCode's constraints keep coordinates non-negative so it would not fail here, but the mask is what makes the unpack <code>(int)(k &amp; 0xffffffffL)</code> correct in general." }
+  ],
+  keyInsight: "Pinning one corner of an axis-aligned square still leaves three unknown points, but pinning the corner <em>diagonally opposite</em> it fixes everything: if the query is (qx, qy) and the diagonal partner is (px, py), the remaining two corners can only be (px, qy) and (qx, py). So instead of searching for triples, iterate the stored points as candidate diagonals and do two map lookups each. A candidate is a legal diagonal exactly when <code>|px - qx| == |py - qy|</code> (equal side lengths) and it shares neither coordinate with the query (positive area). Because a square has exactly one corner diagonally opposite the query, this enumeration finds each square once and no square twice.",
+  bruteForce: {
+    approach: "On each <code>count</code>, enumerate every triple of stored points and test whether the four points form an axis-aligned square: check that they occupy two distinct x values and two distinct y values with equal spacing.",
+    complexity: "O(n<sup>3</sup>) time per query, where n is the number of stored points. With up to 3000 operations, n reaches ~3000 and a single query would be ~4.5 billion triples. Even the smarter O(n<sup>2</sup>) variant &mdash; every pair as the two unknown corners &mdash; is 9 million per query and hundreds of queries make that hopeless. Enumerating diagonals drops it to O(n) per query."
+  },
+  approach: "Keep a <code>HashMap&lt;Long, Integer&gt;</code> from a packed coordinate key to the number of copies added, so <code>add</code> is a single <code>merge</code> and stays O(1). For <code>count</code>, walk the map once and treat each stored point as the candidate corner diagonally opposite the query. Reject it unless <code>|px - qx| == |py - qy|</code> &mdash; equal horizontal and vertical offsets are exactly what makes the enclosing rectangle a square &mdash; and unless both coordinates differ from the query's, which rules out the degenerate zero-area case and any point on the same row or column. For a surviving candidate the square is completely determined, so the other two corners are just two <code>getOrDefault</code> lookups at <code>(px, qy)</code> and <code>(qx, py)</code>. Multiply the three counts and add to the total: multiplication is right because the choices are independent, and a corner present <em>k</em> times offers <em>k</em> distinct ways to complete the square. Since exactly one corner of any square is diagonally opposite the pinned query, every square is reached through exactly one candidate and nothing is double counted.",
+  complexity: {
+    time: "<code>add</code> O(1), <code>count</code> O(n)",
+    space: "O(n)",
+    explanation: "n is the number of <em>distinct</em> stored points. <code>add</code> is one hash <code>merge</code>. <code>count</code> visits each map entry once and does two O(1) lookups per entry, so it is linear in the number of distinct points rather than in the number of <code>add</code> calls &mdash; a million duplicates of one point still cost one entry. Space is one <code>Long</code> key and <code>Integer</code> count per distinct point; packing the coordinates into a primitive-backed key avoids allocating a point object per insertion."
+  },
+  panels: [
+    { id: "lattice", type: "grid", label: "lattice — columns are x = 3 → 11 left to right, rows are y = 10 → 2 top to bottom; a digit is the number of stored copies, Q is the query point" },
+    { id: "points", type: "map", label: "counts map — (x, y) → copies added" },
+    { id: "probe", type: "map", label: "current candidate diagonal partner and the two corner lookups it implies" }
+  ],
+  steps: [
+    { description: "add([3,10]). The point is packed to the long key 0x30000000A = 12884901898 and merged into the map with count 1. Nothing else happens — add never looks for squares.",
+      panels: {
+        lattice: { values:[
+            ["1",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."]],
+          highlight:["0,0"] },
+        points: { entries:[{key:"(3,10)",value:1,matched:true}] },
+        probe: { entries:[] } } },
+    { description: "add([11,2]). A second entry, count 1. It sits at the opposite corner of the picture: 8 to the right and 8 down from (3,10).",
+      panels: {
+        lattice: { values:[
+            ["1",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","1"]],
+          highlight:["8,8"], matched:["0,0"] },
+        points: { entries:[{key:"(3,10)",value:1},{key:"(11,2)",value:1,matched:true}] },
+        probe: { entries:[] } } },
+    { description: "add([3,2]). Three distinct points now, each with count 1. Three corners of a square are on the board; the fourth, (11,10), is missing — which is exactly what the query will pin.",
+      panels: {
+        lattice: { values:[
+            ["1",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            ["1",".",".",".",".",".",".",".","1"]],
+          highlight:["8,0"], matched:["0,0","8,8"] },
+        points: { entries:[{key:"(3,10)",value:1},{key:"(11,2)",value:1},{key:"(3,2)",value:1,matched:true}] },
+        probe: { entries:[] } } },
+    { description: "count([11,10]) starts with total = 0 and walks the map. HashMap order is unspecified; the JDK actually hands these back as (3,2), (11,2), (3,10), so the first candidate is (3,2). |dx| = |3 - 11| = 8 and |dy| = |2 - 10| = 8 — equal, and neither coordinate matches the query, so this is a true diagonal. The square is now fully determined: the other corners must be (px, qy) = (3,10) and (qx, py) = (11,2). Both are in the map with count 1, so add 1 × 1 × 1 = 1. total = 1.",
+      panels: {
+        lattice: { values:[
+            ["1",".",".",".",".",".",".",".","Q"],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            ["1",".",".",".",".",".",".",".","1"]],
+          highlight:["0,8","8,0"], matched:["0,0","8,8"] },
+        points: { entries:[{key:"(3,2)",value:1},{key:"(11,2)",value:1},{key:"(3,10)",value:1}] },
+        probe: { entries:[{key:"candidate diagonal",value:"(3,2), count 1"},{key:"|dx| and |dy|",value:"8 and 8 — equal, no shared axis"},{key:"corner (px, qy)",value:"(3,10) → count 1"},{key:"corner (qx, py)",value:"(11,2) → count 1"},{key:"total",value:"0 + 1 × 1 × 1 = 1",matched:true}] } } },
+    { description: "Next candidate: (11,2). |dx| = |11 - 11| = 0 but |dy| = |2 - 10| = 8, so the offsets are unequal and the first half of the guard already rejects it — and px == qx flags it as sitting on the query's own vertical line. It is a side partner of the square, not a diagonal one, and it was already consumed as a lookup in the previous step. Skip. total stays 1.",
+      panels: {
+        lattice: { values:[
+            ["1",".",".",".",".",".",".",".","Q"],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            ["1",".",".",".",".",".",".",".","1"]],
+          highlight:["0,8","8,8"] },
+        points: { entries:[{key:"(3,2)",value:1},{key:"(11,2)",value:1},{key:"(3,10)",value:1}] },
+        probe: { entries:[{key:"candidate diagonal",value:"(11,2), count 1"},{key:"|dx| and |dy|",value:"0 and 8 — unequal"},{key:"shares an axis?",value:"yes, px == qx — same vertical line"},{key:"verdict",value:"skip, total stays 1"}] } } },
+    { description: "Last candidate: (3,10). |dx| = 8 but |dy| = 0, and py == qy puts it on the query's horizontal line. Rejected for the same reason, mirrored. This is the mechanism that keeps the count honest — if sides were enumerated instead of diagonals, this point and the previous one would each have found the same square and the answer would come out 2.",
+      panels: {
+        lattice: { values:[
+            ["1",".",".",".",".",".",".",".","Q"],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            ["1",".",".",".",".",".",".",".","1"]],
+          highlight:["0,8","0,0"] },
+        points: { entries:[{key:"(3,2)",value:1},{key:"(11,2)",value:1},{key:"(3,10)",value:1}] },
+        probe: { entries:[{key:"candidate diagonal",value:"(3,10), count 1"},{key:"|dx| and |dy|",value:"8 and 0 — unequal"},{key:"shares an axis?",value:"yes, py == qy — same horizontal line"},{key:"verdict",value:"skip, total stays 1"}] } } },
+    { description: "The map is exhausted, so count([11,10]) returns 1 — the single square with corners (3,10), (11,10), (11,2) and (3,2), side 8. The whole query cost three iterations and two lookups, no pair or triple enumeration anywhere. A query with no diagonal partner, such as count([14,8]), rejects every candidate the same way and returns 0.",
+      panels: {
+        lattice: { values:[
+            ["1",".",".",".",".",".",".",".","Q"],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            ["1",".",".",".",".",".",".",".","1"]],
+          matched:["0,0","0,8","8,0","8,8"] },
+        points: { entries:[{key:"(3,2)",value:1},{key:"(11,2)",value:1},{key:"(3,10)",value:1}] },
+        probe: { entries:[{key:"candidates visited",value:"3"},{key:"diagonals accepted",value:"1"},{key:"return",value:"1",matched:true}] } } },
+    { description: "Now add([11,2]) a second time — the map entry becomes count 2, and no new lattice cell appears. Re-run count([11,10]): the same lone diagonal (3,2) is accepted, corner (3,10) still returns 1, but corner (11,2) now returns 2, so the contribution is 1 × 1 × 2 = 2. The answer is 2, not 1, because either copy of (11,2) is a distinct choice of that corner — verified against the real class.",
+      panels: {
+        lattice: { values:[
+            ["1",".",".",".",".",".",".",".","Q"],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            [".",".",".",".",".",".",".",".","."],
+            ["1",".",".",".",".",".",".",".","2"]],
+          highlight:["8,8"], matched:["0,0","0,8","8,0"] },
+        points: { entries:[{key:"(3,2)",value:1},{key:"(11,2)",value:2,matched:true},{key:"(3,10)",value:1}] },
+        probe: { entries:[{key:"candidate diagonal",value:"(3,2), count 1"},{key:"corner (3,10)",value:"count 1"},{key:"corner (11,2)",value:"count 2 — duplicate"},{key:"return",value:"1 × 1 × 2 = 2",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

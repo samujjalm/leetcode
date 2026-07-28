@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>136. Rotate Image — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "136. Rotate Image",
+  category: "Math & Geometry",
+  difficulty: "Medium",
+  statement: "You are given an n &times; n matrix representing an image. Rotate the image 90&deg; clockwise <strong>in place</strong> &mdash; you must mutate the array you were handed, not build and return a new one. In other words, the value sitting at row <code>r</code>, column <code>c</code> has to end up at row <code>c</code>, column <code>n-1-r</code>, and it has to get there without allocating a second matrix.",
+  constraints: [
+    "n == matrix.length == matrix[i].length",
+    "1 &le; n &le; 20",
+    "-1000 &le; matrix[i][j] &le; 1000",
+    "The rotation must be done in place &mdash; O(1) extra space"
+  ],
+  examples: [
+    { input: "matrix = [[1,2,3],[4,5,6],[7,8,9]]", output: "[[7,4,1],[8,5,2],[9,6,3]]", note: "The left column 1,4,7 becomes the top row 7,4,1 &mdash; reading bottom-to-top. That reversal is the whole reason a plain transpose is not enough on its own." },
+    { input: "matrix = [[1,2],[3,4]]", output: "[[3,1],[4,2]]", note: "The smallest interesting case: exactly one transpose swap, (0,1) against (1,0), then each of the two rows is flipped." },
+    { input: "matrix = [[7]]", output: "[[7]]", note: "A single cell is its own rotation. Both loops do zero work &mdash; there is no pair above the diagonal, and a one-element row has nothing to reverse." },
+    { input: "matrix = [[5,1,9,11],[2,4,8,10],[13,3,6,7],[15,14,12,16]]", output: "[[15,13,2,5],[14,3,4,1],[12,6,8,9],[16,7,10,11]]", note: "A 4&times;4 has no single centre cell, so every one of the 6 above-diagonal pairs moves &mdash; nothing is left fixed except by coincidence." }
+  ],
+  edgeCases: [
+    { case: "n = 1", handling: "Both loops are empty by construction. The transpose inner loop starts at <code>c = r + 1 = 1</code>, which already fails <code>c &lt; n</code>, and the row reversal has <code>left = 0, right = 0</code> so <code>left &lt; right</code> is false. <code>[[7]]</code> comes back as <code>[[7]]</code> &mdash; verified." },
+    { case: "The inner loop bound &mdash; <code>c = r + 1</code>, not <code>c = 0</code> (the real trap)", handling: "With <code>c = 0</code> every off-diagonal pair is visited <em>twice</em>: once as <code>(r,c)</code> and again as <code>(c,r)</code>. The second swap undoes the first, so the transpose is a complete no-op &mdash; running it on <code>[[1,2,3],[4,5,6],[7,8,9]]</code> prints the matrix back unchanged as <code>[[1,2,3],[4,5,6],[7,8,9]]</code>. The row reversal then still runs, so the method returns <code>[[3,2,1],[6,5,4],[9,8,7]]</code>: a horizontal mirror, not a rotation. Note the failure is silent &mdash; no exception, just the wrong picture." },
+    { case: "Order of the two phases", handling: "Transpose <em>then</em> reverse rows is clockwise. Do it the other way round &mdash; reverse rows then transpose &mdash; and you get <code>[[3,6,9],[2,5,8],[1,4,7]]</code>, which is the <em>counter</em>-clockwise rotation (identical to calling the correct <code>rotate</code> three times). The two phases do not commute." },
+    { case: "The diagonal itself", handling: "Cells where <code>r == c</code> are fixed points of a transpose, so the loop never touches them &mdash; starting at <code>c = r + 1</code> skips them for free. They still move during the row reversal though: 5 stays at the centre of a 3&times;3 only because the centre is the midpoint of its own row." },
+    { case: "The method returns <code>void</code>", handling: "It mutates the caller's array. Any other reference to the same <code>int[][]</code> sees the rotated values &mdash; verified: after <code>rotate(src)</code> an alias <code>a == src</code> reads <code>[[7,4,1],[8,5,2],[9,6,3]]</code>. If a caller needs the original preserved, it has to deep-copy <em>before</em> calling, because there is no way to recover the input afterwards short of rotating three more times." }
+  ],
+  keyInsight: "A 90&deg; clockwise rotation looks like it needs four-way element cycling &mdash; move a cell to its destination, whose old value goes to <em>its</em> destination, and so on around a ring of four &mdash; and getting those index formulas right for every ring is genuinely error-prone. But the rotation <em>factors</em>: it is exactly a transpose (mirror across the main diagonal) followed by a reversal of every row. Each of those two moves is a trivially correct in-place operation you have written a hundred times, and composing them costs nothing extra in time or space. Two easy passes beat one clever pass you cannot debug.",
+  bruteForce: {
+    approach: "Allocate a second n&times;n matrix and copy each cell straight to its destination with <code>out[c][n-1-r] = matrix[r][c]</code>, then copy the result back over the input row by row (since the method must mutate in place).",
+    complexity: "O(n<sup>2</sup>) time and O(n<sup>2</sup>) extra space. The time is already optimal &mdash; every cell must move &mdash; so the entire point of the problem is killing that second matrix. The copy-back step is also a trap in itself: assigning <code>matrix = out</code> only rebinds the local parameter and the caller sees nothing change."
+  },
+  approach: "Phase one transposes the matrix: for each row <code>r</code>, swap <code>matrix[r][c]</code> with <code>matrix[c][r]</code> for every <code>c &gt; r</code>. The bound <code>c = r + 1</code> is the invariant that makes this correct &mdash; it visits each unordered pair <code>{(r,c), (c,r)}</code> exactly once, and skips the diagonal, which a transpose leaves alone anyway. Phase two reverses each row with two converging pointers. Why the composition works: a transpose sends <code>(r,c)</code> to <code>(c,r)</code>, and reversing row <code>c</code> then sends column <code>r</code> to column <code>n-1-r</code>, so the net move is <code>(r,c) &rarr; (c,n-1-r)</code> &mdash; precisely the clockwise rotation. Both phases touch only cells already inside the matrix, so no scratch storage is ever needed beyond a single <code>temp</code> int. The order matters and is not symmetric: swapping the phases produces a counter-clockwise rotation instead.",
+  complexity: {
+    time: "O(n<sup>2</sup>)",
+    space: "O(1)",
+    explanation: "The transpose does about n<sup>2</sup>/2 swaps and the row reversals another n<sup>2</sup>/2, so roughly n<sup>2</sup> constant-time swaps total &mdash; two linear passes over the cells. This is optimal, since a rotation moves nearly every cell and so must read nearly every cell. Extra space is a single <code>temp</code> variable; the output lives in the input array."
+  },
+  panels: [
+    { id: "matrix", type: "grid", label: "matrix — highlighted cells are the pair being swapped, matched cells are settled" },
+    { id: "state", type: "map", label: "phase and cursor" }
+  ],
+  steps: [
+    { description: "Start with the 3×3 matrix. The plan is two passes: first transpose (mirror across the main diagonal 1, 5, 9), then reverse each row. The diagonal cells are marked because a transpose never moves them.",
+      panels: {
+        matrix: { values: [[1,2,3],[4,5,6],[7,8,9]], matched: ["0,0","1,1","2,2"] },
+        state: { entries: [{key:"phase",value:"transpose"},{key:"pairs above the diagonal",value:3},{key:"swaps done",value:0}] } } },
+    { description: "r=0, c=1. Swap matrix[0][1] with matrix[1][0] — that is 2 against 4. The matrix becomes [[1,4,3],[2,5,6],[7,8,9]].",
+      panels: {
+        matrix: { values: [[1,4,3],[2,5,6],[7,8,9]], highlight: ["0,1","1,0"], matched: ["0,0","1,1","2,2"] },
+        state: { entries: [{key:"phase",value:"transpose"},{key:"swapping",value:"(0,1) with (1,0)"},{key:"swaps done",value:1}] } } },
+    { description: "r=0, c=2. Swap matrix[0][2] with matrix[2][0] — 3 against 7. The matrix becomes [[1,4,7],[2,5,6],[3,8,9]]. The whole first row is now the old first column.",
+      panels: {
+        matrix: { values: [[1,4,7],[2,5,6],[3,8,9]], highlight: ["0,2","2,0"], matched: ["0,0","1,1","2,2"] },
+        state: { entries: [{key:"phase",value:"transpose"},{key:"swapping",value:"(0,2) with (2,0)"},{key:"swaps done",value:2}] } } },
+    { description: "r=1, c=2 — the last pair above the diagonal. Swap matrix[1][2] with matrix[2][1], so 6 against 8. Row r=2 contributes nothing because c starts at 3, which is out of bounds. Transpose complete: [[1,4,7],[2,5,8],[3,6,9]].",
+      panels: {
+        matrix: { values: [[1,4,7],[2,5,8],[3,6,9]], highlight: ["1,2","2,1"], matched: ["0,0","1,1","2,2"] },
+        state: { entries: [{key:"phase",value:"transpose done"},{key:"swapping",value:"(1,2) with (2,1)"},{key:"swaps done",value:3,matched:true}] } } },
+    { description: "Phase two. Reverse row 0 with two converging pointers: swap 1 and 7, then left meets right and stops. Row 0 becomes 7, 4, 1 — which is exactly the original left column read bottom to top.",
+      panels: {
+        matrix: { values: [[7,4,1],[2,5,8],[3,6,9]], matched: ["0,0","0,1","0,2"] },
+        state: { entries: [{key:"phase",value:"reverse rows"},{key:"row",value:0},{key:"row 0",value:"7, 4, 1 — final"}] } } },
+    { description: "Reverse row 1: swap 2 and 8, leaving 8, 5, 2. The centre value 5 never moves — it is the midpoint of its own row and it was on the diagonal, so both phases leave it alone.",
+      panels: {
+        matrix: { values: [[7,4,1],[8,5,2],[3,6,9]], matched: ["0,0","0,1","0,2","1,0","1,1","1,2"] },
+        state: { entries: [{key:"phase",value:"reverse rows"},{key:"row",value:1},{key:"row 1",value:"8, 5, 2 — final"}] } } },
+    { description: "Reverse row 2: swap 3 and 9, leaving 9, 6, 3. Every row is now reversed, so the answer is [[7,4,1],[8,5,2],[9,6,3]] — the input rotated 90 degrees clockwise, in place, with only a temp int of extra memory.",
+      panels: {
+        matrix: { values: [[7,4,1],[8,5,2],[9,6,3]], matched: ["0,0","0,1","0,2","1,0","1,1","1,2","2,0","2,1","2,2"] },
+        state: { entries: [{key:"phase",value:"done"},{key:"answer",value:"[[7,4,1],[8,5,2],[9,6,3]]",matched:true}] } } },
+    { description: "The trap. If the inner loop starts at c = 0 instead of c = r + 1, every off-diagonal pair is swapped twice — once as (r,c) and again as (c,r) — so the second swap cancels the first. Running it prints the transpose result as [[1,2,3],[4,5,6],[7,8,9]]: completely unchanged. The row reversal still fires, so the method returns [[3,2,1],[6,5,4],[9,8,7]] — a left-right mirror, not a rotation, and it fails silently.",
+      panels: {
+        matrix: { values: [[3,2,1],[6,5,4],[9,8,7]] },
+        state: { entries: [{key:"buggy transpose output",value:"[[1,2,3],[4,5,6],[7,8,9]] — unchanged"},{key:"buggy final output",value:"[[3,2,1],[6,5,4],[9,8,7]]"},{key:"correct final output",value:"[[7,4,1],[8,5,2],[9,6,3]]",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

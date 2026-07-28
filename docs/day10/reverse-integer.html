@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>150. Reverse Integer — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "150. Reverse Integer",
+  category: "Bit Manipulation",
+  difficulty: "Medium",
+  statement: "Given a signed 32-bit integer <code>x</code>, return <code>x</code> with its decimal digits reversed, or 0 if the reversed value falls outside the signed 32-bit range. In other words, peel digits off the right end of <code>x</code> and stack them onto the right end of a new number &mdash; but you are not allowed to park the intermediate result in a <code>long</code>, so every overflow has to be predicted one step before it happens rather than detected afterwards.",
+  constraints: [
+    "&minus;2<sup>31</sup> &le; x &le; 2<sup>31</sup> &minus; 1, i.e. &minus;2147483648 to 2147483647",
+    "you may not store 64-bit integers, signed or unsigned &mdash; so no <code>long</code> accumulator and no <code>BigInteger</code>",
+    "return 0 rather than throwing when the reversed value would not fit"
+  ],
+  examples: [
+    { input: "x = 123", output: "321", note: "digits come off the right (3, then 2, then 1) and go on the right, which is what reverses them" },
+    { input: "x = -123", output: "-321", note: "Java's <code>%</code> keeps the sign of the left operand, so <code>-123 % 10</code> is &minus;3, not 3. The result grows negative by itself &mdash; there is no sign handling anywhere in the method." },
+    { input: "x = 120", output: "21", note: "the trailing zero is pulled off first and <code>0 * 10 + 0</code> is still 0, so it simply never becomes a leading zero &mdash; leading zeros do not exist in an <code>int</code>" },
+    { input: "x = 1534236469", output: "0", note: "reversed this would be 9646324351, past <code>MAX_VALUE</code> = 2147483647. Nine digits in, <code>result</code> is 964632435; the guard sees that <code>result * 10</code> cannot possibly fit and returns 0 before doing the multiply." }
+  ],
+  edgeCases: [
+    { case: "Negative input", handling: "Needs no special case, which is the whole reason the loop is written this way. In Java, <code>/</code> truncates toward zero and <code>%</code> takes the sign of the dividend, so <code>-123 / 10</code> is &minus;12 and <code>-123 % 10</code> is &minus;3. Each digit arrives already negative, <code>result * 10 + digit</code> marches away from zero in the right direction, and <code>x</code> still converges to 0 so the loop still terminates. I traced it: digits &minus;3, &minus;2, &minus;1 and results &minus;3, &minus;32, &minus;321." },
+    { case: "Trailing zeros", handling: "<code>120</code> gives 21, and <code>1000000000</code> gives 1. The leading zeros of the reversed string are silently absorbed because <code>0 * 10 + 0 == 0</code>. This is one place where the numeric approach beats the string approach, which has to strip them by hand." },
+    { case: "<code>Integer.MIN_VALUE</code>", handling: "This is why nothing in the method negates <code>x</code>. <code>-Integer.MIN_VALUE</code> and <code>Math.abs(Integer.MIN_VALUE)</code> are both still <code>Integer.MIN_VALUE</code> &mdash; there is no positive counterpart in the range &mdash; so the popular \"remember the sign, reverse the absolute value, put the sign back\" recipe is broken on this single input before it starts. The code here works on the signed value directly; I traced it and the negative guard fires on the tenth digit at <code>result == -846384741</code>, which is below <code>MIN_VALUE / 10 == -214748364</code>, so it returns 0." },
+    { case: "Checking for overflow after the multiply", handling: "The real trap. Reverse first and then test <code>if (result &gt; Integer.MAX_VALUE) return 0;</code> and you have written dead code: an <code>int</code> can never be greater than the largest <code>int</code>, so the branch compiles cleanly and is unreachable. Worse, the overflow already happened on the previous line and destroyed its own evidence &mdash; the wrap is silent. I ran exactly that variant: <code>1534236469</code> returned <b>1056389759</b> (should be 0), <code>Integer.MIN_VALUE</code> returned <b>126087180</b>, <code>2147483647</code> returned <b>-1126087180</b>, and <code>1000000003</code> returned <b>-1294967295</b>. Four plausible-looking numbers, all garbage. The check has to run <em>before</em> <code>result = result * 10 + digit</code>." },
+    { case: "Why 7 and &minus;8, and a branch that never fires", handling: "<code>MAX_VALUE</code> is 2147483647 and <code>MIN_VALUE</code> is &minus;2147483648, so 7 and &minus;8 are their last digits. If <code>result</code> is already past <code>MAX_VALUE / 10</code> = 214748364 then <code>result * 10</code> overflows whatever the next digit is; if it lands exactly on 214748364 then only a final digit above 7 tips it over. Curiosity worth knowing: for 32-bit input that second half never actually fires. Reaching it needs an input of the form <code>d463847412</code> with d &gt; 7, i.e. 8463847412 or 9463847412, neither of which is a representable <code>int</code>. I confirmed it empirically &mdash; deleting both <code>digit</code> comparisons gave identical answers on 8,000,000 random ints plus every |x| &le; 100000. Keep them anyway: they cost nothing, they make the bound exact instead of merely safe, and they are what you would need the moment the input widened to a <code>long</code>." }
+  ],
+  keyInsight: "The reversal itself is trivial &mdash; <code>result = result * 10 + x % 10</code> while dividing <code>x</code> down &mdash; so the entire problem is the overflow rule. And the crucial fact about signed overflow in Java is that it is silent: <code>result * 10</code> wraps around without any exception, flag, or trace, so once it has happened there is nothing left to detect. The only way to catch it is to ask, before multiplying, whether <code>result</code> is already too big for the multiply to survive: anything strictly above <code>MAX_VALUE / 10</code> is doomed, and anything exactly equal to it is doomed only if the incoming digit exceeds <code>MAX_VALUE</code>'s own last digit, 7. Because Java's <code>/</code> and <code>%</code> both truncate toward zero and <code>%</code> preserves the sign, the same reasoning mirrors exactly onto <code>MIN_VALUE / 10</code> and &minus;8, and negatives need no separate code path.",
+  bruteForce: {
+    approach: "Turn it into text: <code>new StringBuilder(String.valueOf(x)).reverse()</code>, undo the fact that the minus sign moved to the end, then parse it back and range-check the result.",
+    complexity: "O(d) time on the d &le; 10 digits, so speed is not the objection. Correctness is: you need a <code>long</code> or <code>Long.parseLong</code> to hold the value long enough to range-check it, which the problem forbids, and <code>Integer.parseInt</code> on an out-of-range string throws <code>NumberFormatException</code> instead of reporting it &mdash; so you end up using exceptions for control flow. It also allocates several strings to do what three integer operations already do."
+  },
+  approach: "Keep <code>result</code> as an <code>int</code> and loop while <code>x != 0</code>. Each round takes <code>digit = x % 10</code>, shrinks <code>x</code> with <code>x /= 10</code>, and then &mdash; before touching <code>result</code> &mdash; asks whether appending this digit can fit. Two comparisons cover the positive side: <code>result &gt; MAX_VALUE / 10</code> means the multiply alone overflows, and <code>result == MAX_VALUE / 10 &amp;&amp; digit &gt; 7</code> means the multiply is fine but the addition is not. Two mirrored comparisons against <code>MIN_VALUE / 10</code> and &minus;8 cover the negative side, and they are genuinely needed rather than decorative, because <code>x</code> is never made positive. If any guard fires, return 0 immediately; otherwise do <code>result = result * 10 + digit</code>, which is now provably safe. The invariant is that <code>result</code> always holds the reversal of the digits consumed so far and always fits in an <code>int</code> &mdash; the guard is what maintains the second half of that, and it must run before the arithmetic because Java's overflow leaves no evidence behind.",
+  complexity: {
+    time: "O(log<sub>10</sub> x)",
+    space: "O(1)",
+    explanation: "One iteration per decimal digit, so at most 10 for any <code>int</code> &mdash; effectively O(1) with a very small constant. Two <code>int</code> locals, no strings and no allocation."
+  },
+  panels: [
+    { id: "x", type: "array", label: "x written out — digits are consumed from the right end" },
+    { id: "result", type: "array", label: "result so far, written out — digits arrive at the right end" },
+    { id: "state", type: "map", label: "loop state and the guard tests" }
+  ],
+  steps: [
+    { description: "x = -123, result = 0. Nothing is negated and no sign is stashed away — the loop is about to work directly on the negative value, which is the only way this stays correct for Integer.MIN_VALUE.",
+      panels: {
+        x: { values:["-","1","2","3"] },
+        result: { values:["0"] },
+        state: { entries:[{key:"x",value:-123},{key:"result",value:0},{key:"MAX/10",value:214748364},{key:"MIN/10",value:-214748364}] } } },
+    { description: "Iteration 1: digit = -123 % 10 = -3, because Java's % takes the sign of the dividend. x /= 10 truncates toward zero, giving -12. Guards: result is 0, which is neither above 214748364 nor below -214748364, so appending is safe. result = 0 * 10 + (-3) = -3.",
+      panels: {
+        x: { values:["-","1","2","3"], highlight:[3], pointers:[{index:3,label:"digit"}] },
+        result: { values:["-","3"], highlight:[1] },
+        state: { entries:[{key:"digit",value:-3},{key:"x becomes",value:-12},{key:"guards",value:"both pass"},{key:"result",value:-3,matched:true}] } } },
+    { description: "Iteration 2: digit = -12 % 10 = -2, x becomes -1. result is -3, nowhere near -214748364, so the guards pass again. result = -3 * 10 + (-2) = -32. Notice the digit's own negativity is doing all the sign work.",
+      panels: {
+        x: { values:["-","1","2","3"], highlight:[2], matched:[3], pointers:[{index:2,label:"digit"}] },
+        result: { values:["-","3","2"], highlight:[2] },
+        state: { entries:[{key:"digit",value:-2},{key:"x becomes",value:-1},{key:"guards",value:"both pass"},{key:"result",value:-32,matched:true}] } } },
+    { description: "Iteration 3: digit = -1 % 10 = -1, and x /= 10 makes x exactly 0 — this is the round that ends the loop. Guards pass, and result = -32 * 10 + (-1) = -321.",
+      panels: {
+        x: { values:["-","1","2","3"], highlight:[1], matched:[2,3], pointers:[{index:1,label:"digit"}] },
+        result: { values:["-","3","2","1"], highlight:[3] },
+        state: { entries:[{key:"digit",value:-1},{key:"x becomes",value:0},{key:"guards",value:"both pass"},{key:"result",value:-321,matched:true}] } } },
+    { description: "x == 0, so the loop exits and -321 is returned. Three iterations, zero sign handling, zero absolute values — the answer for -123 is -321.",
+      panels: {
+        x: { values:["-","1","2","3"], matched:[1,2,3] },
+        result: { values:["-","3","2","1"], matched:[0,1,2,3] },
+        state: { entries:[{key:"answer",value:-321,matched:true}] } } },
+    { description: "Now the overflow case. x = 1534236469, fast-forwarded through nine iterations: the nine digits 9, 6, 4, 6, 3, 2, 4, 3, 5 have been appended, so result = 964632435 and x is down to a single leading 1. One digit left.",
+      panels: {
+        x: { values:["1","5","3","4","2","3","6","4","6","9"], highlight:[0], matched:[1,2,3,4,5,6,7,8,9], pointers:[{index:0,label:"digit"}] },
+        result: { values:["9","6","4","6","3","2","4","3","5"], matched:[0,1,2,3,4,5,6,7,8] },
+        state: { entries:[{key:"digits consumed",value:9},{key:"result",value:964632435},{key:"x left",value:1},{key:"digit",value:1}] } } },
+    { description: "The guard runs before the multiply: is result > MAX/10? 964632435 > 214748364, yes — so result * 10 cannot possibly fit and the method returns 0 without ever performing it. Multiply first and check afterwards and you get 1056389759 instead: the silent wrap of 9646324351, with nothing left to reveal that it happened. The answer for 1534236469 is 0.",
+      panels: {
+        x: { values:["1","5","3","4","2","3","6","4","6","9"], highlight:[0], matched:[1,2,3,4,5,6,7,8,9] },
+        result: { values:["9","6","4","6","3","2","4","3","5"], matched:[0,1,2,3,4,5,6,7,8] },
+        state: { entries:[{key:"result > MAX/10",value:"964632435 > 214748364 — yes",matched:true},{key:"return",value:0,matched:true},{key:"check-after-the-fact would give",value:1056389759}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

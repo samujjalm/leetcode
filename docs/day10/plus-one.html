@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>140. Plus One — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "140. Plus One",
+  category: "Math & Geometry",
+  difficulty: "Easy",
+  statement: "A large non-negative integer is given as an array of its decimal digits, most significant digit first. Increment it by one and return the resulting digit array. In other words, do primary-school addition on the array &mdash; add 1 to the last digit, propagate any carry leftwards &mdash; and grow the array only if the carry runs off the front.",
+  constraints: [
+    "1 &le; digits.length &le; 100 &mdash; far beyond what a <code>long</code> can hold",
+    "0 &le; digits[i] &le; 9",
+    "digits has no leading zeros, except for the number 0 itself which is <code>[0]</code>"
+  ],
+  examples: [
+    { input: "digits = [1,2,3]", output: "[1,2,4]", note: "The last digit is below 9, so it absorbs the carry and the loop returns on its very first iteration. Nothing to the left is even looked at." },
+    { input: "digits = [1,9,9]", output: "[2,0,0]", note: "199 + 1 = 200. The two trailing 9s each become 0 and pass the carry left; the leading 1 is below 9, so it becomes 2 and the method returns. Length is unchanged." },
+    { input: "digits = [9]", output: "[1,0]", note: "9 + 1 = 10 needs two digits. The 9 becomes 0, the loop runs out of digits, and a fresh array of length 2 is allocated with a 1 in front." },
+    { input: "digits = [9,9,9]", output: "[1,0,0,0]", note: "The only shape that grows: an all-9s number is 10<sup>k</sup> - 1, and adding one gives 10<sup>k</sup>, which has exactly one more digit. Every other input keeps its length." }
+  ],
+  edgeCases: [
+    { case: "All nines", handling: "The loop never finds a digit below 9, so it zeroes every position and falls out the bottom. Only then is <code>new int[digits.length + 1]</code> allocated, and because Java zero-fills a fresh <code>int[]</code>, the single write <code>result[0] = 1</code> finishes the job. Verified: <code>[9]</code> gives <code>[1,0]</code>, <code>[9,9,9]</code> gives <code>[1,0,0,0]</code>, and 100 nines gives a 101-length array starting <code>1,0,0,0,0</code>." },
+    { case: "The method mutates and returns the <em>input</em> array (the real trap)", handling: "For every non-all-9s input, <code>return digits</code> hands back the same object it was given. Verified with reference identity: <code>plusOne(a)</code> on <code>a = [1,2,3]</code> returns an array where <code>ret == a</code> is <code>true</code>, and <code>a</code> itself now reads <code>[1,2,4]</code>. Worse is the all-9s path: <code>plusOne(b)</code> on <code>b = [9]</code> returns a fresh <code>[1,0]</code> with <code>ret == b</code> false, but <code>b</code> is left as <code>[0]</code> &mdash; neither the original value nor the answer. A caller that keeps its own reference sees a silently corrupted array, and the corruption differs between the two branches. If you need the input preserved, clone before calling." },
+    { case: "A single digit below 9", handling: "One iteration, no carry, no allocation. <code>[8]</code> gives <code>[9]</code> and <code>[0]</code> gives <code>[1]</code> &mdash; both verified. The <code>[0]</code> case is why the constraints have to carve out an exception for leading zeros: <code>[0]</code> is legal input even though no other array may start with 0." },
+    { case: "Allocating <code>n + 1</code> unconditionally and shifting", handling: "It is tempting to always build <code>new int[n + 1]</code>, fill from the right, and trim later &mdash; but the shift introduces an off-by-one that is easy to get wrong and hard to spot. Verified on a variant that writes <code>out[i]</code> where it should write <code>out[i + 1]</code>: <code>[1,2,3]</code> returns <code>[0,2,4,0]</code>, <code>[1,9,9]</code> returns <code>[0,0,0,0]</code> and <code>[4,3,2,1]</code> returns <code>[0,3,2,2,0]</code> &mdash; yet <code>[9]</code> and <code>[9,9,9]</code> both come out correct, so the all-9s tests everyone writes first will pass. The early-return version has no index arithmetic to get wrong." },
+    { case: "Converting the array to a number", handling: "Parsing the digits into a <code>long</code>, adding 1, and splitting back out looks simplest and fails on the constraints: <code>Long.MAX_VALUE</code> has 19 digits and <code>digits.length</code> may be 100. <code>BigInteger</code> would work but allocates, parses and formats an entire number to change one digit &mdash; the array is already the representation the answer needs." }
+  ],
+  keyInsight: "Adding one is the cheapest possible addition: the carry starts as 1 and, the moment it meets a digit below 9, it is fully absorbed and can never propagate further. So walking from the least significant end, the very first non-9 digit ends the algorithm &mdash; increment it and return, leaving everything to its left untouched and unread. That means the array only ever needs to grow in the single case where the walk never finds such a digit, i.e. the input is all 9s, and that case is detected for free by simply falling out of the loop. No carry variable, no length check up front, no shifting.",
+  bruteForce: {
+    approach: "Always allocate <code>new int[n + 1]</code>, run a general carry loop writing each result digit into <code>out[i + 1]</code>, put the final carry in <code>out[0]</code>, and then copy off the leading zero when the number did not actually grow.",
+    complexity: "O(n) time and O(n) extra space, always &mdash; versus the early-return version which allocates nothing at all for the overwhelming majority of inputs and usually reads only one digit. The costs are small either way; the reason to prefer the early return is the off-by-one it eliminates, since the shift-by-one indexing is exactly where this approach goes wrong in practice."
+  },
+  approach: "Loop <code>i</code> from <code>digits.length - 1</code> down to 0. If <code>digits[i] &lt; 9</code>, increment it and <code>return digits</code> immediately &mdash; the carry is consumed, so no digit to the left can change and there is nothing left to do. Otherwise the digit is a 9, set it to 0 and let the loop continue, which is the carry propagating one place left. The loop invariant is that a pending carry of exactly 1 exists at position <code>i</code>, which is why no explicit carry variable is needed: reaching iteration <code>i</code> at all <em>is</em> the carry. Falling off the end of the loop can only happen when every digit was 9, and by then they have all been rewritten to 0; the answer is then a length-<code>n+1</code> array holding 1 followed by n zeros, which the zero-initialised <code>new int[]</code> gives after one assignment. Note the early return also means the method usually leaves most of the array unread, and hands the caller's own array straight back.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "Worst case &mdash; all nines &mdash; the loop touches every digit once, so O(n). On typical input it stops after a single comparison. Extra space is O(1): nothing is allocated on the common path, and the all-9s path allocates the O(n) array that is the required return value, not auxiliary storage."
+  },
+  panels: [
+    { id: "digits", type: "array", label: "digits — walking from the least significant end, i marks the cursor" },
+    { id: "state", type: "map", label: "carry state and what will be returned" }
+  ],
+  steps: [
+    { description: "Input [1,9,9], representing 199. The cursor i starts at digits.length - 1 = 2, the least significant digit. There is no carry variable — reaching a position simply means a carry of 1 is pending there.",
+      panels: {
+        digits: { values: [1,9,9], pointers: [{index:2,label:"i"}], highlight: [2] },
+        state: { entries: [{key:"i",value:2},{key:"digit",value:9},{key:"pending carry",value:1},{key:"array so far",value:"[1, 9, 9]"}] } } },
+    { description: "i=2. The digit is 9, so it cannot absorb the carry — 9 + 1 is 10. Set it to 0 and let the loop continue left, which is the carry propagating. The array is now [1,9,0].",
+      panels: {
+        digits: { values: [1,9,0], pointers: [{index:2,label:"i"}], highlight: [2], matched: [2] },
+        state: { entries: [{key:"i",value:2},{key:"digit was",value:"9 — not below 9"},{key:"action",value:"set to 0, carry continues left"},{key:"array so far",value:"[1, 9, 0]"}] } } },
+    { description: "i=1. Another 9, so the same thing happens: set it to 0 and carry on. The array is now [1,0,0]. Two positions have been rewritten and the carry is still alive.",
+      panels: {
+        digits: { values: [1,0,0], pointers: [{index:1,label:"i"}], highlight: [1], matched: [1,2] },
+        state: { entries: [{key:"i",value:1},{key:"digit was",value:"9 — not below 9"},{key:"action",value:"set to 0, carry continues left"},{key:"array so far",value:"[1, 0, 0]"}] } } },
+    { description: "i=0. The digit is 1, which is below 9, so it absorbs the carry: increment it to 2 and return at once. The answer for [1,9,9] is [2,0,0] — 200. Nothing further left would have been read even if the array were 100 digits long.",
+      panels: {
+        digits: { values: [2,0,0], pointers: [{index:0,label:"i"}], highlight: [0], matched: [0,1,2] },
+        state: { entries: [{key:"i",value:0},{key:"digit was",value:"1 — below 9, absorbs the carry"},{key:"action",value:"increment and return immediately"},{key:"answer",value:"[2, 0, 0]",matched:true}] } } },
+    { description: "Now the contrasting shape: [9,9,9]. i=2, i=1 and i=0 are all 9, so all three are set to 0 and the loop runs out of positions. The input array now reads [0,0,0] and the carry is still pending with nowhere to go.",
+      panels: {
+        digits: { values: [0,0,0], matched: [0,1,2] },
+        state: { entries: [{key:"i",value:"fell past 0"},{key:"input array now",value:"[0, 0, 0]"},{key:"pending carry",value:"1 — still unabsorbed"},{key:"conclusion",value:"every digit was 9"}] } } },
+    { description: "Falling out of the loop is the signal that the number grew. Allocate new int[4]; Java zero-fills it, so a single write result[0] = 1 completes the answer [1,0,0,0] — that is 999 + 1 = 1000. This is the only branch that allocates.",
+      panels: {
+        digits: { values: [1,0,0,0], highlight: [0], matched: [0,1,2,3] },
+        state: { entries: [{key:"allocation",value:"new int[4], zero-filled"},{key:"single write",value:"result[0] = 1"},{key:"answer",value:"[1, 0, 0, 0]",matched:true}] } } },
+    { description: "The trap, from real runs. For [1,2,3] the returned array IS the input array — reference equality is true and the caller's array now reads [1,2,4]. But for [9] the return is a fresh [1,0] while the caller's array is left as [0]: neither the original 9 nor the answer. Two different aliasing behaviours from one method, depending on the branch taken.",
+      panels: {
+        digits: { values: [0], matched: [0] },
+        state: { entries: [{key:"plusOne([1,2,3])",value:"returns [1, 2, 4], returned == input is true"},{key:"input array afterwards",value:"[1, 2, 4]"},{key:"plusOne([9])",value:"returns [1, 0], returned == input is false"},{key:"input array afterwards",value:"[0] — corrupted",matched:true}] } } },
+    { description: "Both results side by side: [1,9,9] returns [2,0,0] in the caller's own array after three iterations, and [9,9,9] returns a brand new length-4 array [1,0,0,0]. One right-to-left pass, an early return on the first digit below 9, and an allocation only when the number of digits actually changes.",
+      panels: {
+        digits: { values: [1,0,0,0], matched: [0,1,2,3] },
+        state: { entries: [{key:"[1,9,9]",value:"[2, 0, 0] — same array, length unchanged"},{key:"[9,9,9]",value:"[1, 0, 0, 0] — fresh array, one digit longer",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

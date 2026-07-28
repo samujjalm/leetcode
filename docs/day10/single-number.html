@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>144. Single Number — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "144. Single Number",
+  category: "Bit Manipulation",
+  difficulty: "Easy",
+  statement: "Given a non-empty array where every element appears exactly twice except for one element that appears once, find that single element. The solution must run in linear time and use only constant extra space. In other words, you cannot afford a hash set or a counting map, and you cannot sort &mdash; you have to find the odd one out in a single pass with a fixed number of variables.",
+  constraints: [
+    "1 &le; nums.length &le; 3 &times; 10<sup>4</sup>",
+    "-3 &times; 10<sup>4</sup> &le; nums[i] &le; 3 &times; 10<sup>4</sup>",
+    "every element appears exactly twice except for one element which appears once",
+    "required: linear runtime and O(1) extra space"
+  ],
+  examples: [
+    { input: "nums = [2,2,1]", output: "1", note: "<code>2 ^ 2 = 0</code> wipes the pair out, then <code>0 ^ 1 = 1</code> lets the survivor through unchanged" },
+    { input: "nums = [4,1,2,1,2]", output: "4", note: "the duplicates are interleaved rather than adjacent, but XOR does not care about order &mdash; the pairs still cancel" },
+    { input: "nums = [7]", output: "7", note: "a single element: <code>0 ^ 7 = 7</code>, because 0 is the identity for XOR" },
+    { input: "nums = [-1,-1,5]", output: "5", note: "negatives work too &mdash; XOR operates on the raw 32-bit two's-complement pattern, so -1's thirty-two 1 bits cancel each other exactly" }
+  ],
+  edgeCases: [
+    { case: "An array of one element", handling: "<code>result</code> starts at 0 and the loop runs once: <code>0 ^ nums[0]</code> is <code>nums[0]</code>. Verified: <code>singleNumber([7])</code> returns 7. This is the case that pins the seed &mdash; it must be 0, the XOR identity, and not <code>nums[0]</code>-plus-loop-from-1 (which also works but needs an extra bounds check) and certainly not 1." },
+    { case: "Duplicates scattered instead of adjacent", handling: "XOR is associative and commutative, so <code>a ^ b ^ a</code> can be reordered to <code>(a ^ a) ^ b</code> without changing the value. That is why no sorting or grouping is needed. I checked <code>[4,1,2,1,2]</code> and <code>[1,2,1,2,4]</code> &mdash; both return 4, and the intermediate values differ while the final one does not." },
+    { case: "Negative values in the array", handling: "Java's <code>^</code> is bitwise over the full 32-bit two's-complement representation, and -1 is all ones. Nothing about the cancellation depends on the sign, so <code>singleNumber([-1,-1,5])</code> returns 5 &mdash; verified. Contrast this with a sum-based trick, which would have to worry about overflow." },
+    { case: "The lone element is 0", handling: "Returns 0, which is indistinguishable from \"the accumulator was never touched\" &mdash; and that is fine, because it is also the correct answer. <code>singleNumber([0,1,1])</code> returns 0, verified. There is no sentinel to confuse here since the accumulator <em>is</em> the answer at every point in the pass." },
+    { case: "An element appearing three times &mdash; the real trap", handling: "The method is correct only because every non-unique element appears <em>exactly</em> twice. XOR cancels in pairs, so a third copy survives: <code>a ^ a ^ a == a</code>. I ran it: <code>singleNumber([2,2,2,1])</code> returns <code>3</code>, not 1, because the leftover 2 gets XORed into the answer; <code>singleNumber([3,3,3,5])</code> returns <code>6</code>, not 5. There is no error and no exception &mdash; just a silently wrong number, which is why the \"exactly twice\" clause in the constraints is load-bearing. The variant where duplicates appear three times needs a different technique entirely (per-bit counting mod 3)." }
+  ],
+  keyInsight: "XOR has two properties that together solve this outright: it is its own inverse, so <code>a ^ a == 0</code>, and it is commutative and associative, so the operands can be reordered freely. XOR the entire array together and every value that appears twice pairs up with itself and vanishes &mdash; regardless of where in the array its partner sits &mdash; leaving <code>0 ^ (the lone value)</code>. Seeding the accumulator at 0 is not arbitrary either: 0 is XOR's identity element, so it contributes nothing and works even for a single-element array. Thought of bitwise, each bit of the result is the parity of how many array elements have that bit set, and only the unique element can make a parity odd.",
+  bruteForce: {
+    approach: "Either count occurrences in a <code>HashMap&lt;Integer, Integer&gt;</code> (or add/remove from a <code>HashSet</code>) and return the key with count 1, or sort the array and scan for the element whose neighbours differ.",
+    complexity: "The hash approach is O(n) time but O(n) space, which violates the constant-space requirement outright. Sorting is O(n log n) time and O(1) extra space only if you are allowed to mutate the caller's array &mdash; and it is still slower than one pass. A sum-based trick (2 &times; sum of distinct minus total sum) also needs a set. XOR is the only one that hits both O(n) and O(1) with no bookkeeping at all."
+  },
+  approach: "Seed an <code>int result = 0</code> and XOR every element of the array into it in a single pass, then return it. The invariant is that after processing any prefix of the array, <code>result</code> equals the XOR of exactly the values in that prefix &mdash; which, thanks to <code>a ^ a == 0</code>, equals the XOR of the values that appear an odd number of times so far. When the whole array has been folded in, the only element appearing an odd number of times is the unique one, so <code>result</code> is the answer. No branch is needed to spot the moment a pair cancels, and no state is needed beyond the single accumulator, because cancellation is a property of the arithmetic rather than something the code has to detect. That is also why the pass can visit elements in any order and why a duplicate's two copies do not have to be adjacent.",
+  complexity: {
+    time: "O(n)",
+    space: "O(1)",
+    explanation: "One pass over the array, one XOR per element, no early exit and no second pass. The extra space is exactly one <code>int</code> &mdash; independent of the array's size and of the range of the values, which is what separates this from the hash-map solution that is also O(n) in time."
+  },
+  panels: [
+    { id: "nums", type: "array", label: "nums = [4, 1, 2, 1, 2] — pointer marks the value being folded in" },
+    { id: "bits", type: "array", label: "running result in binary — 32 bits, bit 31 leftmost, bit 0 rightmost" },
+    { id: "state", type: "map", label: "running accumulator" }
+  ],
+  steps: [
+    { description: "Seed result = 0 — all 32 bits off. 0 is XOR's identity element, so this starting value contributes nothing to the answer, which is what makes a one-element array work without a special case.",
+      panels: {
+        nums: { values:[4,1,2,1,2] },
+        bits: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0"] },
+        state: { entries:[{key:"result",value:"0 (seed)"},{key:"bits set",value:"none"}] } } },
+    { description: "Fold in 4. result = 0 ^ 4 = 4. Bit 2 flips on. This is the element that will turn out to be the answer, but nothing in the code knows that yet — it is treated exactly like the others.",
+      panels: {
+        nums: { values:[4,1,2,1,2], pointers:[{index:0,label:"num"}], highlight:[0] },
+        bits: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0"], highlight:[29] },
+        state: { entries:[{key:"result",value:"0 ^ 4 = 4"},{key:"bits set",value:"bit 2"}] } } },
+    { description: "Fold in 1. result = 4 ^ 1 = 5. Bit 0 flips on. Nothing has cancelled yet — every bit that has been touched once is currently on.",
+      panels: {
+        nums: { values:[4,1,2,1,2], pointers:[{index:1,label:"num"}], highlight:[1] },
+        bits: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","1"], highlight:[31] },
+        state: { entries:[{key:"result",value:"4 ^ 1 = 5"},{key:"bits set",value:"bits 2, 0"}] } } },
+    { description: "Fold in 2. result = 5 ^ 2 = 7. Bit 1 flips on. The accumulator is now 7, which is not any element of the array — the intermediate values are meaningless on their own, only the final one matters.",
+      panels: {
+        nums: { values:[4,1,2,1,2], pointers:[{index:2,label:"num"}], highlight:[2] },
+        bits: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","1"], highlight:[30] },
+        state: { entries:[{key:"result",value:"5 ^ 2 = 7"},{key:"bits set",value:"bits 2, 1, 0"}] } } },
+    { description: "Fold in the second 1. result = 7 ^ 1 = 6. Bit 0 flips back off — this is the pair cancelling, and note the two 1s were three positions apart in the array. XOR is its own inverse, so the second copy undoes the first no matter what happened in between.",
+      panels: {
+        nums: { values:[4,1,2,1,2], pointers:[{index:3,label:"num"}], highlight:[3], matched:[1] },
+        bits: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","0"], highlight:[31] },
+        state: { entries:[{key:"result",value:"7 ^ 1 = 6"},{key:"bit 0",value:"flipped off — the two 1s cancelled",matched:true}] } } },
+    { description: "Fold in the second 2. result = 6 ^ 2 = 4. Bit 1 flips back off too. Both pairs are now gone and the accumulator is back to holding only the contribution of 4.",
+      panels: {
+        nums: { values:[4,1,2,1,2], pointers:[{index:4,label:"num"}], highlight:[4], matched:[1,2,3] },
+        bits: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0"], highlight:[30] },
+        state: { entries:[{key:"result",value:"6 ^ 2 = 4"},{key:"bit 1",value:"flipped off — the two 2s cancelled",matched:true}] } } },
+    { description: "The array is exhausted, so return result = 4. Bit 2 is the only bit left standing, and it survived because exactly one array element — the unique 4 — has it set. Read bitwise, each bit of the answer is the parity of how many elements had that bit on, and only an element without a partner can leave a parity odd.",
+      panels: {
+        nums: { values:[4,1,2,1,2], matched:[0,1,2,3,4] },
+        bits: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","0","0"], matched:[29] },
+        state: { entries:[{key:"return",value:"4",matched:true},{key:"why",value:"bit 2 has odd parity, every other bit even"}] } } },
+    { description: "The trap: this only works because every other element appears EXACTLY twice. Take [2,2,2,1]. The first two 2s cancel, then the third 2 puts bit 1 back on, and the 1 adds bit 0 — the accumulator ends at 3, shown below. I ran it: singleNumber([2,2,2,1]) returns 3, not 1, and singleNumber([3,3,3,5]) returns 6, not 5. No exception, no clue that anything went wrong. Three-of-a-kind needs a different technique, because a ^ a ^ a is a, not 0.",
+      panels: {
+        nums: { values:[2,2,2,1], matched:[0,1], highlight:[2,3] },
+        bits: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1"], highlight:[30,31] },
+        state: { entries:[{key:"result",value:"2 ^ 2 ^ 2 ^ 1 = 3"},{key:"expected",value:"1"},{key:"cause",value:"the third 2 has no partner left to cancel it"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

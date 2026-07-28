@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>142. Multiply Strings — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "142. Multiply Strings",
+  category: "Math & Geometry",
+  difficulty: "Medium",
+  statement: "Given two non-negative integers written as strings, return their product, also as a string. You may not convert the inputs to a numeric type or use <code>BigInteger</code> &mdash; the numbers can be 200 digits long, far beyond a <code>long</code>. In other words, implement grade-school long multiplication digit by digit, and the whole difficulty is deciding which slot of the answer each digit product belongs to.",
+  constraints: [
+    "1 &le; num1.length, num2.length &le; 200",
+    "<code>num1</code> and <code>num2</code> consist of digits only",
+    "neither has a leading zero, except the number <code>\"0\"</code> itself",
+    "you may not use any built-in BigInteger library or convert the inputs to integer directly"
+  ],
+  examples: [
+    { input: 'num1 = "2", num2 = "3"', output: '"6"', note: "one inner iteration writes <code>product[1] = 6</code>; slot 0 stays 0 and is trimmed away" },
+    { input: 'num1 = "12", num2 = "34"', output: '"408"', note: "the buffer is 4 slots and ends as <code>[0, 4, 0, 8]</code> &mdash; 408 has only 3 digits, so slot 0 is a leading zero, while the 0 in the middle is significant" },
+    { input: 'num1 = "123", num2 = "456"', output: '"56088"', note: "6 slots for a 5-digit answer; the product of an <em>n</em>-digit and an <em>m</em>-digit number always has <em>n+m</em> or <em>n+m-1</em> digits, so one buffer size covers both" },
+    { input: 'num1 = "0", num2 = "123"', output: '"0"', note: "handled by an explicit guard on the first line &mdash; the general path would produce the empty string here" }
+  ],
+  edgeCases: [
+    { case: "Either operand is <code>\"0\"</code> &mdash; the real trap", handling: "The guard <code>if (num1.equals(\"0\") || num2.equals(\"0\")) return \"0\";</code> is not cosmetic. Every slot of the buffer stays 0, so the leading-zero trim skips <em>all</em> of them and <code>sb</code> is never appended to. I ran the version with the guard removed: <code>multiply(\"0\", \"123\")</code> returns <code>\"\"</code> &mdash; an empty string of length 0 &mdash; and so does <code>multiply(\"0\", \"0\")</code>. Removing the guard does not affect any other input; <code>multiply(\"123\", \"456\")</code> still gives <code>\"56088\"</code>, which is exactly what makes this easy to miss." },
+    { case: "Trimming every zero instead of only leading zeros", handling: "The condition is <code>if (sb.length() &gt; 0 || digit != 0)</code>: once anything has been appended, a 0 is a real digit and must be kept. Drop the <code>sb.length() &gt; 0</code> half and I measured <code>multiply(\"12\", \"34\")</code> returning <code>\"48\"</code> instead of <code>\"408\"</code>, and <code>multiply(\"100\", \"100\")</code> returning <code>\"1\"</code> instead of <code>\"10000\"</code>." },
+    { case: "<code>product[i + j] += sum / 10</code> using <code>=</code> instead of <code>+=</code>", handling: "The carry slot is written once per <code>(i, j)</code> pair but read by several of them, so carries have to accumulate. With plain assignment I measured <code>multiply(\"99\", \"99\")</code> returning <code>\"9001\"</code> instead of <code>\"9801\"</code> and <code>multiply(\"999\", \"999\")</code> returning <code>\"899101\"</code> instead of <code>\"998001\"</code>. Note that <code>multiply(\"12\", \"34\")</code> still returns <code>\"408\"</code> with the broken version &mdash; its carries never land on an already-occupied slot, so the traced example alone would not catch this." },
+    { case: "A slot temporarily holding a value greater than 9", handling: "Perfectly legal mid-flight. Tracing <code>\"99\" &times; \"99\"</code>, the buffer reaches <code>[0, 17, 0, 1]</code> &mdash; slot 1 holds 17. Nothing normalises it on the spot; the very next pair reads it back via <code>sum = mul + product[i + j + 1]</code>, computes <code>81 + 17 = 98</code>, and pushes 9 up into slot 0. Only the units slot <code>i + j + 1</code> is guaranteed to be a single digit at the moment it is written, and the final loop is safe because by then every slot has been read exactly once more than it was written to." },
+    { case: "Buffer length <code>n + m</code> when the answer has only <code>n + m - 1</code> digits", handling: "Both cases share one allocation, and the leading-zero trim sorts them out. <code>\"12\" &times; \"34\"</code> ends as <code>[0, 4, 0, 8]</code> with slot 0 unused, while <code>\"99\" &times; \"99\"</code> ends as <code>[9, 8, 0, 1]</code> using all four. Sizing the buffer at <code>n + m - 1</code> instead would overflow on the second case." }
+  ],
+  keyInsight: "The positional bookkeeping is the whole problem, and it collapses to one fact: digit <code>i</code> of <code>num1</code> (counting from the left) times digit <code>j</code> of <code>num2</code> contributes to place values 10<sup>(n-1-i)+(m-1-j)</sup>, which in a buffer of length <code>n + m</code> is always slot <code>i + j + 1</code>, with its carry landing in slot <code>i + j</code>. Because that mapping depends only on <code>i + j</code>, there is no need to build one partial-product row per digit, shift it, and add the rows up &mdash; every product can be dropped straight into a single shared buffer in any order. The carry is folded in on the spot rather than in a second normalising pass, which is why the reads use <code>+=</code> and why a slot may briefly exceed 9.",
+  bruteForce: {
+    approach: "Do literal long multiplication: for each digit of <code>num2</code>, build a full partial-product string (multiply <code>num1</code> by that single digit, append <code>j</code> zeros), then add all <em>m</em> of those strings together with a string-based adder.",
+    complexity: "Still O(n &times; m) time, but with O(n + m) extra space per row and <em>m</em> separate string-addition passes over ~<em>n+m</em> characters each &mdash; plus a hand-written string adder to get right. The insight below removes the rows, the shifting, and the second addition phase entirely; the cost is the same asymptotically but the code shrinks to two loops and there is only one place carries can go wrong."
+  },
+  approach: "Short-circuit on a <code>\"0\"</code> operand, because the general path cannot represent zero once leading zeros are trimmed. Allocate one <code>int[]</code> of length <code>num1.length() + num2.length()</code>, which is always enough room. Then walk both strings from their least significant digit and, for each pair, compute <code>mul</code> and add whatever is already sitting in the units slot: <code>sum = mul + product[i + j + 1]</code>. Write <code>sum % 10</code> back to slot <code>i + j + 1</code> and add <code>sum / 10</code> into slot <code>i + j</code> &mdash; <code>+=</code>, not <code>=</code>, since many pairs share the same carry slot. The invariant is that at every moment the buffer, read as a base-10 numeral with slots allowed to hold values above 9, equals the sum of all digit products processed so far; the right-to-left order guarantees each slot is fully accumulated before it is read as a <code>sum</code> operand and normalised. Finally stringify, skipping zeros only while nothing has been appended yet, so interior zeros survive.",
+  complexity: {
+    time: "O(n &times; m)",
+    space: "O(n + m)",
+    explanation: "Every pair of digits is visited exactly once and does constant work, so the nested loops are n &times; m &mdash; at most 200 &times; 200 = 40,000 steps. The extra space is the single <code>int[n + m]</code> buffer plus the <code>StringBuilder</code> holding the answer, both linear in the size of the output rather than the number of partial-product rows."
+  },
+  panels: [
+    { id: "n1", type: "array", label: 'num1 = "12" — pointer marks digit i' },
+    { id: "n2", type: "array", label: 'num2 = "34" — pointer marks digit j' },
+    { id: "product", type: "array", label: "product buffer — slot 0 is most significant, the last slot is the units place" }
+  ],
+  steps: [
+    { description: 'multiply("12", "34"). Neither operand is "0", so the guard is passed. Allocate a buffer of length 2 + 2 = 4, all zeros. Slot 3 will hold units, slot 2 tens, slot 1 hundreds, slot 0 thousands.',
+      panels: {
+        n1: { values:["1","2"] },
+        n2: { values:["3","4"] },
+        product: { values:[0,0,0,0] } } },
+    { description: "i=1, j=1: the two units digits, 2 and 4. mul = 8. sum = 8 + product[i+j+1] = 8 + product[3] = 8. Write product[3] = 8 % 10 = 8, and product[2] += 8 / 10 = 0. Buffer is now [0, 0, 0, 8] — the units digit of the answer is already final.",
+      panels: {
+        n1: { values:["1","2"], pointers:[{index:1,label:"i"}], highlight:[1] },
+        n2: { values:["3","4"], pointers:[{index:1,label:"j"}], highlight:[1] },
+        product: { values:[0,0,0,8], highlight:[2,3], matched:[3] } } },
+    { description: "i=1, j=0: digits 2 and 3. mul = 6, and i+j = 1 so this lands in slots 2 and 1. sum = 6 + product[2] = 6 + 0 = 6. Write product[2] = 6, product[1] += 0. Buffer [0, 0, 6, 8]. Notice the slot moved left by one purely because j moved left by one — that shift is what the row-based method does with appended zeros.",
+      panels: {
+        n1: { values:["1","2"], pointers:[{index:1,label:"i"}], highlight:[1] },
+        n2: { values:["3","4"], pointers:[{index:0,label:"j"}], highlight:[0] },
+        product: { values:[0,0,6,8], highlight:[1,2] } } },
+    { description: "i=0, j=1: digits 1 and 4. mul = 4, and i+j = 1 again, so this hits the same pair of slots as the previous step. sum = 4 + product[2] = 4 + 6 = 10 — this is the carry crossing. Write product[2] = 10 % 10 = 0 and product[1] += 10 / 10 = 1. Buffer [0, 1, 0, 8].",
+      panels: {
+        n1: { values:["1","2"], pointers:[{index:0,label:"i"}], highlight:[0] },
+        n2: { values:["3","4"], pointers:[{index:1,label:"j"}], highlight:[1] },
+        product: { values:[0,1,0,8], highlight:[1,2], matched:[1] } } },
+    { description: "i=0, j=0: digits 1 and 3. mul = 3, i+j = 0, so slots 1 and 0. sum = 3 + product[1] = 3 + 1 = 4 — the carry banked in the last step is picked up here rather than in a separate normalising pass. Write product[1] = 4, product[0] += 0. Buffer [0, 4, 0, 8]. Both loops are done.",
+      panels: {
+        n1: { values:["1","2"], pointers:[{index:0,label:"i"}], highlight:[0] },
+        n2: { values:["3","4"], pointers:[{index:0,label:"j"}], highlight:[0] },
+        product: { values:[0,4,0,8], highlight:[0,1], matched:[1] } } },
+    { description: 'Stringify. Slot 0 is 0 and nothing has been appended yet, so skip it. Slot 1 is 4 — append. Slot 2 is 0, but sb is no longer empty, so this zero is significant and must be appended. Slot 3 is 8 — append. Return "408", and 12 × 34 = 408. Trim every zero instead of only leading ones and this same input returns "48".',
+      panels: {
+        n1: { values:["1","2"], matched:[0,1] },
+        n2: { values:["3","4"], matched:[0,1] },
+        product: { values:[0,4,0,8], matched:[1,2,3] } } },
+    { description: 'Why the carry slot needs += rather than =. Take "99" × "99". After the first two pairs the buffer is [0, 8, 9, 1]. Now i=0, j=1: mul = 81, sum = 81 + product[2] = 81 + 9 = 90, so product[2] = 0 and product[1] += 9 on top of the 8 already there — giving 17, shown below. A slot legitimately exceeding 9 is fine: the next pair reads it as 81 + 17 = 98, writes product[1] = 8 and carries 9 into slot 0, ending at [9, 8, 0, 1] = "9801". With = instead of += that 8 is overwritten and the answer comes out "9001".',
+      panels: {
+        n1: { values:["9","9"], pointers:[{index:0,label:"i"}], highlight:[0] },
+        n2: { values:["9","9"], pointers:[{index:1,label:"j"}], highlight:[1] },
+        product: { values:[0,17,0,1], highlight:[1], matched:[1] } } },
+    { description: 'And the zero guard. multiply("0", "123") returns "0" from the first line, before a buffer is even allocated — hence the empty panel below. Delete that guard and the buffer is allocated but stays all zeros, the trim skips every slot as a leading zero, and the method returns the empty string "" instead of "0". I ran it: length 0. Same for multiply("0", "0").',
+      panels: {
+        n1: { values:["0"], highlight:[0] },
+        n2: { values:["1","2","3"] },
+        product: { values:[] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

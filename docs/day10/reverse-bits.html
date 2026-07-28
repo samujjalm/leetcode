@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>147. Reverse Bits — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "147. Reverse Bits",
+  category: "Bit Manipulation",
+  difficulty: "Easy",
+  statement: "Reverse the bits of a 32-bit unsigned integer: the bit at position 0 must end up at position 31, the bit at position 1 at position 30, and so on. In other words, write the input as a fixed 32-character binary string, read that string backwards, and return the number it spells. Java has no unsigned 32-bit type, so both the input and the output arrive as signed <code>int</code>s whose <em>bit pattern</em> &mdash; not whose numeric value &mdash; is what the problem is about.",
+  constraints: [
+    "the input is a 32-bit unsigned integer, handed to you as a Java <code>int</code> with the same 32 bits",
+    "0 &le; n &le; 2<sup>32</sup> &minus; 1 when the bits are read as unsigned; as a signed <code>int</code> that same range shows up as &minus;2<sup>31</sup> &le; n &le; 2<sup>31</sup> &minus; 1",
+    "leading zeros count &mdash; the width is always exactly 32"
+  ],
+  examples: [
+    { input: "n = 43261596", output: "964176192", note: "<code>00000010100101000001111010011100</code> read backwards is <code>00111001011110000010100101000000</code>. The input's six leading zeros become the output's six trailing zeros." },
+    { input: "n = 1", output: "-2147483648", note: "Reversing <code>000&hellip;001</code> gives <code>100&hellip;000</code>. That bit pattern <em>is</em> the answer 2147483648, but Java prints a signed <code>int</code>, and <code>10000000000000000000000000000000</code> as a signed int is <code>Integer.MIN_VALUE</code>. Correct, not a bug." },
+    { input: "n = -3", output: "-1073741825", note: "&minus;3 is <code>11111111111111111111111111111101</code>; backwards that is <code>10111111111111111111111111111111</code>, i.e. 0xBFFFFFFF, which prints as &minus;1073741825." },
+    { input: "n = 0", output: "0", note: "the loop still runs all 32 times, shifting zeros in &mdash; the count of iterations never depends on the value" }
+  ],
+  edgeCases: [
+    { case: "Stopping early with <code>while (n != 0)</code>", handling: "Featured trap #1. The input's leading zeros are the output's trailing zeros, and they only get there by being shifted through, so the loop must run exactly 32 times. Swap the <code>for</code> for <code>while (n != 0) { result &lt;&lt;= 1; result |= n &amp; 1; n &gt;&gt;&gt;= 1; }</code> and I measured: <code>1</code> returns <b>1</b> instead of &minus;2147483648, <code>2</code> returns <b>1</b> instead of 1073741824, and <code>43261596</code> returns <b>15065253</b> instead of 964176192 &mdash; every answer is short by however many leading zeros the input had. Nastier still, it is <em>right</em> whenever bit 31 of the input is set (<code>-3</code> gives the correct &minus;1073741825), so a quick spot-check on a negative number passes." },
+    { case: "Signed vs unsigned right shift", handling: "Featured trap #2, and worth being precise about. In <em>this</em> shape, <code>(n &gt;&gt; i) &amp; 1</code> and <code>(n &gt;&gt;&gt; i) &amp; 1</code> are the same for every input &mdash; I ran both over 2,000,000 random ints plus <code>-1</code>, <code>-3</code> and <code>MIN_VALUE</code> and got zero differences &mdash; because <code>&amp; 1</code> only ever looks at bit 0 of the shifted value, and both shifts put bit <code>i</code> of <code>n</code> there. Where <code>&gt;&gt;</code> genuinely breaks is the other popular shape, which shifts <code>n</code> itself and tests it for zero: with <code>n &gt;&gt;= 1</code> a negative <code>n</code> sign-extends down to &minus;1 and then <em>stays</em> at &minus;1 forever, so <code>while (n != 0)</code> never terminates. I ran it on &minus;3 and killed it at 100,001 iterations with <code>n</code> still <code>11111111111111111111111111111111</code> and <code>result</code> saturated to all 1s. <code>&gt;&gt;&gt;</code> is the shift that makes both shapes safe, which is why it is the one to reach for by default." },
+    { case: "The answer looks negative", handling: "<code>reverseBits(1)</code> returning <code>Integer.MIN_VALUE</code> is the right answer, not an overflow. The problem's values are unsigned; Java's <code>int</code> is not. Nothing inside the method ever compares <code>n</code> or <code>result</code> against zero or against a bound, so the sign bit is treated as just another bit &mdash; which is exactly why no unsigned type is needed. If you want to <em>print</em> the unsigned reading, that is <code>Integer.toUnsignedString(result)</code>." },
+    { case: "Shift-then-OR order inside the loop", handling: "<code>result &lt;&lt;= 1</code> has to come <em>before</em> the OR: it opens an empty slot at position 0 for the incoming bit. Flip the two lines so the OR happens first and every bit ends up one place too far left &mdash; the result is doubled and the last bit read falls off the top. On 43261596 that variant returns <b>1928352384</b> instead of 964176192." },
+    { case: "n = 0 and n = -1", handling: "Both are fixed points of the reversal: all-zeros reverses to all-zeros, all-ones to all-ones. They are useful sanity checks precisely because they cannot detect a wrong loop count &mdash; a <code>while (n != 0)</code> version returns 0 for input 0 and &minus;1 for input &minus;1, both correct, so these two inputs pass no matter how broken the loop bounds are." }
+  ],
+  keyInsight: "Bit <code>i</code> of the input has to end up at position <code>31 - i</code> of the output, but you never have to compute that index. Build the answer as a shift register instead: shift <code>result</code> left one place to open a slot at the bottom, then drop in the next bit of <code>n</code>. If you feed the bits in the order 0, 1, 2, &hellip;, 31, then bit 0 gets shifted left 31 more times after it lands and finishes at position 31, bit 1 finishes at 30, and so on &mdash; the reversal falls out of the ordering for free. The one non-negotiable part is the loop count: it must be exactly 32 whatever the value of <code>n</code>, because the input's leading zeros are load-bearing output.",
+  bruteForce: {
+    approach: "Go through a string: <code>Integer.toBinaryString(n)</code>, left-pad it to 32 characters, reverse it, and parse it back with <code>Integer.parseUnsignedInt(s, 2)</code>.",
+    complexity: "Still O(32) = O(1) time, but it allocates three strings and hands you two ways to be wrong: <code>toBinaryString</code> drops leading zeros, so forgetting the pad silently reverses the wrong width, and <code>Integer.parseInt</code> throws <code>NumberFormatException</code> on any reversed string whose value exceeds <code>MAX_VALUE</code> &mdash; you need <code>parseUnsignedInt</code>. The bitwise loop has no allocation and no parsing to get wrong."
+  },
+  approach: "Start <code>result</code> at 0 and run a counted loop exactly 32 times. Each iteration does two things: <code>result &lt;&lt;= 1</code> shifts everything already collected one place left, opening position 0, and <code>result |= (n &gt;&gt;&gt; i) &amp; 1</code> extracts bit <code>i</code> of the input and drops it into that opened slot. The invariant is that after k iterations, <code>result</code> holds the low k bits of <code>n</code> in reversed order, sitting in <code>result</code>'s low k positions &mdash; so after 32 iterations it holds all 32 bits reversed, with bit 0 having been carried all the way up to position 31. Use <code>&gt;&gt;&gt;</code> rather than <code>&gt;&gt;</code> as a habit; here the <code>&amp; 1</code> masks away the difference, but the unsigned shift is the only one that stays correct in the variant that shifts <code>n</code> itself. Nothing in the loop tests <code>n</code> for zero or looks at its sign, so a negative input needs no special handling at all.",
+  complexity: {
+    time: "O(1)",
+    space: "O(1)",
+    explanation: "Exactly 32 iterations for every possible input &mdash; the work does not depend on the value of n, only on the fixed width of an <code>int</code>. Two local variables, no allocation. (A production-style answer trades space for speed with a memoised byte-lookup table or the divide-and-conquer swap of nibbles/bytes that <code>Integer.reverse</code> uses; both are still O(1).)"
+  },
+  panels: [
+    { id: "n", type: "array", label: "n = 43261596 in binary — bit 31 leftmost, bit 0 rightmost (rows wrap on narrow screens)" },
+    { id: "result", type: "array", label: "result so far — bit 31 leftmost; incoming bits always land in the rightmost box" },
+    { id: "state", type: "map", label: "loop state" }
+  ],
+  steps: [
+    { description: "Setup: n = 43261596, whose 32 bits are shown above with bit 31 on the left. result starts at 0 — all 32 boxes empty. The loop will run exactly 32 times no matter what n is, because the six leading zeros of n are the six trailing zeros of the answer and they still have to be shifted through.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","1","0","1","0","0","1","0","1","0","0","0","0","0","1","1","1","1","0","1","0","0","1","1","1","0","0"] },
+        result: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0"] },
+        state: { entries:[{key:"i",value:"not started"},{key:"result",value:0},{key:"iterations planned",value:"exactly 32",matched:true}] } } },
+    { description: "i = 0. First result <<= 1, which does nothing visible to a zero. Then take bit 0 of n — the rightmost box above — which is 0, and OR it into the rightmost box of result. result is still 0, but that zero is not wasted: it is destined for position 31.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","1","0","1","0","0","1","0","1","0","0","0","0","0","1","1","1","1","0","1","0","0","1","1","1","0","0"], highlight:[31], pointers:[{index:31,label:"bit 0"}] },
+        result: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0"], highlight:[31], matched:[31] },
+        state: { entries:[{key:"i",value:0},{key:"bit taken",value:0},{key:"result",value:0}] } } },
+    { description: "i = 1. Shift result left again, then take bit 1 of n, also 0. Two zeros are now stacked in result's low two positions — after 30 more shifts they will be the answer's top two bits, which is exactly what the expected output starts with.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","1","0","1","0","0","1","0","1","0","0","0","0","0","1","1","1","1","0","1","0","0","1","1","1","0","0"], highlight:[30], pointers:[{index:30,label:"bit 1"}] },
+        result: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0"], highlight:[31], matched:[30,31] },
+        state: { entries:[{key:"i",value:1},{key:"bit taken",value:0},{key:"result",value:0}] } } },
+    { description: "i = 2. Bit 2 of n is 1. Shift result left, OR the 1 in, and result becomes 1 — the first visible bit of the answer, currently parked at the bottom.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","1","0","1","0","0","1","0","1","0","0","0","0","0","1","1","1","1","0","1","0","0","1","1","1","0","0"], highlight:[29], pointers:[{index:29,label:"bit 2"}] },
+        result: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1"], highlight:[31], matched:[29,30,31] },
+        state: { entries:[{key:"i",value:2},{key:"bit taken",value:1},{key:"result",value:1,matched:true}] } } },
+    { description: "i = 3 then i = 4. Bits 3 and 4 of n are both 1, so result goes 1 → 11 → 111, i.e. 1 → 3 → 7. Notice result's value has nothing to do with the answer yet; only the pattern matters, and it keeps sliding left.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","1","0","1","0","0","1","0","1","0","0","0","0","0","1","1","1","1","0","1","0","0","1","1","1","0","0"], highlight:[28,27], pointers:[{index:27,label:"bit 4"}] },
+        result: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","1"], highlight:[31], matched:[27,28,29,30,31] },
+        state: { entries:[{key:"i",value:"3, then 4"},{key:"bits taken",value:"1, 1"},{key:"result",value:"7 (binary 111)",matched:true}] } } },
+    { description: "Fast-forward through i = 5 … 9, whose bits are 0, 0, 1, 0, 1. After the i = 9 iteration result is 11100101 = 229: the low ten bits of n, reversed, occupying result's low ten positions. That is the invariant — after k iterations result holds k reversed bits.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","1","0","1","0","0","1","0","1","0","0","0","0","0","1","1","1","1","0","1","0","0","1","1","1","0","0"], highlight:[22], pointers:[{index:22,label:"bit 9"}] },
+        result: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1","1","1","0","0","1","0","1"], highlight:[31], matched:[22,23,24,25,26,27,28,29,30,31] },
+        state: { entries:[{key:"i",value:9},{key:"bits consumed",value:10},{key:"result",value:"229 (binary 11100101)",matched:true}] } } },
+    { description: "The 32nd iteration, i = 31, takes n's top bit (a 0) and shifts everything into final position. result is 00111001011110000010100101000000 = 964176192 — the answer. Read it against n above: the two rows are mirror images.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","1","0","1","0","0","1","0","1","0","0","0","0","0","1","1","1","1","0","1","0","0","1","1","1","0","0"], highlight:[0], pointers:[{index:0,label:"bit 31"}] },
+        result: { values:["0","0","1","1","1","0","0","1","0","1","1","1","1","0","0","0","0","0","1","0","1","0","0","1","0","1","0","0","0","0","0","0"], matched:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31] },
+        state: { entries:[{key:"i",value:31},{key:"bits consumed",value:32},{key:"answer",value:964176192,matched:true}] } } },
+    { description: "Contrast — the while (n != 0) variant on n = 1. It runs one iteration, pulls out the single 1 bit, sees n has become 0 and stops, returning 1. The correct answer is -2147483648: that lone bit needed 31 more shifts to reach position 31. Same code, 31 missing iterations.",
+      panels: {
+        n: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1"], highlight:[31], pointers:[{index:31,label:"bit 0"}] },
+        result: { values:["0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","1"], highlight:[31], matched:[31] },
+        state: { entries:[{key:"while-variant returns",value:1},{key:"correct answer",value:-2147483648,matched:true},{key:"missing shifts",value:31}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

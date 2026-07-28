@@ -137,6 +137,22 @@ import day9.PartitionLabelsTest;
 import day9.RegularExpressionMatchingTest;
 import day9.ValidParenthesisStringTest;
 
+import day10.CountingBitsTest;
+import day10.DetectSquaresTest;
+import day10.HappyNumberTest;
+import day10.MissingNumberTest;
+import day10.MultiplyStringsTest;
+import day10.NumberOf1BitsTest;
+import day10.PlusOneTest;
+import day10.PowXNTest;
+import day10.ReverseBitsTest;
+import day10.ReverseIntegerTest;
+import day10.RotateImageTest;
+import day10.SetMatrixZeroesTest;
+import day10.SingleNumberTest;
+import day10.SpiralMatrixTest;
+import day10.SumOfTwoIntegersTest;
+
 public class AllTests {
     private static int failed = 0;
 
@@ -293,6 +309,23 @@ public class AllTests {
         run("MeetingRoomsTest", MeetingRoomsTest::main);
         run("MeetingRoomsIITest", MeetingRoomsIITest::main);
         run("MinIntervalIncludeQueryTest", MinIntervalIncludeQueryTest::main);
+
+        // Day 10
+        run("RotateImageTest", RotateImageTest::main);
+        run("SpiralMatrixTest", SpiralMatrixTest::main);
+        run("SetMatrixZeroesTest", SetMatrixZeroesTest::main);
+        run("HappyNumberTest", HappyNumberTest::main);
+        run("PlusOneTest", PlusOneTest::main);
+        run("PowXNTest", PowXNTest::main);
+        run("MultiplyStringsTest", MultiplyStringsTest::main);
+        run("DetectSquaresTest", DetectSquaresTest::main);
+        run("SingleNumberTest", SingleNumberTest::main);
+        run("NumberOf1BitsTest", NumberOf1BitsTest::main);
+        run("CountingBitsTest", CountingBitsTest::main);
+        run("ReverseBitsTest", ReverseBitsTest::main);
+        run("MissingNumberTest", MissingNumberTest::main);
+        run("SumOfTwoIntegersTest", SumOfTwoIntegersTest::main);
+        run("ReverseIntegerTest", ReverseIntegerTest::main);
 
         System.out.println(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
     }

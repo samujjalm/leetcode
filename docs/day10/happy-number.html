@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>139. Happy Number — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "139. Happy Number",
+  category: "Math & Geometry",
+  difficulty: "Easy",
+  statement: "Start with a positive integer and repeatedly replace it with the sum of the squares of its digits. The number is <em>happy</em> if this process eventually reaches 1, and unhappy if it never does. In other words, the digit-square-sum is a function <code>next(n)</code> that you keep applying, and the question is whether following it from <code>n</code> lands on 1 or gets stuck going round in circles forever.",
+  constraints: [
+    "1 &le; n &le; 2<sup>31</sup> - 1",
+    "The process either reaches 1 or enters a cycle &mdash; it never diverges, because the digit-square-sum of any int is at most 10 &times; 81 = 810",
+    "Target: O(1) extra space, so no set of visited values"
+  ],
+  examples: [
+    { input: "n = 19", output: "true", note: "19 &rarr; 82 &rarr; 68 &rarr; 100 &rarr; 1. Once it hits 1 it stays there, since next(1) = 1." },
+    { input: "n = 2", output: "false", note: "2 &rarr; 4 &rarr; 16 &rarr; 37 &rarr; 58 &rarr; 89 &rarr; 145 &rarr; 42 &rarr; 20 &rarr; 4 &mdash; and 4 has already been seen, so the tail 4..20 is a closed 8-cycle with no 1 in it. Verified by printing the chain." },
+    { input: "n = 1", output: "true", note: "Already the target. <code>slow = 1</code> and <code>fast = next(1) = 1</code>, the loop condition's <code>fast != 1</code> test fails at once, and the method returns without a single iteration." },
+    { input: "n = 7", output: "true", note: "7 &rarr; 49 &rarr; 97 &rarr; 130 &rarr; 10 &rarr; 1. A happy number whose path is longer than 19's, which is why the two pointers need three iterations rather than two." }
+  ],
+  edgeCases: [
+    { case: "n = 1", handling: "<code>slow = 1</code>, <code>fast = next(1) = 1</code>. The loop is never entered because <code>fast != 1</code> is already false, and <code>return fast == 1</code> gives true. Worth noticing that <code>slow == fast</code> here too &mdash; if <code>fast == 1</code> were not part of the exit test, the loop would still not run, and the method would <em>still</em> be right, because the return statement asks about the value rather than about how the loop ended." },
+    { case: "Seeding <code>fast</code> at <code>next(n)</code> rather than <code>n</code> (the real trap)", handling: "Floyd's needs the two pointers to start one step apart. Write <code>int fast = n</code> instead and <code>slow == fast</code> is true before the first iteration, so the loop body never executes and the method returns <code>n == 1</code>. Verified run: the broken version returns <code>false</code> for 19, 7, 23 and 100, all of which are happy. It happens to be right for 1 and for 2, so a thin test suite lets it through." },
+    { case: "The order of the two loop conditions does <em>not</em> matter (a myth worth killing)", handling: "It is tempting to say <code>fast != 1</code> must be tested before <code>slow != fast</code>. It must not &mdash; both operands are pure comparisons with no side effects, so <code>&amp;&amp;</code> short-circuiting cannot change the outcome. Verified: reordering to <code>while (slow != fast &amp;&amp; fast != 1)</code> returns the identical answer for 1, 2, 7, 19, 23 and 100. What <code>fast != 1</code> actually buys is an <em>early exit</em>: dropping it entirely still gives the right answer everywhere (1 is a fixed point, so <code>fast</code> parks there and <code>slow</code> walks into it), but 19 then takes 4 iterations instead of 2." },
+    { case: "Fixed points other than 1", handling: "<code>next(0) = 0</code>, so 0 is its own cycle. With <code>n = 0</code> both pointers sit on 0, the loop exits immediately, and <code>return fast == 1</code> gives false &mdash; verified, and correct in spirit even though the constraints exclude it. This is also why the algorithm can never loop forever: <em>every</em> starting value ends on some cycle, and the exit test fires on any cycle, not just the famous one." },
+    { case: "Very large n and overflow", handling: "No overflow is possible: an <code>int</code> has at most 10 digits, so <code>next(n) &le; 10 &times; 9&sup2; = 810</code>. Verified empirically &mdash; across every n up to 2,000,000 the largest <code>next(n)</code> is 487 (at n = 1999999), and <code>next(1999999999) = 730</code>. After one step the sequence is confined to values below 1000, which both guarantees a cycle exists and keeps the whole walk to a constant number of steps. <code>isHappy(Integer.MAX_VALUE)</code> returns false, via next = 260." }
+  ],
+  keyInsight: "<code>next(n)</code> is a function, so from any starting point there is exactly one outgoing step &mdash; which makes the sequence an <em>implicit singly linked list</em> whose nodes are numbers and whose <code>next</code> pointer is the digit-square-sum. Because every value after the first step is below 1000, the list has finitely many distinct nodes but is walked forever, so it must eventually revisit a node: the list ends in a cycle. That reframes \"is n happy?\" as \"does the walk from n end in the trivial cycle at 1, or some other cycle?\", which is precisely cycle detection &mdash; and Floyd's tortoise-and-hare answers it with two integers instead of a growing set of seen values.",
+  bruteForce: {
+    approach: "Keep a <code>HashSet&lt;Integer&gt; seen</code> and loop: if the current value is 1 return true, if it is already in the set return false, otherwise add it and advance to <code>next</code>.",
+    complexity: "O(log n) time but O(1)&hellip;O(k) extra space for the set, where k is the length of the tail plus cycle (small, but a real allocation and real hashing per step). It is correct and readable &mdash; the point of Floyd's here is not speed but removing the set entirely, which is the stated follow-up. The set version also hides the structural insight: it treats the sequence as a stream of numbers rather than as a linked list with a cycle."
+  },
+  approach: "Seed <code>slow = n</code> and <code>fast = next(n)</code> &mdash; deliberately one step apart, because Floyd's compares positions and equal starting positions would terminate the loop before it began. Each iteration advances <code>slow</code> by one step and <code>fast</code> by two, so the gap between them grows by one per iteration; if there is a cycle of length L, the gap eventually becomes a multiple of L modulo the cycle and the two pointers land on the same value. The loop therefore has exactly two ways out: <code>fast</code> reaches 1, which means the walk terminated happily, or <code>fast</code> catches <code>slow</code>, which means the walk is trapped in a cycle. The invariant is that <code>fast</code> is always strictly further along the same chain than <code>slow</code>, so a meeting is proof of a cycle and never a coincidence of two unrelated paths. Because 1 is itself a fixed point, the happy case is really \"met inside the cycle whose only member is 1\", and the single expression <code>return fast == 1</code> distinguishes the two exits without needing to know which one fired.",
+  complexity: {
+    time: "O(log n)",
+    space: "O(1)",
+    explanation: "The first <code>next</code> call reads every digit of n, which is O(log n) work. After that the value is below 810, so all subsequent values live in a fixed finite set and the pointers meet within a bounded number of steps regardless of how large n was &mdash; the digit-summing of the original number dominates. Extra space is two <code>int</code> variables; no set, no recursion, no allocation."
+  },
+  panels: [
+    { id: "chain", type: "chain", label: "the implicit linked list — each node points at the sum of the squares of its digits" },
+    { id: "state", type: "map", label: "slow and fast" }
+  ],
+  steps: [
+    { description: "n = 19. next(19) = 1² + 9² = 1 + 81 = 82, so the chain begins 19 → 82. Seed the pointers one step apart: slow = 19 at the head, fast = next(19) = 82. The chain shown here is what the walk will discover — the code never stores it.",
+      panels: {
+        chain: { values: [19,82,68,100,1], cycleTo: 4, pointers: [{index:0,label:"slow"},{index:1,label:"fast"}], highlight: [0,1] },
+        state: { entries: [{key:"slow",value:19},{key:"fast",value:82},{key:"gap",value:"1 step"}] } } },
+    { description: "Iteration 1. slow advances one step: next(19) = 82. fast advances two: next(82) = 64 + 4 = 68, then next(68) = 36 + 64 = 100. So slow = 82 and fast = 100, now three steps apart.",
+      panels: {
+        chain: { values: [19,82,68,100,1], cycleTo: 4, pointers: [{index:1,label:"slow"},{index:3,label:"fast"}], highlight: [1,3], matched: [0] },
+        state: { entries: [{key:"slow",value:82},{key:"fast",value:100},{key:"gap",value:"2 steps"}] } } },
+    { description: "Iteration 2. slow moves to next(82) = 68. fast moves two: next(100) = 1 + 0 + 0 = 1, then next(1) = 1 — so fast = 1. The loop's fast != 1 test now fails and the walk stops, with slow still back at 68.",
+      panels: {
+        chain: { values: [19,82,68,100,1], cycleTo: 4, pointers: [{index:2,label:"slow"},{index:4,label:"fast"}], highlight: [2], matched: [0,1,4] },
+        state: { entries: [{key:"slow",value:68},{key:"fast",value:"1 — target reached",matched:true},{key:"loop condition",value:"fast != 1 is false, exit"}] } } },
+    { description: "return fast == 1 gives true. 19 is happy. Notice slow never had to reach 1 itself — fast getting there is enough, because both pointers walk the same chain.",
+      panels: {
+        chain: { values: [19,82,68,100,1], cycleTo: 4, matched: [0,1,2,3,4] },
+        state: { entries: [{key:"slow",value:68},{key:"fast",value:1},{key:"answer for 19",value:"true — happy",matched:true}] } } },
+    { description: "Now n = 2, the unhappy case. The chain is 2 → 4 → 16 → 37 → 58 → 89 → 145 → 42 → 20 and then back to 4, so the tail 4..20 is a closed cycle of length 8 with no 1 anywhere in it. Seed slow = 2, fast = next(2) = 4.",
+      panels: {
+        chain: { values: [2,4,16,37,58,89,145,42,20], cycleTo: 1, pointers: [{index:0,label:"slow"},{index:1,label:"fast"}], highlight: [0,1] },
+        state: { entries: [{key:"slow",value:2},{key:"fast",value:4},{key:"cycle length",value:8}] } } },
+    { description: "Iterations 1 to 4. slow walks 4, 16, 37, 58 while fast walks 37, 89, 42, 4 — the double-speed pointer has already gone all the way round the cycle once and is back on 4. After iteration 4: slow = 58, fast = 4.",
+      panels: {
+        chain: { values: [2,4,16,37,58,89,145,42,20], cycleTo: 1, pointers: [{index:4,label:"slow"},{index:1,label:"fast"}], highlight: [4,1], matched: [0] },
+        state: { entries: [{key:"slow",value:58},{key:"fast",value:4},{key:"iterations so far",value:4}] } } },
+    { description: "Iterations 5 to 7. slow walks 89, 145, 42 while fast walks 37, 89, 42. On iteration 7 both land on 42, so slow == fast and the loop exits. fast is 42, not 1, so return fast == 1 gives false — 2 is not happy. No set of seen values was ever built.",
+      panels: {
+        chain: { values: [2,4,16,37,58,89,145,42,20], cycleTo: 1, pointers: [{index:7,label:"slow and fast"}], highlight: [7], matched: [1,2,3,4,5,6,7,8] },
+        state: { entries: [{key:"slow",value:42},{key:"fast",value:42},{key:"they met",value:"cycle confirmed"},{key:"answer for 2",value:"false — not happy",matched:true}] } } },
+    { description: "The trap, as a real run. Seed fast = n instead of next(n) and both pointers start on the same node, so slow != fast is false and the loop body never runs — the method degenerates into return n == 1. It reports false for 19, and also for 7, 23 and 100, every one of which is happy. The correct answer for 19 is true.",
+      panels: {
+        chain: { values: [19,82,68,100,1], cycleTo: 4, pointers: [{index:0,label:"slow and fast both 19"}], highlight: [0] },
+        state: { entries: [{key:"buggy seed",value:"fast = n = 19, so slow == fast at once"},{key:"iterations run",value:0},{key:"buggy result for 19",value:"false"},{key:"correct result for 19",value:"true",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

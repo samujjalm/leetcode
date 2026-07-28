@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>137. Spiral Matrix — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "137. Spiral Matrix",
+  category: "Math & Geometry",
+  difficulty: "Medium",
+  statement: "Given an m &times; n matrix, return every element in spiral order: left to right along the top, down the right side, right to left along the bottom, up the left side, then repeat one ring further in. In other words, walk the outer border of the matrix, mentally peel that border off, and walk the border of whatever rectangle is left &mdash; until no rectangle remains. Every cell must appear in the output exactly once.",
+  constraints: [
+    "m == matrix.length, n == matrix[i].length",
+    "1 &le; m, n &le; 10",
+    "-100 &le; matrix[i][j] &le; 100",
+    "The result has exactly m &times; n elements &mdash; no cell may be emitted twice"
+  ],
+  examples: [
+    { input: "matrix = [[1,2,3],[4,5,6],[7,8,9]]", output: "[1,2,3,6,9,8,7,4,5]", note: "One full outer ring of 8 cells, then the leftover 1&times;1 centre. The centre is collected by the <em>top row</em> pass of the second lap, not by a special case." },
+    { input: "matrix = [[1,2,3,4],[5,6,7,8],[9,10,11,12]]", output: "[1,2,3,4,8,12,11,10,9,5,6,7]", note: "The inner rectangle after the first ring is a single 1&times;2 row (6 and 7). Its top-row pass collects both, and then both mid-loop guards must refuse to run &mdash; that is where duplicates come from." },
+    { input: "matrix = [[1,2,3]]", output: "[1,2,3]", note: "A single row: the top-row pass takes everything, then <code>top</code> becomes 1 while <code>bottom</code> is still 0. The <code>top &le; bottom</code> guard is the only thing stopping the bottom-row pass from walking the same row back." },
+    { input: "matrix = [[1],[2],[3]]", output: "[1,2,3]", note: "A single column, handled by the top-row pass (one cell) plus the right-column pass (the rest). The <code>left &le; right</code> guard then blocks the left-column pass from re-walking it." }
+  ],
+  edgeCases: [
+    { case: "Empty matrix", handling: "The explicit <code>if (matrix.length == 0) return result</code> fires first. Without it, the very next line evaluates <code>matrix[0].length</code> and throws <code>ArrayIndexOutOfBoundsException</code> before the loop even starts. Verified: <code>spiralOrder(new int[0][])</code> returns <code>[]</code>." },
+    { case: "Single row, e.g. <code>[[1,2,3]]</code> &mdash; the <code>top &le; bottom</code> guard (the real trap)", handling: "After the top-row pass, <code>top</code> is 1 and <code>bottom</code> is still 0, so the rectangle is already exhausted. Delete <code>if (top &le; bottom)</code> and the bottom-row pass walks row 0 backwards: the run prints <code>[1, 2, 3, 2, 1]</code> instead of <code>[1, 2, 3]</code>. On <code>[[1,2,3,4]]</code> it prints <code>[1, 2, 3, 4, 3, 2, 1]</code>." },
+    { case: "Single column, e.g. <code>[[1],[2],[3]]</code> &mdash; the <code>left &le; right</code> guard", handling: "After the right-column pass, <code>right</code> has dropped to -1 while <code>left</code> is 0. Delete <code>if (left &le; right)</code> and the left-column pass re-walks the already-collected middle: the run prints <code>[1, 2, 3, 2]</code>. On <code>[[1],[2],[3],[4]]</code> it prints <code>[1, 2, 3, 4, 3, 2]</code>." },
+    { case: "Why the guards hide from an ordinary test suite", handling: "Both bugs are invisible on square and comfortably-rectangular inputs. Verified: with <code>if (left &le; right)</code> removed, a 4&times;3 matrix still returns the fully correct <code>[1,2,3,6,9,12,11,10,7,4,5,8]</code>, and both broken variants return the correct <code>[1,2,3,6,9,8,7,4,5]</code> on the 3&times;3 and the correct <code>[1,2,4,3]</code> on a 2&times;2. You only see the fault when the innermost leftover rectangle is a <em>single</em> row or column, which needs an odd dimension or a degenerate input." },
+    { case: "Single cell <code>[[42]]</code>", handling: "The top-row pass emits 42 and moves <code>top</code> to 1; the right-column pass has an empty range; both guards then fail (<code>top &gt; bottom</code> and <code>left &gt; right</code>), and the outer <code>while</code> exits. Returns <code>[42]</code> &mdash; verified. Note the two mid-loop guards do <em>not</em> also protect the outer loop: it needs its own <code>top &le; bottom &amp;&amp; left &le; right</code> test, which is what terminates the walk." }
+  ],
+  keyInsight: "The obvious mental model is \"move in a direction, and turn right when you hit something\", which forces you to carry a direction index plus a way to remember which cells you already visited. The better model is that the spiral is just the boundary of a shrinking rectangle: keep four walls &mdash; <code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code> &mdash; and after finishing an edge, retire that wall by moving it inward one step. Now no cell is ever revisited by construction, because a retired wall is outside the rectangle the next pass looks at, so no visited set is needed at all. The whole algorithm becomes four flat loops with no direction bookkeeping, and the walls crossing is exactly the termination condition.",
+  bruteForce: {
+    approach: "Simulate a walker: hold a direction index into <code>{right, down, left, up}</code>, maintain a parallel <code>boolean[m][n] visited</code>, and at every step peek at the next cell &mdash; if it is off the grid or already visited, rotate the direction and peek again.",
+    complexity: "O(m &middot; n) time but O(m &middot; n) extra space for the <code>visited</code> array. The time is already optimal, so the visited array is the only thing worth removing. A popular hack is to overwrite each collected cell with a sentinel instead of tracking visited, but the constraints allow any value in -100..100, so no sentinel is safely out of band &mdash; and it corrupts the caller's matrix, which is worse than an extra array."
+  },
+  approach: "Initialise the four walls to the full rectangle, then loop while <code>top &le; bottom &amp;&amp; left &le; right</code>. Each lap runs four passes, and every pass retires its wall the moment it finishes: the top row left-to-right then <code>top++</code>, the right column top-to-bottom then <code>right--</code>, the bottom row right-to-left then <code>bottom--</code>, the left column bottom-to-top then <code>left++</code>. The invariant that keeps this honest is that the walls always describe exactly the <em>uncollected</em> rectangle, which is why later passes automatically read from the already-shrunk range (the right-column pass starts at the incremented <code>top</code>, so the corner is not double-counted). The two mid-loop guards exist because the walls can cross <em>inside</em> a lap, not just between laps: once the top row of a one-row rectangle is consumed, <code>top</code> has already passed <code>bottom</code>, and the bottom-row pass would happily walk that same row back. Checking <code>top &le; bottom</code> before the bottom row and <code>left &le; right</code> before the left column is the entire correctness argument for degenerate shapes.",
+  complexity: {
+    time: "O(m &middot; n)",
+    space: "O(1)",
+    explanation: "Every cell is appended exactly once and never inspected again, so the total work is proportional to the number of cells. Extra space is four <code>int</code> walls and a loop counter; the output list is required by the signature and is not counted as auxiliary space."
+  },
+  panels: [
+    { id: "matrix", type: "grid", label: "matrix — matched cells are already collected, highlighted cells are the pass in progress" },
+    { id: "result", type: "array", label: "result list, in spiral order" },
+    { id: "walls", type: "map", label: "the four walls" }
+  ],
+  steps: [
+    { description: "Set the walls to the whole matrix: top=0, bottom=2, left=0, right=2. The result list is empty. The rectangle described by the walls is always exactly the part not yet collected.",
+      panels: {
+        matrix: { values: [[1,2,3],[4,5,6],[7,8,9]] },
+        result: { values: [] },
+        walls: { entries: [{key:"top",value:0},{key:"bottom",value:2},{key:"left",value:0},{key:"right",value:2}] } } },
+    { description: "Pass 1 — top row, left to right. Collect matrix[0][0..2]: 1, 2, 3. Then retire the wall with top++, so top becomes 1 and row 0 is now outside the rectangle for good.",
+      panels: {
+        matrix: { values: [[1,2,3],[4,5,6],[7,8,9]], highlight: ["0,0","0,1","0,2"], matched: ["0,0","0,1","0,2"] },
+        result: { values: [1,2,3], highlight: [0,1,2] },
+        walls: { entries: [{key:"top",value:"1 — retired",matched:true},{key:"bottom",value:2},{key:"left",value:0},{key:"right",value:2}] } } },
+    { description: "Pass 2 — right column, top to bottom. r runs from the already-incremented top=1 down to bottom=2 at column right=2, collecting 6 then 9. Starting at the new top is what stops the corner 3 being counted twice. Then right-- makes right=1.",
+      panels: {
+        matrix: { values: [[1,2,3],[4,5,6],[7,8,9]], highlight: ["1,2","2,2"], matched: ["0,0","0,1","0,2","1,2","2,2"] },
+        result: { values: [1,2,3,6,9], highlight: [3,4] },
+        walls: { entries: [{key:"top",value:1},{key:"bottom",value:2},{key:"left",value:0},{key:"right",value:"1 — retired",matched:true}] } } },
+    { description: "Guard check: top=1 ≤ bottom=2, so there really is a distinct bottom row left. Pass 3 — bottom row, right to left. c runs from right=1 down to left=0 at row bottom=2, collecting 8 then 7. Then bottom-- makes bottom=1.",
+      panels: {
+        matrix: { values: [[1,2,3],[4,5,6],[7,8,9]], highlight: ["2,1","2,0"], matched: ["0,0","0,1","0,2","1,2","2,2","2,1","2,0"] },
+        result: { values: [1,2,3,6,9,8,7], highlight: [5,6] },
+        walls: { entries: [{key:"top",value:1},{key:"bottom",value:"1 — retired",matched:true},{key:"left",value:0},{key:"right",value:1}] } } },
+    { description: "Guard check: left=0 ≤ right=1, so a distinct left column remains. Pass 4 — left column, bottom to top. r runs from bottom=1 up to top=1 at column left=0, collecting just 4. Then left++ makes left=1. The outer ring is complete.",
+      panels: {
+        matrix: { values: [[1,2,3],[4,5,6],[7,8,9]], highlight: ["1,0"], matched: ["0,0","0,1","0,2","1,2","2,2","2,1","2,0","1,0"] },
+        result: { values: [1,2,3,6,9,8,7,4], highlight: [7] },
+        walls: { entries: [{key:"top",value:1},{key:"bottom",value:1},{key:"left",value:"1 — retired",matched:true},{key:"right",value:1}] } } },
+    { description: "Second lap. The walls now bound a 1×1 rectangle: top=bottom=left=right=1. The outer while still passes, and pass 1 collects matrix[1][1] = 5. Then top++ makes top=2 — which has just crossed bottom.",
+      panels: {
+        matrix: { values: [[1,2,3],[4,5,6],[7,8,9]], highlight: ["1,1"], matched: ["0,0","0,1","0,2","1,0","1,1","1,2","2,0","2,1","2,2"] },
+        result: { values: [1,2,3,6,9,8,7,4,5], highlight: [8] },
+        walls: { entries: [{key:"top",value:"2 — crossed bottom",matched:true},{key:"bottom",value:1},{key:"left",value:1},{key:"right",value:1}] } } },
+    { description: "Pass 2 of the second lap: r runs from top=2 to bottom=1, which is an empty range, so nothing is collected; right-- makes right=0. Now both guards refuse: top=2 > bottom=1 and left=1 > right=0, so passes 3 and 4 are skipped entirely. The outer while also fails and the walk ends. The answer is [1,2,3,6,9,8,7,4,5].",
+      panels: {
+        matrix: { values: [[1,2,3],[4,5,6],[7,8,9]], matched: ["0,0","0,1","0,2","1,0","1,1","1,2","2,0","2,1","2,2"] },
+        result: { values: [1,2,3,6,9,8,7,4,5], matched: [0,1,2,3,4,5,6,7,8] },
+        walls: { entries: [{key:"top ≤ bottom?",value:"no — 2 > 1, pass 3 skipped"},{key:"left ≤ right?",value:"no — 1 > 0, pass 4 skipped"},{key:"answer",value:"[1,2,3,6,9,8,7,4,5]",matched:true}] } } },
+    { description: "The traps, both real runs. Remove if (top ≤ bottom) and the single row [[1,2,3]] comes back as [1,2,3,2,1] — the bottom-row pass walks row 0 in reverse. Remove if (left ≤ right) and the single column [[1],[2],[3]] comes back as [1,2,3,2] — the left-column pass re-reads the middle cell. Both correct answers are [1,2,3]. Neither bug shows up on the 3×3 above, which returns the right result either way.",
+      panels: {
+        matrix: { values: [[1,2,3]], matched: ["0,0","0,1","0,2"] },
+        result: { values: [1,2,3,2,1], highlight: [3,4] },
+        walls: { entries: [{key:"no top ≤ bottom guard, [[1,2,3]]",value:"[1, 2, 3, 2, 1]"},{key:"no left ≤ right guard, [[1],[2],[3]]",value:"[1, 2, 3, 2]"},{key:"correct answer for both",value:"[1, 2, 3]",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

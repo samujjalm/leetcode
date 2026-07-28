@@ -194,18 +194,18 @@ Status values: `todo`, `java-done`, `html-done`, `done`.
 
 | # | Problem | Java | HTML | Status |
 |---|---|---|---|---|
-| 136 | Rotate Image | `RotateImage.java` | `rotate-image.html` | todo |
-| 137 | Spiral Matrix | `SpiralMatrix.java` | `spiral-matrix.html` | todo |
-| 138 | Set Matrix Zeroes | `SetMatrixZeroes.java` | `set-matrix-zeroes.html` | todo |
-| 139 | Happy Number | `HappyNumber.java` | `happy-number.html` | todo |
-| 140 | Plus One | `PlusOne.java` | `plus-one.html` | todo |
-| 141 | Pow(x, n) | `PowXN.java` | `pow-x-n.html` | todo |
-| 142 | Multiply Strings | `MultiplyStrings.java` | `multiply-strings.html` | todo |
-| 143 | Detect Squares | `DetectSquares.java` | `detect-squares.html` | todo |
-| 144 | Single Number | `SingleNumber.java` | `single-number.html` | todo |
-| 145 | Number of 1 Bits | `NumberOf1Bits.java` | `number-of-1-bits.html` | todo |
-| 146 | Counting Bits | `CountingBits.java` | `counting-bits.html` | todo |
-| 147 | Reverse Bits | `ReverseBits.java` | `reverse-bits.html` | todo |
-| 148 | Missing Number | `MissingNumber.java` | `missing-number.html` | todo |
-| 149 | Sum of Two Integers | `SumOfTwoIntegers.java` | `sum-of-two-integers.html` | todo |
-| 150 | Reverse Integer | `ReverseInteger.java` | `reverse-integer.html` | todo |
+| 136 | Rotate Image | `RotateImage.java` | `rotate-image.html` | done |
+| 137 | Spiral Matrix | `SpiralMatrix.java` | `spiral-matrix.html` | done |
+| 138 | Set Matrix Zeroes | `SetMatrixZeroes.java` | `set-matrix-zeroes.html` | done |
+| 139 | Happy Number | `HappyNumber.java` | `happy-number.html` | done |
+| 140 | Plus One | `PlusOne.java` | `plus-one.html` | done |
+| 141 | Pow(x, n) | `PowXN.java` | `pow-x-n.html` | done |
+| 142 | Multiply Strings | `MultiplyStrings.java` | `multiply-strings.html` | done |
+| 143 | Detect Squares | `DetectSquares.java` | `detect-squares.html` | done |
+| 144 | Single Number | `SingleNumber.java` | `single-number.html` | done |
+| 145 | Number of 1 Bits | `NumberOf1Bits.java` | `number-of-1-bits.html` | done |
+| 146 | Counting Bits | `CountingBits.java` | `counting-bits.html` | done |
+| 147 | Reverse Bits | `ReverseBits.java` | `reverse-bits.html` | done |
+| 148 | Missing Number | `MissingNumber.java` | `missing-number.html` | done |
+| 149 | Sum of Two Integers | `SumOfTwoIntegers.java` | `sum-of-two-integers.html` | done |
+| 150 | Reverse Integer | `ReverseInteger.java` | `reverse-integer.html` | done |

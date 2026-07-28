@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>141. Pow(x, n) — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "141. Pow(x, n)",
+  category: "Math & Geometry",
+  difficulty: "Medium",
+  statement: "Implement <code>pow(x, n)</code>, which raises the double <code>x</code> to the integer power <code>n</code>, without calling a library power function. <code>n</code> may be positive, zero, or negative. In other words, return the product of <code>n</code> copies of <code>x</code> when <code>n</code> is positive, <code>1</code> when <code>n</code> is zero, and <code>1 / x<sup>|n|</sup></code> when <code>n</code> is negative &mdash; and do it in far fewer than <code>|n|</code> multiplications, because <code>|n|</code> can be as large as 2<sup>31</sup>.",
+  constraints: [
+    "-100.0 &lt; x &lt; 100.0",
+    "-2<sup>31</sup> &le; n &le; 2<sup>31</sup> - 1 &mdash; so <code>n</code> can be exactly <code>Integer.MIN_VALUE</code>",
+    "either x is not zero, or n &gt; 0",
+    "-10<sup>4</sup> &le; x<sup>n</sup> &le; 10<sup>4</sup>"
+  ],
+  examples: [
+    { input: "x = 2.0, n = 10", output: "1024.0", note: "the loop runs 4 times, not 10 &mdash; once per bit of 10 (binary <code>1010</code>)" },
+    { input: "x = 2.0, n = -2", output: "0.25", note: "a negative exponent is handled once, up front: <code>x</code> becomes <code>1 / 2 = 0.5</code> and the exponent becomes <code>+2</code>, so 0.5<sup>2</sup> = 0.25" },
+    { input: "x = 5.0, n = 0", output: "1.0", note: "<code>result</code> is seeded to 1 and the <code>while</code> body never executes &mdash; the empty product is 1" },
+    { input: "x = 2.1, n = 3", output: "9.261000000000001", note: "the real return value, not 9.261 &mdash; repeated <code>double</code> multiplication carries binary rounding error, which is why judges compare with a tolerance" }
+  ],
+  edgeCases: [
+    { case: "<code>n = 0</code>", handling: "<code>exponent</code> is 0, so <code>while (exponent &gt; 0)</code> is false immediately and the seeded <code>result = 1</code> is returned untouched. This is also why <code>result</code> must be seeded to 1 rather than to <code>x</code>." },
+    { case: "<code>n</code> negative", handling: "Handled exactly once, before the loop: <code>x = 1 / x</code> and <code>exponent = -exponent</code>. From then on the loop only ever sees a positive exponent, so there is no sign bookkeeping inside the hot loop. <code>myPow(2, -2)</code> becomes 0.5<sup>2</sup> = 0.25." },
+    { case: "<code>n = Integer.MIN_VALUE</code> &mdash; the real trap", handling: "This is why line 1 of the method is <code>long exponent = n;</code>. <code>Integer.MIN_VALUE</code> is -2147483648, but +2147483648 is <em>not</em> a representable <code>int</code>, so negating it as an <code>int</code> wraps straight back to -2147483648. I ran the <code>int</code>-only variant: <code>myPow(2.0, Integer.MIN_VALUE)</code> returned <code>1.0</code> where the correct answer is <code>0.0</code>, and <code>myPow(0.5, Integer.MIN_VALUE)</code> returned <code>1.0</code> where the correct answer is <code>Infinity</code>. The exponent stays negative, <code>exponent &gt; 0</code> fails on the very first check, and the seed leaks out as the answer. Widening to <code>long</code> first makes <code>-exponent</code> a clean 2147483648." },
+    { case: "<code>x = 1</code> with <code>n = Integer.MIN_VALUE</code> &mdash; the test that hides the bug", handling: "Worth knowing because it is the input people usually reach for. <code>myPow(1.0, Integer.MIN_VALUE)</code> is <code>1.0</code> with the correct code <em>and</em> <code>1.0</code> with the broken <code>int</code>-only code &mdash; I ran both. The overflow is invisible here precisely because the right answer happens to equal the seed. You need an <code>x</code> whose powers are not 1 to expose it." },
+    { case: "Intermediate <code>x</code> underflowing to 0.0", handling: "<code>x *= x</code> runs on every iteration, even when the result is never used. For <code>myPow(2.0, Integer.MIN_VALUE)</code>, <code>x</code> squares down through 5.56e-309 and hits <code>0.0</code> at iteration 12; the final odd bit then multiplies <code>result</code> by 0.0 and the method returns <code>0.0</code>. That is <em>correct</em>, not a bug &mdash; 2<sup>-2147483648</sup> genuinely underflows a <code>double</code>." }
+  ],
+  keyInsight: "Multiplying <code>x</code> by itself <code>n</code> times treats the exponent as a tally, one unit at a time. But exponents add under multiplication, so x<sup>n</sup> = (x<sup>n/2</sup>)<sup>2</sup> &mdash; squaring doubles an exponent for the price of a single multiplication. Read from the other direction, that means you can <em>halve</em> the exponent each step instead of decrementing it, which turns 2 billion multiplications into at most 32. The odd/even test is the bookkeeping: when the exponent is odd, halving it loses one factor of the current <code>x</code>, so that factor is banked into <code>result</code> before moving on.",
+  bruteForce: {
+    approach: "Loop <code>|n|</code> times multiplying an accumulator by <code>x</code>, then take the reciprocal if <code>n</code> was negative.",
+    complexity: "O(|n|) time, O(1) space. With <code>n</code> allowed up to 2<sup>31</sup> - 1 that is over two billion floating-point multiplications for a single call &mdash; seconds of work for a result the fast method reaches in 31 steps. It also compounds rounding error two billion times over."
+  },
+  approach: "Widen <code>n</code> into a <code>long</code> immediately, so the negation on the next line cannot overflow. If the exponent is negative, invert <code>x</code> once and flip the exponent positive &mdash; after that the loop only handles positive exponents. Seed <code>result = 1</code> and repeat: if the exponent is odd, fold the current <code>x</code> into <code>result</code>; then square <code>x</code> and halve the exponent. The invariant that makes this work is <code>result &times; x<sup>exponent</sup> = the answer</code>, and it holds at the top of every iteration: squaring <code>x</code> while halving <code>exponent</code> leaves x<sup>exponent</sup> unchanged when the exponent is even, and the odd case pays out the leftover factor into <code>result</code> first so the identity survives the truncating division. When <code>exponent</code> reaches 0, x<sup>exponent</sup> is 1 and the invariant collapses to <code>result = the answer</code>. Reading it bitwise: the loop walks the binary expansion of the exponent from bit 0 upward, and <code>result</code> ends up as the product of x<sup>2<sup>k</sup></sup> over exactly the bits <code>k</code> that are set.",
+  complexity: {
+    time: "O(log n)",
+    space: "O(1)",
+    explanation: "The exponent is halved every iteration, so the loop runs &lfloor;log<sub>2</sub>|n|&rfloor; + 1 times &mdash; at most 32 for a 32-bit exponent, and exactly 32 for <code>Integer.MIN_VALUE</code>. Only three scalars are kept (<code>x</code>, <code>exponent</code>, <code>result</code>), and the recursion that this iterative form replaces would have cost O(log n) stack frames."
+  },
+  panels: [
+    { id: "bits", type: "array", label: "exponent in binary — most significant bit leftmost; the loop consumes one bit per iteration, right to left" },
+    { id: "state", type: "map", label: "x, exponent, result — one snapshot per loop iteration" }
+  ],
+  steps: [
+    { description: "myPow(2.0, 10). First line: long exponent = n, so exponent = 10 as a long. It is not negative, so x stays 2.0. Seed result = 1.0 — the empty product. 10 in binary is 1010, four bits, so the loop will run exactly four times instead of doing ten multiplications.",
+      panels: {
+        bits: { values:["1","0","1","0"] },
+        state: { entries:[{key:"x",value:"2.0"},{key:"exponent",value:"10"},{key:"result",value:"1.0 (seed)"}] } } },
+    { description: "Iteration 1. exponent = 10 and exponent & 1 is 0 — bit 0 is off, so 10 is even and halving it loses nothing. result stays 1.0. Then x *= x makes x = 4.0 and exponent >>= 1 makes exponent = 5. Invariant check: result × x^exponent = 1.0 × 4.0^5 = 1024, still the target.",
+      panels: {
+        bits: { values:["1","0","1","0"], pointers:[{index:3,label:"bit 0 = 0"}], highlight:[3] },
+        state: { entries:[{key:"x",value:"2.0 → 4.0"},{key:"exponent",value:"10 → 5"},{key:"result",value:"1.0 (even, nothing banked)"}] } } },
+    { description: "Iteration 2. exponent = 5 and exponent & 1 is 1 — bit 1 of the original 10 is on. Halving 5 truncates to 2, which would silently drop one factor of the current x, so bank it first: result = 1.0 × 4.0 = 4.0. That 4.0 is exactly the original x squared. Then x becomes 16.0 and exponent becomes 2.",
+      panels: {
+        bits: { values:["1","0","1","0"], pointers:[{index:2,label:"bit 1 = 1"}], highlight:[2], matched:[3] },
+        state: { entries:[{key:"x",value:"4.0 → 16.0"},{key:"exponent",value:"5 → 2"},{key:"result",value:"1.0 × 4.0 = 4.0",matched:true}] } } },
+    { description: "Iteration 3. exponent = 2, even again, so nothing is banked and result stays 4.0. x squares from 16.0 to 256.0 and exponent halves to 1. Note 256.0 is the original x raised to the 8th power — three squarings from 2.0.",
+      panels: {
+        bits: { values:["1","0","1","0"], pointers:[{index:1,label:"bit 2 = 0"}], highlight:[1], matched:[2,3] },
+        state: { entries:[{key:"x",value:"16.0 → 256.0"},{key:"exponent",value:"2 → 1"},{key:"result",value:"4.0 (even, nothing banked)"}] } } },
+    { description: "Iteration 4. exponent = 1, odd, so bank the current x: result = 4.0 × 256.0 = 1024.0. Then x squares to 65536.0 and exponent halves to 0 — that last x is computed and thrown away, which is the one wasted multiplication in this method.",
+      panels: {
+        bits: { values:["1","0","1","0"], pointers:[{index:0,label:"bit 3 = 1"}], highlight:[0], matched:[1,2,3] },
+        state: { entries:[{key:"x",value:"256.0 → 65536.0"},{key:"exponent",value:"1 → 0"},{key:"result",value:"4.0 × 256.0 = 1024.0",matched:true}] } } },
+    { description: "exponent is 0, so the loop exits and myPow returns result = 1024.0. Look at what was banked: 4.0 at bit 1 and 256.0 at bit 3, and 4 × 256 = 1024. That is just 10 = 8 + 2 written in exponents — 2^10 = 2^8 × 2^2 — so the set bits of the exponent picked out exactly the squarings needed.",
+      panels: {
+        bits: { values:["1","0","1","0"], matched:[0,1,2,3] },
+        state: { entries:[{key:"exponent",value:"0 — loop ends"},{key:"banked factors",value:"4.0 (bit 1) × 256.0 (bit 3)"},{key:"return",value:"1024.0",matched:true}] } } },
+    { description: "Negative exponent, myPow(2.0, -2). exponent = -2 is below zero, so invert once: x = 1 / 2.0 = 0.5 and exponent = 2. The loop now sees a plain positive 2, binary 10. Iteration 1: even, so x squares to 0.25 and exponent halves to 1. Iteration 2: odd, so result = 1.0 × 0.25 = 0.25. Return 0.25.",
+      panels: {
+        bits: { values:["1","0"], matched:[0,1] },
+        state: { entries:[{key:"x",value:"2.0 → 0.5 (inverted once)"},{key:"exponent",value:"-2 → 2"},{key:"return",value:"0.25",matched:true}] } } },
+    { description: "The trap: n = Integer.MIN_VALUE = -2147483648, shown below as its 32 int bits — only the sign bit is set. Because exponent is a long before the negation, -exponent is a clean 2147483648 and the loop runs 32 times. Write int exponent = n instead and the negation wraps back to -2147483648, so exponent > 0 fails on the first check and the seed leaks out. I ran that variant: myPow(2.0, Integer.MIN_VALUE) returned 1.0 where the answer is 0.0, and myPow(0.5, Integer.MIN_VALUE) returned 1.0 where the answer is Infinity. Careful though — myPow(1.0, Integer.MIN_VALUE) returns 1.0 either way, so that input hides the bug completely.",
+      panels: {
+        bits: { values:["1","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0","0"], pointers:[{index:0,label:"sign bit — survives an int negation"}], highlight:[0] },
+        state: { entries:[{key:"long exponent = n",value:"-2147483648 → 2147483648, loop runs 32 times"},{key:"int exponent = n",value:"-2147483648 → -2147483648, loop never runs"},{key:"int-only (2.0, MIN)",value:"1.0 — wrong, should be 0.0"},{key:"int-only (0.5, MIN)",value:"1.0 — wrong, should be Infinity"}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>

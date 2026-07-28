@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>146. Counting Bits — NeetCode 150</title>
+<link rel="stylesheet" href="../assets/shell.css" />
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.PROBLEM = {
+  title: "146. Counting Bits",
+  category: "Bit Manipulation",
+  difficulty: "Easy",
+  statement: "Given a non-negative integer <code>n</code>, return an array <code>ans</code> of length <code>n + 1</code> where <code>ans[i]</code> is the number of 1 bits in the binary representation of <code>i</code>. In other words, count the set bits of every number from 0 to n inclusive &mdash; not just of n. The interesting version of the problem asks for all n + 1 answers in O(n) total time, which rules out counting each number from scratch.",
+  constraints: [
+    "0 &le; n &le; 10<sup>5</sup>",
+    "the returned array has length n + 1, not n"
+  ],
+  examples: [
+    { input: "n = 2", output: "[0,1,1]", note: "0 is <code>0</code> (no 1 bits), 1 is <code>1</code> (one), 2 is <code>10</code> (one)" },
+    { input: "n = 5", output: "[0,1,1,2,1,2]", note: "3 is <code>11</code> so it has two 1 bits; 4 is <code>100</code> so it drops back to one; 5 is <code>101</code> so it has two" },
+    { input: "n = 0", output: "[0]", note: "the loop starts at i = 1 and never runs, but the array still has length n + 1 = 1 and Java has already zero-filled it" }
+  ],
+  edgeCases: [
+    { case: "n = 0", handling: "<code>new int[n + 1]</code> allocates one slot, the loop condition <code>i &lt;= 0</code> is false immediately, and <code>[0]</code> is returned. No special case is written for this &mdash; the loop bounds already handle it." },
+    { case: "There is no explicit base case", handling: "<code>result[0] = 0</code> is never assigned. Java zero-fills a freshly allocated <code>int[]</code>, and 0 happens to be the correct answer for index 0, so the base case arrives for free. Port this to a language that leaves arrays uninitialised and the whole table is garbage." },
+    { case: "Length n + 1, not n", handling: "The array is indexed by the numbers themselves, 0 through n inclusive, so it needs n + 1 slots. Writing <code>new int[n]</code> compiles and then throws <code>ArrayIndexOutOfBoundsException</code> on the final iteration, when <code>i == n</code>." },
+    { case: "Iterating downward instead of upward", handling: "The real trap. <code>result[i &gt;&gt; 1]</code> is only meaningful if index <code>i &gt;&gt; 1</code> has already been written. Run the same line from <code>i = n</code> down to 1 and it reads untouched zeros: for n = 5 it produces <code>[0, 1, 0, 1, 0, 1]</code> instead of <code>[0, 1, 1, 2, 1, 2]</code>, and for n = 8 it produces <code>[0, 1, 0, 1, 0, 1, 0, 1, 0]</code> &mdash; it degenerates into just reporting <code>i &amp; 1</code>. The direction of the loop <em>is</em> the algorithm." },
+    { case: "<code>i &gt;&gt; 1</code> versus <code>i / 2</code>", handling: "Identical here, because <code>i</code> is always at least 1. They part ways only for negative values: <code>&gt;&gt;</code> rounds toward negative infinity (<code>-3 &gt;&gt; 1</code> is -2) while <code>/</code> truncates toward zero (<code>-3 / 2</code> is -1). Since n &ge; 0 the shift is a safe stand-in, and it says what you mean: drop the lowest bit." }
+  ],
+  keyInsight: "Shifting <code>i</code> right by one drops its lowest bit and keeps every other bit exactly where it was relative to the others, so <code>i</code> and <code>i &gt;&gt; 1</code> differ by precisely that one dropped bit. That makes <code>bits(i) = bits(i &gt;&gt; 1) + (i &amp; 1)</code>, where <code>i &amp; 1</code> is the bit that was dropped. And <code>i &gt;&gt; 1</code> is always strictly smaller than <code>i</code>, so its answer is already sitting in the table. The problem is therefore dynamic programming over the bit representation rather than over the numbers: every entry is one array lookup plus one add.",
+  bruteForce: {
+    approach: "Loop i from 0 to n, and for each i run an inner loop that peels off bits &mdash; <code>while (x != 0) { count += x &amp; 1; x &gt;&gt;&gt;= 1; }</code> &mdash; or just call <code>Integer.bitCount(i)</code> n + 1 times.",
+    complexity: "O(n log n) time &mdash; up to 32 bit tests per number. It is fast enough for n = 10<sup>5</sup>, but it throws away work: <code>i</code> and <code>i &gt;&gt; 1</code> share all their bits except one, and the brute force recounts that shared part from scratch for every single number."
+  },
+  approach: "Allocate <code>result</code> with n + 1 slots and lean on Java zero-filling index 0, which is the correct answer for the number 0. Then sweep i upward from 1 to n and write <code>result[i] = result[i &gt;&gt; 1] + (i &amp; 1)</code>. The invariant that makes one forward pass sufficient is: when the loop reaches i, every index below i already holds its final answer. Because <code>i &gt;&gt; 1</code> is strictly less than i for every i &ge; 1, the lookup is guaranteed to hit a finished entry &mdash; never a slot that is still zero by accident. Read the two halves of the recurrence separately and it is easy to remember: for even i the lowest bit is 0 so the count is simply copied from <code>i / 2</code>, and for odd i it is that same count plus one.",
+  complexity: {
+    time: "O(n)",
+    space: "O(n)",
+    explanation: "One pass with a single array read, an AND, and an add per index &mdash; constant work per number instead of the 32 bit tests the brute force does. The O(n) space is the output array itself, which the problem demands; beyond it the algorithm uses only the loop counter, so extra space is O(1)."
+  },
+  panels: [
+    { id: "dp", type: "array", label: "result[] — index i holds the number of 1 bits in i; boxes fill strictly left to right" },
+    { id: "state", type: "map", label: "the recurrence for this i" }
+  ],
+  steps: [
+    { description: "n = 5, so allocate result = new int[6]. Java zero-fills it, and index 0 is already correct: zero has no 1 bits. That is the entire base case — the loop starts at i = 1.",
+      panels: {
+        dp: { values:["0","0","0","0","0","0"], matched:[0] },
+        state: { entries:[{key:"i",value:"not started"},{key:"result[0]",value:"0 — free from zero-fill",matched:true}] } } },
+    { description: "i = 1, binary 1. i >> 1 = 0, so read result[0] = 0. i & 1 = 1, because the bit we dropped was a 1. result[1] = 0 + 1 = 1.",
+      panels: {
+        dp: { values:["0","1","0","0","0","0"], highlight:[1], matched:[0], pointers:[{index:0,label:"i>>1"},{index:1,label:"i"}] },
+        state: { entries:[{key:"i",value:"1 (bin 1)"},{key:"i>>1",value:"0 (bin 0)"},{key:"result[i>>1]",value:0},{key:"i&1",value:1},{key:"result[1]",value:1,matched:true}] } } },
+    { description: "i = 2, binary 10. i >> 1 = 1, which is binary 1 and already answered: result[1] = 1. i & 1 = 0, so nothing is added — dropping a 0 costs nothing. result[2] = 1.",
+      panels: {
+        dp: { values:["0","1","1","0","0","0"], highlight:[2], matched:[0,1], pointers:[{index:1,label:"i>>1"},{index:2,label:"i"}] },
+        state: { entries:[{key:"i",value:"2 (bin 10)"},{key:"i>>1",value:"1 (bin 1)"},{key:"result[i>>1]",value:1},{key:"i&1",value:0},{key:"result[2]",value:1,matched:true}] } } },
+    { description: "i = 3, binary 11. i >> 1 = 1 again, so result[1] = 1 is reused — but this time i & 1 = 1, so result[3] = 1 + 1 = 2. Same lookup as i = 2, different dropped bit.",
+      panels: {
+        dp: { values:["0","1","1","2","0","0"], highlight:[3], matched:[0,1,2], pointers:[{index:1,label:"i>>1"},{index:3,label:"i"}] },
+        state: { entries:[{key:"i",value:"3 (bin 11)"},{key:"i>>1",value:"1 (bin 1)"},{key:"result[i>>1]",value:1},{key:"i&1",value:1},{key:"result[3]",value:2,matched:true}] } } },
+    { description: "i = 4, binary 100. i >> 1 = 2 (binary 10), whose answer is 1. i & 1 = 0, so result[4] = 1. Every power of two inherits its single 1 bit from the previous power of two.",
+      panels: {
+        dp: { values:["0","1","1","2","1","0"], highlight:[4], matched:[0,1,2,3], pointers:[{index:2,label:"i>>1"},{index:4,label:"i"}] },
+        state: { entries:[{key:"i",value:"4 (bin 100)"},{key:"i>>1",value:"2 (bin 10)"},{key:"result[i>>1]",value:1},{key:"i&1",value:0},{key:"result[4]",value:1,matched:true}] } } },
+    { description: "i = 5, binary 101. i >> 1 = 2 once more (101 shifted right is 10), so result[2] = 1, and i & 1 = 1. result[5] = 1 + 1 = 2.",
+      panels: {
+        dp: { values:["0","1","1","2","1","2"], highlight:[5], matched:[0,1,2,3,4], pointers:[{index:2,label:"i>>1"},{index:5,label:"i"}] },
+        state: { entries:[{key:"i",value:"5 (bin 101)"},{key:"i>>1",value:"2 (bin 10)"},{key:"result[i>>1]",value:1},{key:"i&1",value:1},{key:"result[5]",value:2,matched:true}] } } },
+    { description: "i > n, so the loop ends and the table is returned: [0, 1, 1, 2, 1, 2]. Every entry was one lookup plus one add, and every lookup landed on an index that had already been finished.",
+      panels: {
+        dp: { values:["0","1","1","2","1","2"], matched:[0,1,2,3,4,5] },
+        state: { entries:[{key:"answer",value:"[0, 1, 1, 2, 1, 2]",matched:true}] } } },
+    { description: "Contrast — run the identical line from i = 5 down to 1 instead. i = 5 reads result[2], which has not been written yet, so it reads 0 and stores 1. The whole table collapses to [0, 1, 0, 1, 0, 1]: nothing but i & 1. Reading an already-filled index is what makes the forward direction mandatory.",
+      panels: {
+        dp: { values:["0","1","0","1","0","1"], highlight:[2,4], pointers:[{index:2,label:"read as 0"}] },
+        state: { entries:[{key:"downward n=5",value:"[0, 1, 0, 1, 0, 1]"},{key:"correct",value:"[0, 1, 1, 2, 1, 2]",matched:true}] } } }
+  ]
+};
+</script>
+<script src="../assets/shell.js"></script>
+<script>Shell.init(window.PROBLEM);</script>
+</body>
+</html>
